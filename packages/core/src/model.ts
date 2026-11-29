@@ -42,7 +42,13 @@ export const EPCIS_TYPE_FOR_CTE: Record<CteType, EpcisType> = {
 
 const Id = z.string().min(1).max(200);
 /** TLC: printable, no control characters, bounded. Delimiter safety is the X12 serializer's job. */
-export const Tlc = z.string().min(1).max(80).regex(/^[^\u0000-\u001f\u007f]+$/, 'TLC contains control characters');
+export const Tlc = z
+  .string()
+  .min(1)
+  .max(80)
+  .regex(/^[^\u0000-\u001f\u007f]+$/, 'TLC contains control characters')
+  // unpaired UTF-16 surrogates cannot be percent-encoded into an EPCIS URN (found by PBT 7)
+  .refine((s) => s.isWellFormed(), 'TLC contains an unpaired surrogate');
 /** ISO 8601 date-time with an explicit offset (Z or ±hh:mm). */
 export const IsoDateTime = z.iso.datetime({ offset: true });
 

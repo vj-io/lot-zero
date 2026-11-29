@@ -42,3 +42,13 @@ describe('mergeDataset (TE-R8)', () => {
     expect(merged.locations.map((l) => l.name)).toEqual(['A', 'B']);
   });
 });
+
+describe('Tlc schema (FX-R4.2)', () => {
+  it('rejects control characters and unpaired surrogates, accepts ordinary codes', async () => {
+    const { Tlc } = await import('./model');
+    expect(Tlc.safeParse('TLC-ROM-0412').success).toBe(true);
+    expect(Tlc.safeParse('TLC-ÄÖ-01').success).toBe(true);
+    expect(Tlc.safeParse('y\udc00').success).toBe(false);
+    expect(Tlc.safeParse('a\u0007b').success).toBe(false);
+  });
+});
