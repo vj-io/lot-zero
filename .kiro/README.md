@@ -6,9 +6,9 @@ This folder must be committed at the repo root and must never appear in `.gitign
 |--------|--------|
 | `steering/` | Ready. Front-matter uses `inclusion: always` or `inclusion: fileMatch` with `fileMatchPattern`. Confirm the keys against current Kiro docs. |
 | `specs/` | Ready as a starting point. Open each in Kiro and let it review/regenerate design and tasks so the spec workflow (and its history) is real. |
-| `hooks/` | **Drafts.** Trigger names and JSON shape were written from research notes. Recreate each through Kiro's hook UI or validate against the current schema on Day 0, then keep the intent. |
-| `agents/` | **Drafts.** Same caveat for field names (`tools`, `allowedPaths`). |
-| `settings/mcp.json` | Standard `mcpServers` shape. Fill environment variables locally; never commit secrets. |
+| `hooks/` | Validated against the v1 hook schema (see `docs/build/kiro-facts.md`). File and task hook payloads are undocumented; confirm in a live Kiro session. |
+| `agents/` | Validated against the IDE 1.0 / CLI V3 agent schema (`permissions.rules` replaces `allowedPaths`). |
+| `settings/mcp.json` | Verified `mcpServers` shape. No secrets needed (no database). |
 
 ## Hook intent (keep this even if the schema differs)
 

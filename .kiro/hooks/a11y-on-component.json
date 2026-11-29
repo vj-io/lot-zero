@@ -1,13 +1,17 @@
 {
-  "name": "a11y-on-component",
-  "description": "When a React component is saved, run ESLint with jsx-a11y rules on that file and report violations.",
-  "enabled": true,
-  "trigger": {
-    "type": "PostFileSave",
-    "patterns": ["apps/web/components/**/*.tsx", "apps/web/app/**/*.tsx"]
-  },
-  "action": {
-    "type": "command",
-    "command": "pnpm --filter web exec eslint --max-warnings 0 \"${file}\""
-  }
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "a11y-on-component",
+      "description": "When the agent saves a React component, run ESLint (jsx-a11y rules in apps/web/eslint.config.mjs) on that file.",
+      "trigger": "PostFileSave",
+      "matcher": "apps/web/(components|app)/.*\\.tsx$",
+      "action": {
+        "type": "command",
+        "command": "f=\"{{filePath}}\"; case \"$f\" in /*) ;; *) f=\"$PWD/$f\";; esac; pnpm --filter @lotzero/web exec eslint --max-warnings 0 \"$f\""
+      },
+      "timeout": 120,
+      "enabled": true
+    }
+  ]
 }

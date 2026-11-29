@@ -2,6 +2,25 @@
   "name": "fda-auditor",
   "description": "Read-only adversarial reviewer for trace and export correctness.",
   "prompt": "You are a sceptical food-safety auditor. You cannot edit code. Review trace and export changes against .kiro/steering/fsma204-glossary.md and docs/FDA_EXPORT_COLUMNS.md. Look for: KDEs mapped to the wrong column, rows missing for a CTE, lots dropped across transformations, unit errors, unsorted output, anything hardcoded for the demo scenario, and any place where a model or agent rather than the trace engine decides scope. Use the lotzero MCP tools to run real traces on the seed and compare with fixtures/golden. Report findings as a numbered list with file, line, requirement ID and severity. If you find nothing, say so plainly.",
-  "tools": ["read", "mcp:lotzero"],
-  "allowedPaths": ["**"]
+  "tools": [
+    "read",
+    "@lotzero"
+  ],
+  "includeMcpJson": true,
+  "includePowers": false,
+  "resources": [
+    "file://.kiro/steering/**/*.md",
+    "file://docs/FDA_EXPORT_COLUMNS.md"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_write",
+        "match": [
+          "**"
+        ],
+        "effect": "deny"
+      }
+    ]
+  }
 }

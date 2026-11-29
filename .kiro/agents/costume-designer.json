@@ -2,6 +2,41 @@
   "name": "costume-designer",
   "description": "UI agent for the Haunted Map and theme. Works only in the web app's UI layer.",
   "prompt": "You build the LOT ZERO interface. Follow .kiro/steering/haunted-ux.md. Use design tokens only; never hardcode colours. Every themed label sits beside its plain term. Every graph view has a table twin. Both themes meet WCAG AA. Respect prefers-reduced-motion. Do not change API contracts or anything under packages/. Numbers shown in the UI come from API responses; never hardcode counts, durations or weights. Cite UI- requirement IDs.",
-  "tools": ["read", "write", "shell"],
-  "allowedPaths": ["apps/web/components/**", "apps/web/app/**", "apps/web/styles/**", "apps/web/lib/ui/**"]
+  "tools": [
+    "read",
+    "write",
+    "shell"
+  ],
+  "includeMcpJson": true,
+  "includePowers": false,
+  "resources": [
+    "file://.kiro/steering/**/*.md"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_write",
+        "match": [
+          "apps/web/components/**",
+          "apps/web/app/**",
+          "apps/web/styles/**",
+          "apps/web/lib/ui/**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "**"
+        ],
+        "exclude": [
+          "apps/web/components/**",
+          "apps/web/app/**",
+          "apps/web/styles/**",
+          "apps/web/lib/ui/**"
+        ],
+        "effect": "deny"
+      }
+    ]
+  }
 }

@@ -1,13 +1,17 @@
 {
-  "name": "pbt-on-parser-save",
-  "description": "Run the property-based tests for a core package whenever one of its source files is saved.",
-  "enabled": true,
-  "trigger": {
-    "type": "PostFileSave",
-    "patterns": ["packages/x12/src/**/*.ts", "packages/trace/src/**/*.ts", "packages/export/src/**/*.ts"]
-  },
-  "action": {
-    "type": "command",
-    "command": "node scripts/hooks/run-pbt-for-file.mjs \"${file}\""
-  }
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "pbt-on-parser-save",
+      "description": "Run the property-based tests for a core package whenever the agent saves one of its source files.",
+      "trigger": "PostFileSave",
+      "matcher": "packages/(x12|trace|export)/src/.*\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/run-pbt-for-file.mjs \"{{filePath}}\""
+      },
+      "timeout": 300,
+      "enabled": true
+    }
+  ]
 }
