@@ -120,7 +120,7 @@ export const ScopeResult = z.object({
 export type ScopeResult = z.infer<typeof ScopeResult>;
 
 export const DataGap = z.object({
-  kind: z.enum(['orphan_lot', 'missing_kde', 'no_upstream_events', 'mass_balance']),
+  kind: z.enum(['orphan_lot', 'missing_kde', 'no_upstream_events', 'missing_ship', 'mass_balance']),
   tlc: z.string().optional(),
   eventId: z.string().optional(),
   partnerId: z.string().optional(),
