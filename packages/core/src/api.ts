@@ -1,0 +1,199 @@
+import { z } from 'zod';
+import { LocationType, SourceFormat } from './model';
+
+// HTTP / MCP response contracts (docs/ARCHITECTURE.md "API contracts"). Shared by packages,
+// route handlers, the MCP server and the UI so they cannot drift.
+
+export const ApiError = z.object({
+  error: z.object({ code: z.string(), message: z.string(), details: z.unknown().optional() }),
+});
+export type ApiError = z.infer<typeof ApiError>;
+
+export const TraceDirection = z.enum(['back', 'forward', 'both']);
+export type TraceDirection = z.infer<typeof TraceDirection>;
+
+/** Which side of the root a lot or location sits on. `root` = the traced lot itself. */
+export const TraceSide = z.enum(['root', 'back', 'forward']);
+export type TraceSide = z.infer<typeof TraceSide>;
+
+export const TraceLot = z.object({
+  tlc: z.string(),
+  depth: z.number().int().nonnegative(),
+  side: TraceSide,
+  isOrphan: z.boolean(),
+  productName: z.string(),
+  sku: z.string().optional(),
+  sourceLocationId: z.string().optional(),
+});
+export type TraceLot = z.infer<typeof TraceLot>;
+
+export const TraceLocation = z.object({
+  locationId: z.string(),
+  name: z.string(),
+  type: LocationType,
+  /** pounds of traced lots that passed through (harvested, cooled, packed, shipped, received or transformed) */
+  quantityLb: z.number().nonnegative(),
+  tlcs: z.array(z.string()),
+  /** forward-side locations are affected; back-side ones are source candidates */
+  side: TraceSide,
+});
+export type TraceLocation = z.infer<typeof TraceLocation>;
+
+export const MassBalanceRow = z.object({
+  eventId: z.string(),
+  eventTime: z.string(),
+  locationId: z.string(),
+  inputLb: z.number(),
+  outputLb: z.number(),
+  flagged: z.boolean(),
+});
+export type MassBalanceRow = z.infer<typeof MassBalanceRow>;
+
+/** A location on the map. `affected` = touched by the traced lots. */
+export const MapNode = z.object({
+  id: z.string(),
+  name: z.string(),
+  type: LocationType,
+  tier: z.number().int().min(0).max(4),
+  parentId: z.string().optional(),
+  city: z.string().optional(),
+  affected: z.boolean(),
+  side: TraceSide.optional(),
+  quantityLb: z.number().nonnegative(),
+  /** lots traced through this location */
+  tlcs: z.array(z.string()),
+});
+export type MapNode = z.infer<typeof MapNode>;
+
+/** Shipments aggregated per (from, to) location pair. id = `${from}->${to}`. */
+export const MapEdge = z.object({
+  id: z.string(),
+  from: z.string(),
+  to: z.string(),
+  affected: z.boolean(),
+  side: TraceSide.optional(),
+  /** all lots ever moved on this edge (bounded to the first 50) */
+  tlcCount: z.number().int().nonnegative(),
+  /** traced lots moved on this edge */
+  affectedTlcs: z.array(z.string()),
+  /** provenance of the events behind this edge (UI-R2.5) */
+  sourceFormats: z.array(SourceFormat),
+  eventCount: z.number().int().nonnegative(),
+  quantityLb: z.number().nonnegative(),
+});
+export type MapEdge = z.infer<typeof MapEdge>;
+
+export const MapGraph = z.object({ nodes: z.array(MapNode), edges: z.array(MapEdge) });
+export type MapGraph = z.infer<typeof MapGraph>;
+
+/** GET /api/trace/{tlc} */
+export const TraceResult = z.object({
+  rootTlc: z.string(),
+  direction: TraceDirection,
+  lots: z.array(TraceLot),
+  locations: z.array(TraceLocation),
+  nodes: z.array(MapNode),
+  edges: z.array(MapEdge),
+  massBalance: z.array(MassBalanceRow),
+  truncated: z.boolean(),
+  /** measured server-side around the engine call (TE-R6.2) */
+  durationMs: z.number().nonnegative(),
+});
+export type TraceResult = z.infer<typeof TraceResult>;
+
+export const ScopeSide = z.object({
+  lbs: z.number().nonnegative(),
+  stores: z.number().int().nonnegative(),
+  lots: z.array(z.string()),
+  storeIds: z.array(z.string()),
+});
+/** GET /api/scope */
+export const ScopeResult = z.object({
+  tlc: z.string(),
+  windowDays: z.number().int().nonnegative(),
+  lotLevel: ScopeSide,
+  skuLevel: ScopeSide,
+  /** 1 − lotLevel.lbs / skuLevel.lbs, as a percentage 0..100 */
+  shrinkPct: z.number(),
+  skus: z.array(z.string()),
+});
+export type ScopeResult = z.infer<typeof ScopeResult>;
+
+export const DataGap = z.object({
+  kind: z.enum(['orphan_lot', 'missing_kde', 'no_upstream_events', 'mass_balance']),
+  tlc: z.string().optional(),
+  eventId: z.string().optional(),
+  partnerId: z.string().optional(),
+  locationId: z.string().optional(),
+  message: z.string(),
+});
+export type DataGap = z.infer<typeof DataGap>;
+
+/** openFDA food enforcement report, the fields LOT ZERO reads. */
+export const RadarReport = z.object({
+  recallNumber: z.string(),
+  recallingFirm: z.string(),
+  productDescription: z.string(),
+  reasonForRecall: z.string(),
+  classification: z.string(),
+  reportDate: z.string(),
+  distributionPattern: z.string().optional(),
+  status: z.string().optional(),
+  /** true for the bundled sample record (RR-R4.1) */
+  sample: z.boolean(),
+});
+export type RadarReport = z.infer<typeof RadarReport>;
+
+export const RadarMatch = z.object({
+  report: RadarReport,
+  score: z.number().min(0).max(1),
+  matchedField: z.enum(['recallingFirm', 'productDescription']),
+  matchedPartnerId: z.string().optional(),
+  matchedProductSku: z.string().optional(),
+  matchedName: z.string(),
+  /** tenant lots from that partner or product in the relevant window (RR-R3.1) */
+  candidateTlcs: z.array(z.string()),
+});
+export type RadarMatch = z.infer<typeof RadarMatch>;
+
+/** GET /api/radar */
+export const RadarResponse = z.object({
+  source: z.enum(['live', 'cached', 'sample']),
+  fetchedAt: z.string(),
+  since: z.string(),
+  matches: z.array(RadarMatch),
+  others: z.array(RadarReport),
+  /** the labelled sample section, always separate from live results */
+  sample: z.object({ matches: z.array(RadarMatch) }),
+  error: z.string().optional(),
+});
+export type RadarResponse = z.infer<typeof RadarResponse>;
+
+export const AgentName = z.enum(['Tracer', 'Scribe', 'Herald', 'Auditor']);
+export type AgentName = z.infer<typeof AgentName>;
+
+/** Server-sent event payloads of POST /api/crew/investigate (ghost-crew-agents design). */
+export const CrewEvent = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('agent_start'), agent: AgentName }),
+  z.object({
+    type: z.literal('tool_call'),
+    agent: AgentName,
+    tool: z.string(),
+    args: z.unknown(),
+    durationMs: z.number(),
+    ok: z.boolean(),
+    summary: z.string().optional(),
+  }),
+  z.object({ type: z.literal('text'), agent: AgentName, delta: z.string() }),
+  z.object({ type: z.literal('agent_end'), agent: AgentName, summary: z.record(z.string(), z.unknown()) }),
+  z.object({
+    type: z.literal('audit'),
+    agree: z.boolean(),
+    onlyTracer: z.array(z.string()),
+    onlyAuditor: z.array(z.string()),
+    ungrounded: z.array(z.string()),
+  }),
+  z.object({ type: z.literal('error'), agent: AgentName, message: z.string() }),
+  z.object({ type: z.literal('done'), model: z.string() }),
+]);
+export type CrewEvent = z.infer<typeof CrewEvent>;

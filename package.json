@@ -1,0 +1,28 @@
+{
+  "name": "lot-zero",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.4",
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "dev": "pnpm --filter @lotzero/web dev",
+    "build": "pnpm --filter @lotzero/mcp-server build && pnpm --filter @lotzero/web build",
+    "start": "pnpm --filter @lotzero/web start",
+    "test": "vitest run",
+    "test:pbt": "vitest run pbt",
+    "test:soak": "FC_NUM_RUNS=2000 vitest run pbt",
+    "test:e2e": "pnpm --filter @lotzero/web test:e2e",
+    "typecheck": "tsc -p tsconfig.json && pnpm --filter @lotzero/web typecheck",
+    "lint": "pnpm --filter @lotzero/web lint",
+    "seed": "node --import tsx packages/seed/src/cli.ts",
+    "mcp": "node packages/mcp-server/dist/index.js"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "esbuild": "0.28.2",
+    "fast-check": "4.11.0",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}
