@@ -1,6 +1,17 @@
 # FDA sortable-spreadsheet export — column set
 
-**Status: working set.** Before submission, reconcile names and order with FDA's published electronic sortable spreadsheet template for the Food Traceability Rule, and note in the README which template version was followed.
+**Status: reconciled with FDA's template on 2026-11-30 (FX-11).** FDA publishes an *illustrative* "electronic sortable spreadsheet" template for the Food Traceability Rule ([Excel](https://www.fda.gov/media/179617/download), [PDF](https://www.fda.gov/media/179616/download), PDF created 2024-06-26, no version number; [rule page](https://www.fda.gov/food/food-safety-modernization-act-fsma/fsma-final-rule-requirements-additional-traceability-records-certain-foods), content current as of 2026-11-04). FDA states the template is not required. LOT ZERO deliberately uses **one sheet with a CTE column** instead of FDA's one tab per CTE, so a whole trace sorts and filters in one place.
+
+Differences from FDA's template (gaps in our data model are marked ✗):
+- FDA splits each location description into business name, phone ✗, street address or coordinates ✗, city, state/region ✗, postal code ✗, country ✗; we give one "name (GLN)" cell.
+- FDA splits product description into product name, brand ✗, commodity, variety ✗, packaging size, packaging style ✗; we give one cell.
+- FDA uses a date column per CTE in mm/dd/yyyy; we give one ISO 8601 date-time with offset (column 7) plus column 14.
+- FDA has a second reference document type/number pair; we have one.
+- FDA's Transformation tab lists input lots as columns; we list them as rows with Lot Role = input.
+- Our column 11 merges FDA's "Location Description for the Traceability Lot Code Source" and "Traceability Lot Code Source Reference". "Ship-From" / "Ship-To" correspond to FDA's "Location Description for the Location from which you Shipped the Food" / "…for the Immediate Subsequent Recipient (other than a transporter)".
+- Columns 3, 16, 17 have no FDA equivalent.
+
+A per-CTE multi-tab export matching FDA's layout is the upgrade path; the XLSX README sheet states this.
 
 One row per (event, TLC). Sorted by `Event Date/Time`, then `CTE`, then `Traceability Lot Code`.
 
