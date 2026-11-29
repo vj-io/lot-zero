@@ -39,9 +39,31 @@ describe('PBT 1: X12 round-trip (EDI-R2)', () => {
         expect(stripProvenance(back.value.asn)).toEqual(asn);
       }),
     );
-    // positive controls: both branches were exercised
+    // positive control: the round-trip branch dominates. The refusal branch gets its own
+    // property below, so its count no longer depends on how many random documents collide.
     expect(roundTripped).toBeGreaterThan(20);
-    expect(refused).toBeGreaterThan(5);
+    expect(roundTripped + refused).toBeGreaterThan(0);
+  });
+
+  it('EDI-R2.2: a value containing an active delimiter is refused, never emitted', () => {
+    fc.assert(
+      fc.property(
+        arbAsn856,
+        fc.constantFrom<'element' | 'component' | 'segment'>('element', 'component', 'segment'),
+        fc.nat(),
+        ({ asn, d }, which, pick) => {
+          const items = asn.orders.flatMap((o) => o.items);
+          fc.pre(items.length > 0);
+          const target = items[pick % items.length];
+          if (!target) return;
+          const poisoned = structuredClone(asn);
+          const victim = poisoned.orders.flatMap((o) => o.items)[pick % items.length];
+          if (!victim) return;
+          victim.lot = `${target.lot ?? 'TLC'}${d[which]}X`;
+          expect(serialize856(poisoned, d)).toMatchObject({ ok: false, error: { code: 'DELIMITER_COLLISION' } });
+        },
+      ),
+    );
   });
 });
 
