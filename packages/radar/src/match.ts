@@ -49,6 +49,7 @@ export function candidateLots(lots: Lot[], reportDate: string, pick: (l: Lot) =>
       const t = Date.parse(l.createdAt);
       return t >= start && t <= end;
     })
+    .sort((a, b) => Date.parse(b.createdAt ?? '') - Date.parse(a.createdAt ?? '') || 0) // newest first; undated last
     .map((l) => l.tlc);
 }
 
@@ -63,14 +64,18 @@ export function matchReports(
   const others: RadarReport[] = [];
   for (const report of reports) {
     let best: RadarMatch | undefined;
+    let firm: { score: number; locationId?: string } | undefined;
+    let prod: { score: number; sku: string } | undefined;
     for (const p of partners) {
       const score = firmScore(report.recallingFirm, p.name);
+      if (!firm || score > firm.score) firm = { score, locationId: p.locationId };
       if (!best || score > best.score) {
         best = { report, score, matchedField: 'recallingFirm', matchedPartnerId: p.id, matchedName: p.name, candidateTlcs: [] };
       }
     }
     for (const p of products) {
       const score = productScore(report.productDescription, p.name);
+      if (!prod || score > prod.score) prod = { score, sku: p.sku };
       if (!best || score > best.score) {
         best = { report, score, matchedField: 'productDescription', matchedProductSku: p.sku, matchedName: p.name, candidateTlcs: [] };
       }
@@ -79,11 +84,14 @@ export function matchReports(
       others.push(report);
       continue;
     }
-    const partner = partners.find((p) => p.id === best.matchedPartnerId);
-    const sku = best.matchedProductSku;
-    best.candidateTlcs = candidateLots(lots, report.reportDate, (l) =>
-      sku ? l.sku === sku : !!partner?.locationId && l.sourceLocationId === partner.locationId,
-    );
+    // partner lots (firm matched) first, then product-sku lots (product matched); each newest first
+    const partnerLots =
+      firm && firm.score >= MATCH_THRESHOLD && firm.locationId
+        ? candidateLots(lots, report.reportDate, (l) => l.sourceLocationId === firm.locationId)
+        : [];
+    const skuLots =
+      prod && prod.score >= MATCH_THRESHOLD ? candidateLots(lots, report.reportDate, (l) => l.sku === prod.sku) : [];
+    best.candidateTlcs = [...new Set([...partnerLots, ...skuLots])];
     matches.push(best);
   }
   matches.sort((a, b) => b.score - a.score);

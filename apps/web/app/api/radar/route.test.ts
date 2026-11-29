@@ -3,18 +3,6 @@ import { RadarResponse } from '@lotzero/core';
 import { clearCache } from '@lotzero/radar';
 import { GET } from './route';
 
-// Seed may still be a stub while the engine worker builds it.
-vi.mock('@/lib/server/dataset', () => ({
-  loadDataset: () => ({
-    ds: {
-      locations: [], events: [],
-      partners: [{ id: 'p-marrow', tenantId: 'demo', name: 'Marrow Field', locationId: 'loc-marrow-field' }],
-      products: [{ sku: 'ROM', name: 'Romaine, whole head', kind: 'raw' }],
-      lots: [{ tenantId: 'demo', tlc: 'TLC-ROM-0412', productName: 'Romaine', sku: 'ROM', sourceLocationId: 'loc-marrow-field', isOrphan: false, createdAt: '2026-11-23T08:00:00-08:00' }],
-    },
-  }),
-}));
-
 const ok200 = () => new Response(JSON.stringify({ results: [{ recall_number: 'F-9', recalling_firm: 'Marrow Field Inc', product_description: 'Salad', reason_for_recall: 'x', classification: 'Class I', report_date: '20261125' }] }));
 const call = (since = '20261101') => GET(new Request(`http://localhost/api/radar?since=${since}`, { headers: { 'x-forwarded-for': `t${Math.random()}` } }));
 
@@ -30,6 +18,14 @@ describe('RR-R5 GET /api/radar', () => {
     expect(body.source).toBe('live');
     expect(body.matches).toHaveLength(1);
     expect(body.sample.matches[0]?.report.sample).toBe(true);
+    expect(body.matches[0]?.matchedPartnerId).toBeTruthy(); // real seed partner Marrow Field
+  });
+  it('RR-R3.1: on the real seed the sample ranks TLC-ROM-0412 in the first 5 candidates, deduplicated', async () => {
+    vi.stubGlobal('fetch', async () => ok200());
+    const body = RadarResponse.parse(await (await call()).json());
+    const c = body.sample.matches[0]?.candidateTlcs ?? [];
+    expect(c.slice(0, 5)).toContain('TLC-ROM-0412');
+    expect(new Set(c).size).toBe(c.length);
   });
   it('RR-R1.3: network failure falls back to cached', async () => {
     vi.stubGlobal('fetch', async () => ok200());
