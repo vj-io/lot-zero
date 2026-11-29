@@ -1,5 +1,5 @@
-// Data gaps the Tracer agent names (GC-8 list_data_gaps): orphan lots, missing KDEs, movements and lots
-// with no upstream record, mass-balance flags.
+// Data gaps the Tracer agent names (GC-8 list_data_gaps): orphan lots, missing KDEs, receives with no
+// matching ship, lots with no upstream events, mass-balance flags.
 import type { CanonicalEvent, CteType, DataGap, Dataset, Lot, TradingPartner } from '@lotzero/core';
 import { buildGraph, DEFAULT_TOLERANCE, massBalanceRow } from './index';
 
@@ -79,7 +79,7 @@ export function dataGaps(ds: Dataset, partnerId?: string): DataGap[] {
     for (const l of e.lots) {
       if (shipped.has(`${l.tlc}\u0000${e.fromLocationId}\u0000${e.toLocationId}`)) continue;
       gaps.push({
-        kind: 'no_upstream_events',
+        kind: 'missing_ship',
         tlc: l.tlc,
         eventId: e.id,
         locationId: e.fromLocationId,

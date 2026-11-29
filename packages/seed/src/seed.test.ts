@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CanonicalEvent, Location, Lot, Product, toPounds, TradingPartner } from '@lotzero/core';
 import type { Dataset } from '@lotzero/core';
-import { buildGraph, dataGaps, massBalance } from '@lotzero/trace';
+import { buildGraph, dataGaps, massBalance, trace } from '@lotzero/trace';
 import { ABSENT_TLC, generateSeed, getSeedDataset, gs1CheckDigit, LOC, PINNED_GLNS, SCENARIO_LIVE_TLCS, SCENARIO_TLC, SEED_ORPHAN_TLC, storeId } from './index';
 
 // SEED-1 (docs/SEED_DATA_SPEC.md, docs/build/CONTRACT.md "Demo scenario facts").
@@ -159,6 +159,14 @@ describe.each([412, 413, 7])('SEED-1 scenario invariants (seed %i)', (n) => {
     expect([...new Set(ts.map((e) => day(e.eventTime)))]).toEqual(['2026-11-24', '2026-11-25']);
     const used = ts.flatMap((e) => e.lots).filter((l) => l.tlc === SCENARIO_TLC && l.role === 'input').reduce((s, l) => s + (l.quantityLb ?? 0), 0);
     expect(used).toBe(4200);
+  });
+
+  it('TE-R2.2: Marrow Field shows 4,200 lb for TLC-ROM-0412 (harvest and ship counted once)', () => {
+    const r = trace(buildGraph(ds), SCENARIO_TLC, 'forward');
+    if (!r.ok) throw new Error(r.error.message);
+    expect(r.value.locations.find((l) => l.locationId === LOC.marrow)).toMatchObject({ side: 'root', quantityLb: 4200 });
+    expect(r.value.nodes.find((x) => x.id === LOC.marrow)?.quantityLb).toBe(4200);
+    expect(r.value.locations.find((l) => l.locationId === LOC.coldharbour)?.quantityLb).toBe(4200);
   });
 
   it('fax-only facts are absent: no cool and no cooler→plant ship; farm→cooler and the plant receive (BOL-CH-220417) are present', () => {

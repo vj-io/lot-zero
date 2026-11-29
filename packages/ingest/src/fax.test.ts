@@ -81,10 +81,18 @@ describe('extractionToEvents', () => {
     const [cool, ship] = r.value.delta.events;
     expect(cool).toMatchObject({ cteType: 'cool', locationId: 'loc-coldharbour-cooling', eventTime: '2026-11-23T21:05:00-08:00', sourceFormat: 'fax' });
     expect(cool?.lots[0]).toMatchObject({ tlc: 'TLC-ROM-0412', quantity: 4200, quantityLb: 4200 });
-    expect(cool?.kdes).toMatchObject({ cooling_date: '11/23/2026 21:05', harvest_date: '11/23/2026', field_name: 'Marrow Field, Block 7', tlc_source: 'Marrow Field' });
+    expect(cool?.kdes).toMatchObject({ cooling_date: '2026-11-23', harvest_date: '2026-11-23', field_name: 'Marrow Field, Block 7', tlc_source: 'Marrow Field' });
     expect(ship).toMatchObject({ cteType: 'ship', fromLocationId: 'loc-coldharbour-cooling', toLocationId: 'loc-hollow-creek-plant-1', eventTime: '2026-11-24T00:00:00-08:00' });
     expect(ship?.kdes).toMatchObject({ ref_doc_type: 'BOL', ref_doc_number: 'BOL-CH-22O417' });
     expect(r.value.delta.lots).toEqual([]);
+  });
+  it('FAX-R2: confirming the same page in two jobs yields the same event ids (idempotent merge)', async () => {
+    const a = extractionToEvents(await sampleFields(), ctx);
+    const b = extractionToEvents(await sampleFields(), { ...ctx, jobId: 'job_2' });
+    expect(a.ok && b.ok).toBe(true);
+    if (!a.ok || !b.ok) return;
+    expect(b.value.delta.events.map((e) => e.id)).toEqual(a.value.delta.events.map((e) => e.id));
+    expect(new Set(a.value.delta.events.map((e) => e.id)).size).toBe(2);
   });
   it('FAX-R2.1: confidence is the lowest confirmed field; an edited field counts as 1.0', async () => {
     const f = await sampleFields();

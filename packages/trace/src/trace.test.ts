@@ -142,8 +142,8 @@ describe('trace, locationsFor, massBalance (TE-4, TE-5)', () => {
     const byId = Object.fromEntries(r.value.locations.map((l) => [l.locationId, l]));
     expect(Object.keys(byId).sort()).toEqual(['D', 'F', 'P', 'S1', 'S2']);
     expect(byId.F).toMatchObject({ side: 'root', quantityLb: 100, tlcs: ['a'] }); // the ship at F
-    expect(byId.P).toMatchObject({ side: 'root', quantityLb: 100 + 75 + 120 + 120, tlcs: ['a', 'k'] });
-    expect(byId.D).toMatchObject({ side: 'forward', quantityLb: 120 + 40, tlcs: ['k'] }); // receive in + ship to S1 (the S2 receive is at S2)
+    expect(byId.P).toMatchObject({ side: 'root', quantityLb: 100 + 120, tlcs: ['a', 'k'] }); // a: max(receive 100, input 75); k: max(output 120, ship 120)
+    expect(byId.D).toMatchObject({ side: 'forward', quantityLb: 120, tlcs: ['k'] }); // max(receive 120, ship to S1 40)
     expect(byId.S1).toMatchObject({ side: 'forward', quantityLb: 40 });
     expect(byId.S2).toMatchObject({ side: 'forward', quantityLb: 30 });
     // tracing k backwards: a and g are ancestors, F only touched by back lots
@@ -154,6 +154,14 @@ describe('trace, locationsFor, massBalance (TE-4, TE-5)', () => {
     // a location takes the strongest side whatever order the lots arrive in
     const mixed = locationsFor(g, ['g', 'a'], new Map([['g', 'back'], ['a', 'root']] as const));
     expect(mixed.map((l) => [l.locationId, l.side])).toEqual([['F', 'root'], ['P', 'root']]);
+  });
+
+  it('TE-R2.2: a lot counts once per location — harvest and ship of the same pounds at a farm is not doubled', () => {
+    const harvest: CanonicalEvent = { ...mv('ship', 'h', 'F', 'P', 4200), cteType: 'harvest', locationId: 'F', fromLocationId: undefined, toLocationId: undefined };
+    const g = buildGraph(ds([harvest, mv('ship', 'h', 'F', 'P', 4200), mv('ship', 'h2', 'F', 'P', 300)], lotsOf(['h', 'h2']), [loc('F', 'farm'), loc('P')]));
+    expect(locationsFor(g, ['h', 'h2']).find((l) => l.locationId === 'F')?.quantityLb).toBe(4500);
+    const r = trace(g, 'h', 'forward');
+    expect(r.ok && r.value.nodes.find((n) => n.id === 'F')?.quantityLb).toBe(4200);
   });
 
   it('TE-R3: flags output beyond input × (1 + tolerance), not at the boundary, not without pounds', () => {
@@ -226,8 +234,8 @@ describe('dataGaps (GC-8)', () => {
     expect(gaps.filter((x) => x.kind === 'missing_kde')).toHaveLength(1);
     expect(gaps.find((x) => x.kind === 'missing_kde')?.message).toContain('ref_doc_type, ref_doc_number');
     // g (ship, no receive) is fine; k at S2 and ghost at S1 have no ship; a from F is matched
-    expect(gaps.filter((x) => x.kind === 'no_upstream_events' && x.eventId).map((x) => x.tlc).sort()).toEqual(['ghost', 'k']);
-    const noHistory = gaps.filter((x) => x.kind === 'no_upstream_events' && !x.eventId);
+    expect(gaps.filter((x) => x.kind === 'missing_ship').map((x) => x.tlc).sort()).toEqual(['ghost', 'k']);
+    const noHistory = gaps.filter((x) => x.kind === 'no_upstream_events');
     expect(noHistory.map((x) => [x.tlc, x.partnerId])).toEqual([['car', 'tp-root']]);
     expect(gaps.filter((x) => x.kind === 'mass_balance').map((x) => x.locationId)).toEqual(['P']);
   });

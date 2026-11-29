@@ -225,7 +225,9 @@ export function extractionToEvents(fields: ConfirmedFields, ctx: ConfirmContext)
 
   const lot = ds.lots.find((l) => l.tlc === tlc);
   const kdes: Record<string, string> = {};
-  if (val('harvestDate')) kdes.harvest_date = val('harvestDate');
+  // KDE dates as ISO 8601 calendar dates, like the seed's (yyyy-mm-dd); unreadable text is kept verbatim
+  const isoDate = (text: string): string => { const t = toIso(text); return t.ok ? t.value.slice(0, 10) : text; };
+  if (val('harvestDate')) kdes.harvest_date = isoDate(val('harvestDate'));
   if (val('fieldName')) kdes.field_name = val('fieldName');
   const source = lot?.sourceLocationId ? ds.locations.find((l) => l.id === lot.sourceLocationId) : undefined;
   if (source) kdes.tlc_source = source.name;
@@ -235,7 +237,8 @@ export function extractionToEvents(fields: ConfirmedFields, ctx: ConfirmContext)
   const events: CanonicalEvent[] = [];
   const build = (suffix: string, cteType: CteType, eventTime: string, locationId: string, extra: Partial<CanonicalEvent>, lots: EventLot[], kde: Record<string, string>): Result<void, ConfirmError> => {
     const parsed = CanonicalEvent.safeParse({
-      id: `evt-fax-${jobId}-${suffix}`,
+      // deterministic from content, so confirming the same page twice yields the same event (idempotent merge)
+      id: `evt-fax-${sha256Hex(`${tlc}|${cteType}|${eventTime}|${locationId}|${suffix}`).slice(0, 16)}`,
       tenantId,
       cteType,
       epcisType: EPCIS_TYPE_FOR_CTE[cteType],
@@ -260,7 +263,7 @@ export function extractionToEvents(fields: ConfirmedFields, ctx: ConfirmContext)
     if (!cooler) return fail('MISSING_FIELD', 'atLocation', 'Name the cooler (at location or from location)');
     const coolAt = need(time('coolingDate', 'eventDate'), 'coolingDate', 'Cooling date is required');
     if (!coolAt.ok) return coolAt;
-    const r1 = build('cool', 'cool', coolAt.value, cooler.id, {}, [base], { ...kdes, ...(val('coolingDate') ? { cooling_date: val('coolingDate') } : {}) });
+    const r1 = build('cool', 'cool', coolAt.value, cooler.id, {}, [base], { ...kdes, ...(val('coolingDate') ? { cooling_date: isoDate(val('coolingDate')) } : {}) });
     if (!r1.ok) return r1;
     const shipAt = time('shipDate');
     if (!shipAt.ok) return shipAt;

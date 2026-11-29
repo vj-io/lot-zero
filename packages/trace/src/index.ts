@@ -168,22 +168,23 @@ const lbOf = (e: CanonicalEvent, tlc: string) => e.lots.reduce((s, l) => (l.tlc 
 
 /**
  * Every location touched by the given lots (an event's locationId, fromLocationId or toLocationId, like the
- * SQL `locations_for_lots`). quantityLb sums the lots' pounds over events whose locationId is that location.
+ * SQL `locations_for_lots`). quantityLb counts each lot once per location — the largest quantityLb among that
+ * lot's events whose locationId is the location (harvest 4,200 + ship 4,200 at a farm → 4,200) — summed over lots.
  * `sides` gives each lot's trace side; a location takes the strongest side of the lots touching it
  * (root > forward > back). Lots missing from `sides` count as forward.
  */
 export function locationsFor(g: LotGraph, tlcs: Iterable<string>, sides?: ReadonlyMap<string, TraceSide>): TraceLocation[] {
-  const acc = new Map<string, { lb: number; tlcs: Set<string>; side: TraceSide }>();
+  const acc = new Map<string, { lbByLot: Map<string, number>; tlcs: Set<string>; side: TraceSide }>();
   for (const t of new Set(tlcs)) {
     const lotSide = sides?.get(t) ?? 'forward';
     for (const e of g.eventsByTlc.get(t) ?? []) {
       for (const loc of new Set([e.locationId, e.fromLocationId, e.toLocationId])) {
         if (!loc) continue;
         let a = acc.get(loc);
-        if (!a) acc.set(loc, (a = { lb: 0, tlcs: new Set(), side: lotSide }));
+        if (!a) acc.set(loc, (a = { lbByLot: new Map(), tlcs: new Set(), side: lotSide }));
         a.tlcs.add(t);
         if (SIDE_RANK[lotSide] > SIDE_RANK[a.side]) a.side = lotSide;
-        if (loc === e.locationId) a.lb += lbOf(e, t);
+        if (loc === e.locationId) a.lbByLot.set(t, Math.max(a.lbByLot.get(t) ?? 0, lbOf(e, t)));
       }
     }
   }
@@ -192,7 +193,7 @@ export function locationsFor(g: LotGraph, tlcs: Iterable<string>, sides?: Readon
   for (const [id, a] of acc) {
     const l = byId.get(id);
     if (!l) continue; // an event points at a location the dataset does not have; nothing to draw
-    out.push({ locationId: id, name: l.name, type: l.type, quantityLb: roundLb(a.lb), tlcs: [...a.tlcs].sort(), side: a.side });
+    out.push({ locationId: id, name: l.name, type: l.type, quantityLb: roundLb([...a.lbByLot.values()].reduce((s, lb) => s + lb, 0)), tlcs: [...a.tlcs].sort(), side: a.side });
   }
   return out.sort((a, b) => TIER[a.type] - TIER[b.type] || a.locationId.localeCompare(b.locationId));
 }
