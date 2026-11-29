@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MapGraph, TraceResult } from '@lotzero/core';
 import type { CanonicalEvent, Dataset, EventLot, Location, LocationType, Lot, SourceFormat, TradingPartner } from '@lotzero/core';
-import { back, buildGraph, dataGaps, forward, locationsFor, massBalance, ORPHAN_PRODUCT_NAME, toMapGraph, trace } from './index';
+import { back, buildGraph, dataGaps, forward, listLots, locationsFor, massBalance, ORPHAN_PRODUCT_NAME, toMapGraph, trace } from './index';
 
 // Small hand-built graphs (design.md "Testing"): linear, fan-in, fan-out, diamond, cycle, orphan.
 
@@ -203,6 +203,40 @@ describe('toMapGraph (TE-8)', () => {
     expect(n.X?.side).toBeUndefined();
     const f = trace(g, 'a', 'forward');
     expect(f.ok && f.value.edges.find((x) => x.id === 'P->D')).toMatchObject({ affected: true, side: 'forward', affectedTlcs: ['k'] });
+  });
+});
+
+describe('toMapGraph provenance (UI-R2.5)', () => {
+  it('up to 5 events per edge: affected lots first, then lowest confidence, then newest; schema-valid', () => {
+    const at = (h: number) => `2026-11-01T${String(h).padStart(2, '0')}:00:00-08:00`;
+    const z = [0.9, 0.5, 0.7, 0.5, 1, 0.95].map((confidence, i) => ({ ...mv('ship', `z${i}`, 'A', 'B', 10, 'fax'), confidence, eventTime: at(10 + i) }));
+    const root = { ...mv('receive', 'r', 'A', 'B', 10, 'x12'), eventTime: at(1), rawRef: 'asn.edi#seg12' };
+    const g = buildGraph(ds([...z, root], lotsOf(['r', ...z.map((_, i) => `z${i}`)]), [loc('A'), loc('B')]));
+    const r = trace(g, 'r', 'both');
+    if (!r.ok) throw new Error('trace failed');
+    const edge = MapGraph.parse({ nodes: r.value.nodes, edges: r.value.edges }).edges[0];
+    expect(edge?.affected).toBe(true);
+    const prov = edge?.provenance ?? [];
+    expect(prov).toHaveLength(5);
+    expect(prov[0]).toEqual({ eventId: root.id, tlc: 'r', cteType: 'receive', sourceFormat: 'x12', confidence: 1, refDocType: 'BOL', refDocNumber: root.kdes.ref_doc_number, rawRef: 'asn.edi#seg12' });
+    // the two 0.5s: newest (z3, 13:00) before z1 (11:00); then 0.7, 0.9
+    expect(prov.slice(1).map((x) => x.tlc)).toEqual(['z3', 'z1', 'z2', 'z0']);
+    // without a trace nothing is affected: lowest confidence first
+    expect(toMapGraph(g).edges[0]?.provenance?.map((x) => x.confidence)).toEqual([0.5, 0.5, 0.7, 0.9, 0.95]);
+  });
+});
+
+describe('listLots (GET /api/lots)', () => {
+  it('lists every lot, orphans included, with first event time and event count, sorted by TLC', () => {
+    const late = { ...tf(['b'], ['c']), eventTime: '2026-11-03T10:00:00-08:00' };
+    const early = { ...tf(['a'], ['b']), eventTime: '2026-11-02T10:00:00-08:00' };
+    const g = buildGraph(ds([late, early], [lot('c', { sku: 'K', sourceLocationId: 'P' }), lot('b'), lot('solo')]));
+    expect(listLots(g)).toEqual([
+      { tlc: 'a', productName: ORPHAN_PRODUCT_NAME, isOrphan: true, firstSeen: early.eventTime, eventCount: 1 },
+      { tlc: 'b', productName: 'Product b', isOrphan: false, firstSeen: early.eventTime, eventCount: 2 },
+      { tlc: 'c', productName: 'Product c', sku: 'K', isOrphan: false, sourceLocationId: 'P', firstSeen: late.eventTime, eventCount: 1 },
+      { tlc: 'solo', productName: 'Product solo', isOrphan: false, eventCount: 0 },
+    ]);
   });
 });
 

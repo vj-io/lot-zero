@@ -4,7 +4,9 @@ import { err, ok, roundLb, SOURCE_FORMATS, TIER } from '@lotzero/core';
 import type {
   CanonicalEvent,
   Dataset,
+  EdgeProvenance,
   Lot,
+  LotSummary,
   MapEdge,
   MapGraph,
   MapNode,
@@ -225,6 +227,7 @@ export function massBalance(g: LotGraph, tlcs: Iterable<string>, tolerance = DEF
   return [...events.values()].sort(byTime).map((e) => massBalanceRow(e, tolerance));
 }
 
+const isAffected = (s: TraceSide | undefined) => s === 'root' || s === 'forward';
 const formatOrder = (a: SourceFormat, b: SourceFormat) => SOURCE_FORMATS.indexOf(a) - SOURCE_FORMATS.indexOf(b);
 const moveKey = (tlc: string, from: string, to: string) => `${tlc}\u0000${from}\u0000${to}`;
 
@@ -267,18 +270,41 @@ export function toMapGraph(g: LotGraph, t?: TraceCore): MapGraph {
     let lb = 0;
     let hasRoot = false;
     let hasBack = false;
+    const prov: { p: EdgeProvenance; hit: boolean; time: number }[] = [];
     for (const e of p.events) {
       formats.add(e.sourceFormat);
+      const hit = e.lots.find((l) => isAffected(sideOf.get(l.tlc)));
+      const shown = hit ?? e.lots[0];
+      if (shown) {
+        const refType = e.kdes.ref_doc_type;
+        const refNumber = e.kdes.ref_doc_number;
+        prov.push({
+          hit: hit !== undefined,
+          time: Date.parse(e.eventTime),
+          p: {
+            eventId: e.id,
+            tlc: shown.tlc,
+            cteType: e.cteType === 'ship' ? 'ship' : 'receive',
+            sourceFormat: e.sourceFormat,
+            confidence: e.confidence,
+            ...(refType ? { refDocType: refType } : {}),
+            ...(refNumber ? { refDocNumber: refNumber } : {}),
+            ...(e.rawRef ? { rawRef: e.rawRef } : {}),
+          },
+        });
+      }
       for (const l of e.lots) {
         tlcs.add(l.tlc);
         // each physical movement once: ships, plus receives with no matching ship of that TLC on this pair
         if (e.cteType === 'ship' || !shipped.has(moveKey(l.tlc, p.from, p.to))) lb += l.quantityLb ?? 0;
         const s = sideOf.get(l.tlc);
-        if (s === 'root' || s === 'forward') affected.add(l.tlc);
+        if (isAffected(s)) affected.add(l.tlc);
         if (s === 'root') hasRoot = true;
         if (s === 'back') hasBack = true;
       }
     }
+    // affected lots first, then lowest confidence, then newest
+    prov.sort((a, b) => Number(b.hit) - Number(a.hit) || a.p.confidence - b.p.confidence || b.time - a.time || a.p.eventId.localeCompare(b.p.eventId));
     const side: TraceSide | undefined = affected.size ? (hasRoot ? 'root' : 'forward') : hasBack ? 'back' : undefined;
     edges.push({
       id,
@@ -291,8 +317,28 @@ export function toMapGraph(g: LotGraph, t?: TraceCore): MapGraph {
       sourceFormats: [...formats].sort(formatOrder),
       eventCount: p.events.length,
       quantityLb: roundLb(lb),
+      provenance: prov.slice(0, 5).map((x) => x.p),
     });
   }
   edges.sort((a, b) => a.id.localeCompare(b.id));
   return { nodes, edges };
+}
+
+/** Every lot in the graph (orphans included) for the lot picker, sorted by TLC (GET /api/lots). */
+export function listLots(g: LotGraph): LotSummary[] {
+  return [...g.lots.values()]
+    .map((l) => {
+      const evs = g.eventsByTlc.get(l.tlc) ?? [];
+      const first = evs.reduce<CanonicalEvent | undefined>((m, e) => (!m || Date.parse(e.eventTime) < Date.parse(m.eventTime) ? e : m), undefined);
+      return {
+        tlc: l.tlc,
+        productName: l.productName,
+        ...(l.sku === undefined ? {} : { sku: l.sku }),
+        isOrphan: l.isOrphan,
+        ...(l.sourceLocationId === undefined ? {} : { sourceLocationId: l.sourceLocationId }),
+        ...(first ? { firstSeen: first.eventTime } : {}),
+        eventCount: evs.length,
+      };
+    })
+    .sort((a, b) => (a.tlc < b.tlc ? -1 : a.tlc > b.tlc ? 1 : 0));
 }
