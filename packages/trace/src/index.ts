@@ -1,27 +1,297 @@
-// CONTRACT STUB — replaced by the trace-engine implementation (.kiro/specs/trace-engine).
-import type { CanonicalEvent, DataGap, Dataset, Lot, MapGraph, MassBalanceRow, Result, TraceDirection, TraceLocation, TraceResult } from '@lotzero/core';
+// Deterministic trace engine (.kiro/specs/trace-engine). Pure functions over an in-memory LotGraph;
+// the SQL functions in supabase/migrations/0001_init.sql implement the same walk (TE-R7).
+import { err, ok, roundLb, SOURCE_FORMATS, TIER } from '@lotzero/core';
+import type {
+  CanonicalEvent,
+  Dataset,
+  Lot,
+  MapEdge,
+  MapGraph,
+  MapNode,
+  MassBalanceRow,
+  Result,
+  SourceFormat,
+  TraceDirection,
+  TraceLocation,
+  TraceLot,
+  TraceResult,
+  TraceSide,
+} from '@lotzero/core';
+
+export { dataGaps, REQUIRED_KDES } from './gaps';
 
 export interface LotGraph {
+  /** the input dataset, plus orphan lots created for TLCs that events reference without a lot record */
   dataset: Dataset;
   lots: Map<string, Lot>;
   /** child tlc -> parent tlcs (derived from transform events) */
   parents: Map<string, Set<string>>;
   /** parent tlc -> child tlcs */
   children: Map<string, Set<string>>;
-  /** tlc -> events that touch it */
+  /** tlc -> events that touch it (each event once per tlc) */
   eventsByTlc: Map<string, CanonicalEvent[]>;
 }
 export type TraceError = { code: 'NOT_FOUND' | 'BAD_REQUEST'; message: string };
 export interface Walk { lots: Map<string, number>; truncated: boolean }
+/** A trace without timing or map data — what toMapGraph needs to colour the network. */
+export type TraceCore = Omit<TraceResult, 'durationMs' | 'nodes' | 'edges'>;
 
-const todo = (): never => { throw new Error('not implemented'); };
-export function buildGraph(_ds: Dataset): LotGraph { return todo(); }
-export function back(_g: LotGraph, _tlc: string, _maxDepth = 64): Result<Walk, TraceError> { return todo(); }
-export function forward(_g: LotGraph, _tlc: string, _maxDepth = 64): Result<Walk, TraceError> { return todo(); }
+export const MAX_DEPTH = 64;
+export const DEFAULT_TOLERANCE = 0.02;
+export const ORPHAN_PRODUCT_NAME = 'Unknown (orphan)';
+
+const addTo = <K, V>(m: Map<K, Set<V>>, k: K, v: V) => {
+  const s = m.get(k);
+  if (s) s.add(v);
+  else m.set(k, new Set([v]));
+};
+
+/** Lot genealogy: in a transform every input TLC is a parent of every output TLC (TE-R1, TE-R2). */
+export function buildGraph(ds: Dataset): LotGraph {
+  const lots = new Map<string, Lot>();
+  for (const l of ds.lots) if (!lots.has(l.tlc)) lots.set(l.tlc, l);
+  const parents = new Map<string, Set<string>>();
+  const children = new Map<string, Set<string>>();
+  const eventsByTlc = new Map<string, CanonicalEvent[]>();
+  const orphans: Lot[] = [];
+  for (const e of ds.events) {
+    const seen = new Set<string>();
+    for (const el of e.lots) {
+      if (!lots.has(el.tlc)) {
+        // TE-R4.1: an event references a TLC with no lot record
+        const o: Lot = { tenantId: e.tenantId, tlc: el.tlc, productName: ORPHAN_PRODUCT_NAME, isOrphan: true };
+        lots.set(el.tlc, o);
+        orphans.push(o);
+      }
+      if (seen.has(el.tlc)) continue;
+      seen.add(el.tlc);
+      const list = eventsByTlc.get(el.tlc);
+      if (list) list.push(e);
+      else eventsByTlc.set(el.tlc, [e]);
+    }
+    if (e.cteType !== 'transform') continue;
+    for (const i of e.lots) {
+      if (i.role !== 'input') continue;
+      for (const o of e.lots) {
+        if (o.role !== 'output') continue;
+        addTo(parents, o.tlc, i.tlc);
+        addTo(children, i.tlc, o.tlc);
+      }
+    }
+  }
+  const dataset = orphans.length ? { ...ds, lots: [...ds.lots, ...orphans] } : ds;
+  return { dataset, lots, parents, children, eventsByTlc };
+}
+
+/** BFS with a visited set (TE-R5.1) and a depth cap (TE-R5.2). The root is included at depth 0. */
+function walk(g: LotGraph, adj: Map<string, Set<string>>, tlc: string, maxDepth: number): Result<Walk, TraceError> {
+  if (!g.lots.has(tlc) && !g.eventsByTlc.has(tlc)) return err({ code: 'NOT_FOUND', message: `No lot or event references TLC ${tlc}` });
+  const lots = new Map<string, number>([[tlc, 0]]);
+  let truncated = false;
+  let frontier = [tlc];
+  for (let depth = 0; frontier.length > 0; depth++) {
+    const next: string[] = [];
+    for (const t of frontier) {
+      for (const n of adj.get(t) ?? []) {
+        if (lots.has(n)) continue;
+        if (depth >= maxDepth) {
+          truncated = true;
+          continue;
+        }
+        lots.set(n, depth + 1);
+        next.push(n);
+      }
+    }
+    frontier = next;
+  }
+  return ok({ lots, truncated });
+}
+
+/** Every transitive input of `tlc`, including itself (TE-R1). */
+export function back(g: LotGraph, tlc: string, maxDepth = MAX_DEPTH): Result<Walk, TraceError> {
+  return walk(g, g.parents, tlc, maxDepth);
+}
+
+/** Every lot transitively derived from `tlc`, including itself (TE-R2). */
+export function forward(g: LotGraph, tlc: string, maxDepth = MAX_DEPTH): Result<Walk, TraceError> {
+  return walk(g, g.children, tlc, maxDepth);
+}
+
+const SIDE_RANK: Record<TraceSide, number> = { back: 0, forward: 1, root: 2 };
+const byTime = (a: CanonicalEvent, b: CanonicalEvent) => Date.parse(a.eventTime) - Date.parse(b.eventTime) || a.id.localeCompare(b.id);
+
 /** Full trace minus durationMs (the caller measures). */
-export function trace(_g: LotGraph, _tlc: string, _direction: TraceDirection): Result<Omit<TraceResult, 'durationMs'>, TraceError> { return todo(); }
-export function locationsFor(_g: LotGraph, _tlcs: Iterable<string>): TraceLocation[] { return todo(); }
-export function massBalance(_g: LotGraph, _tlcs: Iterable<string>, _tolerance = 0.02): MassBalanceRow[] { return todo(); }
-/** Whole network; with a trace, nodes/edges carry affected flags. */
-export function toMapGraph(_g: LotGraph, _trace?: Omit<TraceResult, 'durationMs' | 'nodes' | 'edges'>): MapGraph { return todo(); }
-export function dataGaps(_ds: Dataset, _partnerId?: string): DataGap[] { return todo(); }
+export function trace(g: LotGraph, tlc: string, direction: TraceDirection): Result<Omit<TraceResult, 'durationMs'>, TraceError> {
+  const walks: { side: TraceSide; walk: Walk }[] = [];
+  for (const [side, fn] of [['back', back], ['forward', forward]] as const) {
+    if (direction !== 'both' && direction !== side) continue;
+    const r = fn(g, tlc);
+    if (!r.ok) return r;
+    walks.push({ side, walk: r.value });
+  }
+  // forward wins over back for a lot on both sides (a rework cycle): it is affected either way
+  const placed = new Map<string, { side: TraceSide; depth: number }>([[tlc, { side: 'root', depth: 0 }]]);
+  for (const { side, walk: w } of walks) {
+    for (const [t, depth] of w.lots) {
+      const cur = placed.get(t);
+      if (!cur || SIDE_RANK[side] > SIDE_RANK[cur.side]) placed.set(t, { side, depth });
+    }
+  }
+  const lots: TraceLot[] = [...placed]
+    .map(([t, p]) => {
+      const lot = g.lots.get(t);
+      return {
+        tlc: t,
+        depth: p.depth,
+        side: p.side,
+        isOrphan: lot?.isOrphan ?? true,
+        productName: lot?.productName ?? ORPHAN_PRODUCT_NAME,
+        ...(lot?.sku === undefined ? {} : { sku: lot.sku }),
+        ...(lot?.sourceLocationId === undefined ? {} : { sourceLocationId: lot.sourceLocationId }),
+      };
+    })
+    .sort((a, b) => SIDE_RANK[b.side] - SIDE_RANK[a.side] || a.depth - b.depth || a.tlc.localeCompare(b.tlc));
+  const sides = new Map([...placed].map(([t, p]) => [t, p.side]));
+  const core: TraceCore = {
+    rootTlc: tlc,
+    direction,
+    lots,
+    locations: locationsFor(g, sides.keys(), sides),
+    massBalance: massBalance(g, sides.keys()),
+    truncated: walks.some((w) => w.walk.truncated),
+  };
+  const map = toMapGraph(g, core);
+  return ok({ ...core, nodes: map.nodes, edges: map.edges });
+}
+
+const lbOf = (e: CanonicalEvent, tlc: string) => e.lots.reduce((s, l) => (l.tlc === tlc ? s + (l.quantityLb ?? 0) : s), 0);
+
+/**
+ * Every location touched by the given lots (an event's locationId, fromLocationId or toLocationId, like the
+ * SQL `locations_for_lots`). quantityLb sums the lots' pounds over events whose locationId is that location.
+ * `sides` gives each lot's trace side; a location takes the strongest side of the lots touching it
+ * (root > forward > back). Lots missing from `sides` count as forward.
+ */
+export function locationsFor(g: LotGraph, tlcs: Iterable<string>, sides?: ReadonlyMap<string, TraceSide>): TraceLocation[] {
+  const acc = new Map<string, { lb: number; tlcs: Set<string>; side: TraceSide }>();
+  for (const t of new Set(tlcs)) {
+    const lotSide = sides?.get(t) ?? 'forward';
+    for (const e of g.eventsByTlc.get(t) ?? []) {
+      for (const loc of new Set([e.locationId, e.fromLocationId, e.toLocationId])) {
+        if (!loc) continue;
+        let a = acc.get(loc);
+        if (!a) acc.set(loc, (a = { lb: 0, tlcs: new Set(), side: lotSide }));
+        a.tlcs.add(t);
+        if (SIDE_RANK[lotSide] > SIDE_RANK[a.side]) a.side = lotSide;
+        if (loc === e.locationId) a.lb += lbOf(e, t);
+      }
+    }
+  }
+  const byId = new Map(g.dataset.locations.map((l) => [l.id, l]));
+  const out: TraceLocation[] = [];
+  for (const [id, a] of acc) {
+    const l = byId.get(id);
+    if (!l) continue; // an event points at a location the dataset does not have; nothing to draw
+    out.push({ locationId: id, name: l.name, type: l.type, quantityLb: roundLb(a.lb), tlcs: [...a.tlcs].sort(), side: a.side });
+  }
+  return out.sort((a, b) => TIER[a.type] - TIER[b.type] || a.locationId.localeCompare(b.locationId));
+}
+
+/** Input vs output pounds of one transform event (TE-R3). Not flagged when any quantity has no pounds. */
+export function massBalanceRow(e: CanonicalEvent, tolerance = DEFAULT_TOLERANCE): MassBalanceRow {
+  let inputLb = 0;
+  let outputLb = 0;
+  let known = true;
+  for (const l of e.lots) {
+    if (l.quantityLb === undefined) known = false;
+    if (l.role === 'input') inputLb += l.quantityLb ?? 0;
+    else if (l.role === 'output') outputLb += l.quantityLb ?? 0;
+  }
+  return {
+    eventId: e.id,
+    eventTime: e.eventTime,
+    locationId: e.locationId,
+    inputLb: roundLb(inputLb),
+    outputLb: roundLb(outputLb),
+    flagged: known && outputLb > inputLb * (1 + tolerance),
+  };
+}
+
+/** One row per transform event that involves any of the given lots, in event-time order. */
+export function massBalance(g: LotGraph, tlcs: Iterable<string>, tolerance = DEFAULT_TOLERANCE): MassBalanceRow[] {
+  const events = new Map<string, CanonicalEvent>();
+  for (const t of new Set(tlcs)) for (const e of g.eventsByTlc.get(t) ?? []) if (e.cteType === 'transform') events.set(e.id, e);
+  return [...events.values()].sort(byTime).map((e) => massBalanceRow(e, tolerance));
+}
+
+const formatOrder = (a: SourceFormat, b: SourceFormat) => SOURCE_FORMATS.indexOf(a) - SOURCE_FORMATS.indexOf(b);
+const moveKey = (tlc: string, from: string, to: string) => `${tlc}\u0000${from}\u0000${to}`;
+
+/** Whole network; with a trace, nodes/edges carry affected flags (TE-R2, UI map). */
+export function toMapGraph(g: LotGraph, t?: TraceCore): MapGraph {
+  const sideOf = new Map((t?.lots ?? []).map((l) => [l.tlc, l.side]));
+  const traced = new Map((t?.locations ?? []).map((l) => [l.locationId, l]));
+  const nodes: MapNode[] = g.dataset.locations.map((l) => {
+    const tl = traced.get(l.id);
+    return {
+      id: l.id,
+      name: l.name,
+      type: l.type,
+      tier: TIER[l.type],
+      ...(l.parentId === undefined ? {} : { parentId: l.parentId }),
+      ...(l.city === undefined ? {} : { city: l.city }),
+      affected: tl !== undefined && tl.side !== 'back',
+      ...(tl ? { side: tl.side } : {}),
+      quantityLb: tl?.quantityLb ?? 0,
+      tlcs: tl?.tlcs ?? [],
+    };
+  });
+  const known = new Set(nodes.map((n) => n.id));
+  const shipped = new Set<string>();
+  const pairs = new Map<string, { from: string; to: string; events: CanonicalEvent[] }>();
+  for (const e of g.dataset.events) {
+    if ((e.cteType !== 'ship' && e.cteType !== 'receive') || !e.fromLocationId || !e.toLocationId) continue;
+    if (!known.has(e.fromLocationId) || !known.has(e.toLocationId)) continue;
+    const id = `${e.fromLocationId}->${e.toLocationId}`;
+    const p = pairs.get(id);
+    if (p) p.events.push(e);
+    else pairs.set(id, { from: e.fromLocationId, to: e.toLocationId, events: [e] });
+    if (e.cteType === 'ship') for (const l of e.lots) shipped.add(moveKey(l.tlc, e.fromLocationId, e.toLocationId));
+  }
+  const edges: MapEdge[] = [];
+  for (const [id, p] of pairs) {
+    const formats = new Set<SourceFormat>();
+    const tlcs = new Set<string>();
+    const affected = new Set<string>();
+    let lb = 0;
+    let hasRoot = false;
+    let hasBack = false;
+    for (const e of p.events) {
+      formats.add(e.sourceFormat);
+      for (const l of e.lots) {
+        tlcs.add(l.tlc);
+        // each physical movement once: ships, plus receives with no matching ship of that TLC on this pair
+        if (e.cteType === 'ship' || !shipped.has(moveKey(l.tlc, p.from, p.to))) lb += l.quantityLb ?? 0;
+        const s = sideOf.get(l.tlc);
+        if (s === 'root' || s === 'forward') affected.add(l.tlc);
+        if (s === 'root') hasRoot = true;
+        if (s === 'back') hasBack = true;
+      }
+    }
+    const side: TraceSide | undefined = affected.size ? (hasRoot ? 'root' : 'forward') : hasBack ? 'back' : undefined;
+    edges.push({
+      id,
+      from: p.from,
+      to: p.to,
+      affected: affected.size > 0,
+      ...(side ? { side } : {}),
+      tlcCount: tlcs.size,
+      affectedTlcs: [...affected].sort(),
+      sourceFormats: [...formats].sort(formatOrder),
+      eventCount: p.events.length,
+      quantityLb: roundLb(lb),
+    });
+  }
+  edges.sort((a, b) => a.id.localeCompare(b.id));
+  return { nodes, edges };
+}

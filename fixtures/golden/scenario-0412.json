@@ -1,0 +1,164 @@
+{
+  "seed": 412,
+  "generatorVersion": "1.0.0",
+  "eventCount": 5269,
+  "patientZero": {
+    "tlc": "TLC-ROM-0412",
+    "productName": "Romaine, whole head",
+    "sourceLocationId": "loc-marrow-field",
+    "harvestDate": "2026-11-23",
+    "harvestedLb": 4200
+  },
+  "affectedLots": [
+    "TLC-CSK-0931",
+    "TLC-CSK-4390",
+    "TLC-GDK-0644",
+    "TLC-GDK-3089",
+    "TLC-ROM-0412",
+    "TLC-SRM-0277",
+    "TLC-SRM-5268"
+  ],
+  "affectedFinishedLotsBySku": {
+    "CSK": [
+      "TLC-CSK-0931",
+      "TLC-CSK-4390"
+    ],
+    "GDK": [
+      "TLC-GDK-0644",
+      "TLC-GDK-3089"
+    ],
+    "SRM": [
+      "TLC-SRM-0277",
+      "TLC-SRM-5268"
+    ]
+  },
+  "affectedDcs": [
+    {
+      "id": "loc-northgate-dc",
+      "name": "Northgate DC"
+    },
+    {
+      "id": "loc-southmere-dc",
+      "name": "Southmere DC"
+    }
+  ],
+  "affectedStores": [
+    {
+      "id": "loc-lantern-market-01",
+      "name": "Lantern Market #01"
+    },
+    {
+      "id": "loc-lantern-market-02",
+      "name": "Lantern Market #02"
+    },
+    {
+      "id": "loc-lantern-market-03",
+      "name": "Lantern Market #03"
+    },
+    {
+      "id": "loc-lantern-market-06",
+      "name": "Lantern Market #06"
+    },
+    {
+      "id": "loc-lantern-market-08",
+      "name": "Lantern Market #08"
+    },
+    {
+      "id": "loc-lantern-market-09",
+      "name": "Lantern Market #09"
+    },
+    {
+      "id": "loc-lantern-market-11",
+      "name": "Lantern Market #11"
+    },
+    {
+      "id": "loc-lantern-market-12",
+      "name": "Lantern Market #12"
+    },
+    {
+      "id": "loc-lantern-market-13",
+      "name": "Lantern Market #13"
+    },
+    {
+      "id": "loc-lantern-market-14",
+      "name": "Lantern Market #14"
+    },
+    {
+      "id": "loc-lantern-market-15",
+      "name": "Lantern Market #15"
+    },
+    {
+      "id": "loc-lantern-market-16",
+      "name": "Lantern Market #16"
+    },
+    {
+      "id": "loc-lantern-market-20",
+      "name": "Lantern Market #20"
+    },
+    {
+      "id": "loc-lantern-market-25",
+      "name": "Lantern Market #25"
+    },
+    {
+      "id": "loc-lantern-market-26",
+      "name": "Lantern Market #26"
+    },
+    {
+      "id": "loc-lantern-market-27",
+      "name": "Lantern Market #27"
+    },
+    {
+      "id": "loc-lantern-market-29",
+      "name": "Lantern Market #29"
+    },
+    {
+      "id": "loc-lantern-market-30",
+      "name": "Lantern Market #30"
+    },
+    {
+      "id": "loc-lantern-market-31",
+      "name": "Lantern Market #31"
+    },
+    {
+      "id": "loc-lantern-market-33",
+      "name": "Lantern Market #33"
+    },
+    {
+      "id": "loc-lantern-market-35",
+      "name": "Lantern Market #35"
+    },
+    {
+      "id": "loc-lantern-market-37",
+      "name": "Lantern Market #37"
+    },
+    {
+      "id": "loc-lantern-market-38",
+      "name": "Lantern Market #38"
+    },
+    {
+      "id": "loc-lantern-market-39",
+      "name": "Lantern Market #39"
+    },
+    {
+      "id": "loc-lantern-market-40",
+      "name": "Lantern Market #40"
+    }
+  ],
+  "pounds": {
+    "affectedFinishedProduced": 4824,
+    "receivedAtAffectedStores": 2544
+  },
+  "massBalanceFlagged": [
+    {
+      "eventId": "ev-04266",
+      "eventTime": "2026-11-24T10:20:00-08:00",
+      "locationId": "loc-hollow-creek-plant-1",
+      "inputLb": 1640,
+      "outputLb": 1734,
+      "flagged": true
+    }
+  ],
+  "orphanLots": [
+    "TLC-CSK-7731"
+  ]
+}

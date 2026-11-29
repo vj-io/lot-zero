@@ -1,0 +1,249 @@
+import { describe, expect, it } from 'vitest';
+import { MapGraph, TraceResult } from '@lotzero/core';
+import type { CanonicalEvent, Dataset, EventLot, Location, LocationType, Lot, SourceFormat, TradingPartner } from '@lotzero/core';
+import { back, buildGraph, dataGaps, forward, locationsFor, massBalance, ORPHAN_PRODUCT_NAME, toMapGraph, trace } from './index';
+
+// Small hand-built graphs (design.md "Testing"): linear, fan-in, fan-out, diamond, cycle, orphan.
+
+const T = '2026-11-01T10:00:00-08:00';
+let seq = 0;
+const loc = (id: string, type: LocationType = 'processor'): Location => ({ id, tenantId: 'demo', name: `Name ${id}`, type });
+const lot = (tlc: string, extra: Partial<Lot> = {}): Lot => ({ tenantId: 'demo', tlc, productName: `Product ${tlc}`, isOrphan: false, ...extra });
+const el = (tlc: string, role: EventLot['role'], lb?: number): EventLot => ({ tlc, role, quantity: lb ?? 1, uom: 'LB', ...(lb === undefined ? {} : { quantityLb: lb }) });
+const tf = (ins: string[], outs: string[], inLb = 100, outLb = 90, at = 'P', kdes: Record<string, string> = {}): CanonicalEvent => ({
+  id: `t${++seq}`,
+  tenantId: 'demo',
+  cteType: 'transform',
+  epcisType: 'TransformationEvent',
+  eventTime: T,
+  locationId: at,
+  lots: [...ins.map((t) => el(t, 'input', inLb)), ...outs.map((t) => el(t, 'output', outLb))],
+  kdes: { tlc_source: at, ref_doc_type: 'Batch Record', ref_doc_number: `B${seq}`, ...kdes },
+  sourceFormat: 'csv',
+  confidence: 1,
+});
+const mv = (cte: 'ship' | 'receive', tlc: string, from: string, to: string, lb: number, fmt: SourceFormat = 'x12', kdes?: Record<string, string>): CanonicalEvent => ({
+  id: `m${++seq}`,
+  tenantId: 'demo',
+  cteType: cte,
+  epcisType: 'ObjectEvent',
+  eventTime: T,
+  locationId: cte === 'ship' ? from : to,
+  fromLocationId: from,
+  toLocationId: to,
+  lots: [el(tlc, 'subject', lb)],
+  kdes: kdes ?? { tlc_source: from, ref_doc_type: 'BOL', ref_doc_number: `BOL${seq}` },
+  sourceFormat: fmt,
+  confidence: 1,
+});
+const ds = (events: CanonicalEvent[], lots: Lot[] = [], locations: Location[] = [loc('P')], partners: TradingPartner[] = []): Dataset => ({ locations, lots, events, products: [], partners });
+const lotsOf = (tlcs: string[]) => tlcs.map((t) => lot(t));
+const depths = (r: ReturnType<typeof back>) => {
+  if (!r.ok) throw new Error(r.error.message);
+  return Object.fromEntries(r.value.lots);
+};
+
+describe('buildGraph + back/forward (TE-1, TE-2)', () => {
+  it('TE-R1 TE-R2: linear a → b → c', () => {
+    const g = buildGraph(ds([tf(['a'], ['b']), tf(['b'], ['c'])], lotsOf(['a', 'b', 'c'])));
+    expect(depths(back(g, 'c'))).toEqual({ c: 0, b: 1, a: 2 });
+    expect(depths(forward(g, 'a'))).toEqual({ a: 0, b: 1, c: 2 });
+    expect(depths(forward(g, 'c'))).toEqual({ c: 0 });
+  });
+
+  it('TE-R1: fan-in a + b → c', () => {
+    const g = buildGraph(ds([tf(['a', 'b'], ['c'])], lotsOf(['a', 'b', 'c'])));
+    expect(depths(back(g, 'c'))).toEqual({ c: 0, a: 1, b: 1 });
+    expect(depths(forward(g, 'a'))).toEqual({ a: 0, c: 1 });
+  });
+
+  it('TE-R2: fan-out a → b + c', () => {
+    const g = buildGraph(ds([tf(['a'], ['b', 'c'])], lotsOf(['a', 'b', 'c'])));
+    expect(depths(forward(g, 'a'))).toEqual({ a: 0, b: 1, c: 1 });
+    expect(depths(back(g, 'b'))).toEqual({ b: 0, a: 1 });
+  });
+
+  it('TE-R1 TE-R2: diamond reaches d once, at its shortest depth', () => {
+    const g = buildGraph(ds([tf(['a'], ['b']), tf(['a'], ['c']), tf(['b', 'c'], ['d']), tf(['d'], ['e'])], lotsOf(['a', 'b', 'c', 'd', 'e'])));
+    expect(depths(forward(g, 'a'))).toEqual({ a: 0, b: 1, c: 1, d: 2, e: 3 });
+    expect(depths(back(g, 'e'))).toEqual({ e: 0, d: 1, b: 2, c: 2, a: 3 });
+  });
+
+  it('TE-R5.1: terminates on a rework cycle and a self-loop, each lot once', () => {
+    const g = buildGraph(ds([tf(['a'], ['b']), tf(['b'], ['c']), tf(['c'], ['a']), tf(['c'], ['c'])], lotsOf(['a', 'b', 'c'])));
+    expect(depths(forward(g, 'a'))).toEqual({ a: 0, b: 1, c: 2 });
+    expect(depths(back(g, 'a'))).toEqual({ a: 0, c: 1, b: 2 });
+    const r = trace(g, 'a', 'both');
+    expect(r.ok && r.value.lots.map((l) => l.tlc).sort()).toEqual(['a', 'b', 'c']);
+    // on both sides of a cycle a lot counts as forward (affected)
+    expect(r.ok && r.value.lots.find((l) => l.tlc === 'b')?.side).toBe('forward');
+  });
+
+  it('TE-R5.2: stops at depth 64 and reports truncation', () => {
+    const chain = (n: number) => Array.from({ length: n }, (_, i) => tf([`l${i}`], [`l${i + 1}`]));
+    const long = buildGraph(ds(chain(70)));
+    const r = forward(long, 'l0');
+    expect(r.ok && r.value.lots.size).toBe(65);
+    expect(r.ok && r.value.lots.get('l64')).toBe(64);
+    expect(r.ok && r.value.truncated).toBe(true);
+    const exact = forward(buildGraph(ds(chain(64))), 'l0');
+    expect(exact.ok && exact.value.lots.size).toBe(65);
+    expect(exact.ok && exact.value.truncated).toBe(false);
+    const capped = back(long, 'l70', 2);
+    expect(capped.ok && [...capped.value.lots.keys()]).toEqual(['l70', 'l69', 'l68']);
+    expect(capped.ok && capped.value.truncated).toBe(true);
+    const t = trace(long, 'l0', 'forward');
+    expect(t.ok && t.value.truncated).toBe(true);
+  });
+
+  it('TE-R4.1: an event referencing an unknown TLC creates an orphan lot carried into results', () => {
+    const input = ds([tf(['x'], ['y'])], [lot('y')]);
+    const g = buildGraph(input);
+    expect(g.lots.get('x')).toEqual({ tenantId: 'demo', tlc: 'x', productName: ORPHAN_PRODUCT_NAME, isOrphan: true });
+    expect(g.dataset.lots.map((l) => l.tlc)).toEqual(['y', 'x']);
+    expect(input.lots).toHaveLength(1); // input not mutated
+    const r = trace(g, 'y', 'back');
+    expect(r.ok && r.value.lots.find((l) => l.tlc === 'x')).toMatchObject({ isOrphan: true, side: 'back', depth: 1, productName: ORPHAN_PRODUCT_NAME });
+    expect(r.ok && r.value.lots.find((l) => l.tlc === 'y')?.isOrphan).toBe(false);
+  });
+
+  it('TE-R4.2: unknown root is NOT_FOUND, not an empty success', () => {
+    const g = buildGraph(ds([tf(['a'], ['b'])], lotsOf(['a', 'b'])));
+    for (const r of [back(g, 'nope'), forward(g, 'nope'), trace(g, 'nope', 'both')]) expect(r).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+    // a lot record with no events is known
+    expect(depths(back(buildGraph(ds([], [lot('solo')])), 'solo'))).toEqual({ solo: 0 });
+  });
+});
+
+// a small chain: farm F → plant P (a, g + a → k), k ships to DC D and on to stores S1 (paired) and S2 (receive only)
+const network = () => {
+  const locations = [loc('F', 'farm'), loc('P'), loc('D', 'dc'), { ...loc('S1', 'store'), parentId: 'D' }, loc('S2', 'store'), loc('X', 'store')];
+  const events = [
+    mv('ship', 'a', 'F', 'P', 100, 'csv'),
+    mv('receive', 'a', 'F', 'P', 100, 'fax'),
+    mv('ship', 'g', 'F', 'P', 50, 'csv'),
+    tf(['a', 'g'], ['k'], 75, 120), // in 150, out 120
+    mv('ship', 'k', 'P', 'D', 120),
+    mv('receive', 'k', 'P', 'D', 120),
+    mv('ship', 'k', 'D', 'S1', 40),
+    mv('receive', 'k', 'D', 'S1', 40, 'csv'),
+    mv('receive', 'k', 'D', 'S2', 30, 'whatsapp'),
+  ];
+  return ds(events, lotsOf(['a', 'g', 'k']), locations);
+};
+
+describe('trace, locationsFor, massBalance (TE-4, TE-5)', () => {
+  it('TE-R2.2: locations touched by traced lots, pounds from events at each location, side by strongest lot', () => {
+    const g = buildGraph(network());
+    const r = trace(g, 'a', 'both');
+    if (!r.ok) throw new Error('trace failed');
+    expect(TraceResult.omit({ durationMs: true }).parse(r.value)).toBeTruthy();
+    expect(r.value.lots.map((l) => [l.tlc, l.side, l.depth])).toEqual([['a', 'root', 0], ['k', 'forward', 1]]);
+    const byId = Object.fromEntries(r.value.locations.map((l) => [l.locationId, l]));
+    expect(Object.keys(byId).sort()).toEqual(['D', 'F', 'P', 'S1', 'S2']);
+    expect(byId.F).toMatchObject({ side: 'root', quantityLb: 100, tlcs: ['a'] }); // the ship at F
+    expect(byId.P).toMatchObject({ side: 'root', quantityLb: 100 + 75 + 120 + 120, tlcs: ['a', 'k'] });
+    expect(byId.D).toMatchObject({ side: 'forward', quantityLb: 120 + 40, tlcs: ['k'] }); // receive in + ship to S1 (the S2 receive is at S2)
+    expect(byId.S1).toMatchObject({ side: 'forward', quantityLb: 40 });
+    expect(byId.S2).toMatchObject({ side: 'forward', quantityLb: 30 });
+    // tracing k backwards: a and g are ancestors, F only touched by back lots
+    const b = trace(g, 'k', 'back');
+    expect(b.ok && b.value.locations.find((l) => l.locationId === 'F')?.side).toBe('back');
+    expect(b.ok && b.value.locations.find((l) => l.locationId === 'P')?.side).toBe('root');
+    expect(locationsFor(g, ['g']).map((l) => [l.locationId, l.side, l.quantityLb])).toEqual([['F', 'forward', 50], ['P', 'forward', 75]]);
+    // a location takes the strongest side whatever order the lots arrive in
+    const mixed = locationsFor(g, ['g', 'a'], new Map([['g', 'back'], ['a', 'root']] as const));
+    expect(mixed.map((l) => [l.locationId, l.side])).toEqual([['F', 'root'], ['P', 'root']]);
+  });
+
+  it('TE-R3: flags output beyond input × (1 + tolerance), not at the boundary, not without pounds', () => {
+    const at = (inLb: number, outLb: number) => massBalance(buildGraph(ds([tf(['a'], ['b'], inLb, outLb)])), ['a'])[0]?.flagged;
+    expect(at(100, 102)).toBe(false);
+    expect(at(100, 102.01)).toBe(true);
+    expect(at(100, 90)).toBe(false);
+    const noLb = ds([{ ...tf(['a'], ['b']), lots: [el('a', 'input', 100), el('b', 'output')] }]);
+    expect(massBalance(buildGraph(noLb), ['a'])[0]).toMatchObject({ inputLb: 100, outputLb: 0, flagged: false });
+    expect(massBalance(buildGraph(ds([tf(['a'], ['b'], 100, 110)])), ['b'], 0.15)[0]?.flagged).toBe(false);
+    expect(massBalance(buildGraph(network()), ['k'])).toEqual([{ eventId: expect.any(String), eventTime: T, locationId: 'P', inputLb: 150, outputLb: 120, flagged: false }]);
+  });
+});
+
+describe('toMapGraph (TE-8)', () => {
+  it('TE-R2: nodes are all locations; edges aggregate ship/receive per pair, each movement counted once', () => {
+    const g = buildGraph(network());
+    const m = MapGraph.parse(toMapGraph(g));
+    expect(m.nodes.map((n) => n.id)).toEqual(['F', 'P', 'D', 'S1', 'S2', 'X']);
+    expect(m.nodes.find((n) => n.id === 'S1')).toMatchObject({ tier: 4, parentId: 'D', affected: false, quantityLb: 0, tlcs: [] });
+    const e = Object.fromEntries(m.edges.map((x) => [x.id, x]));
+    expect(Object.keys(e)).toEqual(['D->S1', 'D->S2', 'F->P', 'P->D']);
+    expect(e['F->P']).toMatchObject({ from: 'F', to: 'P', eventCount: 3, tlcCount: 2, quantityLb: 150, sourceFormats: ['csv', 'fax'], affected: false });
+    expect(e['D->S2']).toMatchObject({ eventCount: 1, quantityLb: 30, sourceFormats: ['whatsapp'] }); // receive with no ship
+    expect(e['D->S1']).toMatchObject({ eventCount: 2, quantityLb: 40, sourceFormats: ['x12', 'csv'] });
+  });
+
+  it('TE-R2: with a trace, affected nodes and edges carry sides', () => {
+    const g = buildGraph(network());
+    const r = trace(g, 'k', 'both');
+    if (!r.ok) throw new Error('trace failed');
+    const e = Object.fromEntries(r.value.edges.map((x) => [x.id, x]));
+    expect(e['F->P']).toMatchObject({ affected: false, side: 'back', affectedTlcs: [] });
+    expect(e['P->D']).toMatchObject({ affected: true, side: 'root', affectedTlcs: ['k'] });
+    const n = Object.fromEntries(r.value.nodes.map((x) => [x.id, x]));
+    expect(n.F).toMatchObject({ affected: false, side: 'back' });
+    expect(n.S2).toMatchObject({ affected: true, side: 'root', quantityLb: 30, tlcs: ['k'] });
+    expect(n.X).toMatchObject({ affected: false, quantityLb: 0 });
+    expect(n.X?.side).toBeUndefined();
+    const f = trace(g, 'a', 'forward');
+    expect(f.ok && f.value.edges.find((x) => x.id === 'P->D')).toMatchObject({ affected: true, side: 'forward', affectedTlcs: ['k'] });
+  });
+});
+
+describe('dataGaps (GC-8)', () => {
+  const partners: TradingPartner[] = [
+    { id: 'tp-f', tenantId: 'demo', name: 'Farm F', locationId: 'F' },
+    { id: 'tp-root', tenantId: 'demo', name: 'Root Supplier' },
+  ];
+  const gapsDs = () => {
+    const base = network();
+    return {
+      ...base,
+      lots: [...base.lots, lot('car')],
+      partners,
+      events: [
+        ...base.events,
+        tf(['car'], ['k2'], 10, 9, 'P', { 'supplier:car': 'tp-root' }),
+        mv('receive', 'ghost', 'D', 'S1', 5),
+        tf(['a'], ['k3'], 10, 20),
+        { ...mv('ship', 'a', 'F', 'P', 1), kdes: { tlc_source: 'F' } },
+      ],
+    };
+  };
+
+  it('lists orphan lots, missing KDEs, receives with no ship, lots with no upstream events, mass-balance flags', () => {
+    const gaps = dataGaps(gapsDs());
+    const kinds = gaps.map((x) => [x.kind, x.tlc ?? x.eventId]);
+    expect(kinds).toContainEqual(['orphan_lot', 'ghost']);
+    expect(gaps.filter((x) => x.kind === 'missing_kde')).toHaveLength(1);
+    expect(gaps.find((x) => x.kind === 'missing_kde')?.message).toContain('ref_doc_type, ref_doc_number');
+    // g (ship, no receive) is fine; k at S2 and ghost at S1 have no ship; a from F is matched
+    expect(gaps.filter((x) => x.kind === 'no_upstream_events' && x.eventId).map((x) => x.tlc).sort()).toEqual(['ghost', 'k']);
+    const noHistory = gaps.filter((x) => x.kind === 'no_upstream_events' && !x.eventId);
+    expect(noHistory.map((x) => [x.tlc, x.partnerId])).toEqual([['car', 'tp-root']]);
+    expect(gaps.filter((x) => x.kind === 'mass_balance').map((x) => x.locationId)).toEqual(['P']);
+  });
+
+  it('filters to one partner: its location or its lots', () => {
+    const forRoot = dataGaps(gapsDs(), 'tp-root');
+    expect(forRoot.map((x) => [x.kind, x.tlc])).toEqual([['no_upstream_events', 'car']]);
+    const forFarm = dataGaps(gapsDs(), 'tp-f');
+    expect(forFarm.length).toBeGreaterThan(0);
+    expect(forFarm.every((x) => x.partnerId === 'tp-f' || x.locationId === 'F')).toBe(true);
+    expect(dataGaps(gapsDs(), 'tp-unknown')).toEqual([]);
+  });
+
+  it('a ship or receive without ship-from / ship-to is a missing KDE', () => {
+    const { fromLocationId: _drop, ...noFrom } = mv('ship', 'a', 'F', 'P', 1);
+    const gaps = dataGaps(ds([noFrom], [lot('a')], [loc('F', 'farm'), loc('P')]));
+    expect(gaps.map((x) => [x.kind, x.message])).toEqual([['missing_kde', expect.stringContaining('ship_from')]]);
+  });
+});
