@@ -1,10 +1,10 @@
 'use client';
 
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import type { CanonicalEvent, Lot, MapEdge, MapNode, ScopeResult, TraceLocation, TraceResult } from '@lotzero/core';
+import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
+import type { CanonicalEvent, DataGap, GapsResponse, MapEdge, MapNode, ScopeResult, TraceLocation, TraceResult } from '@lotzero/core';
 import type { Load } from '@/lib/ui/hooks';
 import { formatDay, formatInt, formatLb, plural } from '@/lib/ui/format';
-import { AffectedMark, FORMAT_LABEL, LOW_CONFIDENCE, SourceMark, SourceTag, tagText, Term, UncertainMark } from '../Marks';
+import { AffectedMark, FORMAT_LABEL, LOW_CONFIDENCE, provenanceText, SourceMark, SourceTag, tagText, Term, UncertainMark } from '../Marks';
 
 // Workspace panels: counts strip, scope meter, table twin, detail panel, affected list + data
 // gaps, lot picker, reset. Every number is read from an API response; nothing is recomputed.
@@ -231,22 +231,44 @@ export interface DetailInput {
 }
 
 function EdgeRow({ e, other, sessionEvents }: { e: MapEdge; other: string; sessionEvents: CanonicalEvent[] }) {
-  const mine = sessionEvents.filter((ev) => edgeIdOfEvent(ev) === e.id);
+  const prov = e.provenance ?? [];
+  const shown = new Set(prov.map((p) => p.eventId));
+  const mine = sessionEvents.filter((ev) => edgeIdOfEvent(ev) === e.id && !shown.has(ev.id));
+  const covered = new Set([...prov.map((p) => p.sourceFormat), ...mine.map((m) => m.sourceFormat)]);
   return (
     <li className="border-t border-hairline py-2 first:border-t-0">
       <p className="flex flex-wrap items-baseline justify-between gap-2">
         <span>{other}</span>
         {e.affected && e.side !== 'back' ? <AffectedMark /> : e.side === 'back' ? <SourceMark /> : null}
       </p>
-      {e.affectedTlcs.length > 0 && <p className="mono text-xs">{e.affectedTlcs.join(' ')}</p>}
-      <p className="mt-1 flex flex-wrap gap-1">
-        {mine.map((ev) => (
-          <SourceTag key={ev.id} text={tagText(ev)} uncertain={(ev.sourceFormat === 'fax' || ev.sourceFormat === 'whatsapp') && ev.confidence < LOW_CONFIDENCE} />
-        ))}
-        {e.sourceFormats.map((f) => (
-          <SourceTag key={f} text={FORMAT_LABEL[f]} />
-        ))}
-      </p>
+      {(prov.length > 0 || mine.length > 0) && (
+        <ul className="mt-1 space-y-1" aria-label="Records behind this route">
+          {prov.map((p) => (
+            <li key={p.eventId} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className={`mono text-xs ${e.affectedTlcs.includes(p.tlc) ? 'mark-affected' : ''}`}>{p.tlc}</span>
+              <span className="text-xs text-muted">{p.cteType}</span>
+              <SourceTag text={provenanceText(p)} uncertain={p.confidence < LOW_CONFIDENCE} />
+            </li>
+          ))}
+          {mine.map((ev) => (
+            <li key={ev.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="mono text-xs">{ev.lots.map((l) => l.tlc).join(' ')}</span>
+              <span className="text-xs text-muted">{ev.cteType} · added by you</span>
+              <SourceTag text={tagText(ev)} uncertain={(ev.sourceFormat === 'fax' || ev.sourceFormat === 'whatsapp') && ev.confidence < LOW_CONFIDENCE} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {e.sourceFormats.some((f) => !covered.has(f)) && (
+        <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted">
+          Also from:
+          {e.sourceFormats
+            .filter((f) => !covered.has(f))
+            .map((f) => (
+              <SourceTag key={f} text={FORMAT_LABEL[f]} />
+            ))}
+        </p>
+      )}
       <p className="mt-1 text-xs text-muted">
         {plural(e.eventCount, 'event')} · {plural(e.tlcCount, 'lot')} moved on this route
       </p>
@@ -385,115 +407,273 @@ export function NodeDetail({ selectedId, nodes, edges, trace, sessionEvents, onS
   );
 }
 
-// ---------- affected list + data gaps (known vs unknown) ----------
+// ---------- known (affected lots) and unknown (data gaps), kept apart ----------
 
-export function KnownAndUnknown({ trace, nodes, sessionEvents, sessionLots }: { trace: TraceResult; nodes: MapNode[]; sessionEvents: CanonicalEvent[]; sessionLots: Lot[] }) {
-  const names = new Map(nodes.map((n) => [n.id, n.name]));
+export function AffectedLots({ trace }: { trace: TraceResult }) {
   const affected = trace.lots.filter((l) => isAffected(l.side) && !l.isOrphan);
   const sources = trace.lots.filter((l) => l.side === 'back' && !l.isOrphan);
-  const orphans = trace.lots.filter((l) => l.isOrphan);
-  const traced = new Set(trace.lots.map((l) => l.tlc));
-  const uploadedOrphans = sessionLots.filter((l) => l.isOrphan && !traced.has(l.tlc));
-  const flagged = trace.massBalance.filter((r) => r.flagged);
-  const lowConf = sessionEvents.filter((e) => (e.sourceFormat === 'fax' || e.sourceFormat === 'whatsapp') && e.confidence < LOW_CONFIDENCE);
-  const gaps: ReactNode[] = [
-    ...orphans.map((l) => (
-      <li key={`o-${l.tlc}`} className="rounded-sm border border-dashed border-uncertain p-2">
-        <UncertainMark label="Orphan lot" /> <span className="mono">{l.tlc}</span>
-        <span className="block text-muted">A record names this lot, but no record says where it came from.</span>
-      </li>
-    )),
-    ...uploadedOrphans.map((l) => (
-      <li key={`u-${l.tlc}`} className="rounded-sm border border-dashed border-uncertain p-2">
-        <UncertainMark label="Orphan lot in your records" /> <span className="mono">{l.tlc}</span>
-        <span className="block text-muted">Your uploaded records name this lot, but no record says where it came from, so no trace can reach it.</span>
-      </li>
-    )),
-    ...flagged.map((r) => (
-      <li key={`m-${r.eventId}`} className="rounded-sm border border-dashed border-uncertain p-2">
-        <UncertainMark label="Mass balance" />
-        <span className="block">
-          Transformation at {names.get(r.locationId) ?? r.locationId} on {formatDay(r.eventTime)}: <span className="mono">{formatLb(r.outputLb)}</span> out from <span className="mono">{formatLb(r.inputLb)}</span> in, outside tolerance.
-        </span>
-      </li>
-    )),
-    ...lowConf.map((e) => (
-      <li key={`c-${e.id}`} className="rounded-sm border border-dashed border-uncertain p-2">
-        <UncertainMark label="Low confidence" /> <SourceTag text={tagText(e)} uncertain />
-        <span className="block text-muted">
-          A {e.cteType.replace('_', ' ')} at {names.get(e.locationId) ?? e.locationId} rests on extracted fields below {LOW_CONFIDENCE}.
-        </span>
-      </li>
-    )),
-  ];
   return (
-    <section aria-label="Affected lots and data gaps" className="panel grid gap-6 p-4 md:p-5">
-      <div>
-        <h2 className="panel-title">Affected lots</h2>
-        <ul className="mt-2 space-y-1 text-sm">
-          {affected.map((l) => (
-            <li key={l.tlc} className="flex flex-wrap items-baseline gap-x-2">
-              <span className="mono">{l.tlc}</span>
-              <span className="text-muted">{l.productName}</span>
-              {l.side === 'root' && <AffectedMark label="Patient Zero" />}
-            </li>
-          ))}
-        </ul>
-        {sources.length > 0 && (
-          <>
-            <h3 className="mt-4 text-sm font-semibold">Source candidates</h3>
-            <ul className="mt-1 space-y-1 text-sm">
-              {sources.map((l) => (
-                <li key={l.tlc}>
-                  <span className="mono">{l.tlc}</span> <span className="text-muted">{l.productName}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </div>
-      <div>
-        <h2 className="panel-title">Data gaps</h2>
-        {gaps.length ? <ul className="mt-2 space-y-2 text-sm">{gaps}</ul> : <p className="mt-2 text-sm text-muted">No gaps found in the records behind this trace.</p>}
-      </div>
+    <section aria-labelledby="known-title" className="panel p-4 md:p-5">
+      <h2 id="known-title" className="panel-title">
+        Affected lots
+      </h2>
+      <p className="mt-1 text-sm text-muted">What the records show.</p>
+      <ul className="mt-2 space-y-1 text-sm">
+        {affected.map((l) => (
+          <li key={l.tlc} className="flex flex-wrap items-baseline gap-x-2">
+            <span className="mono">{l.tlc}</span>
+            <span className="text-muted">{l.productName}</span>
+            {l.side === 'root' && <AffectedMark label="Patient Zero" />}
+          </li>
+        ))}
+      </ul>
+      {sources.length > 0 && (
+        <>
+          <h3 className="mt-4 text-sm font-semibold">Source candidates</h3>
+          <ul className="mt-1 space-y-1 text-sm">
+            {sources.map((l) => (
+              <li key={l.tlc}>
+                <span className="mono">{l.tlc}</span> <span className="text-muted">{l.productName}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }
 
-// ---------- lot picker ----------
+type GapKind = DataGap['kind'] | 'low_confidence';
+const GAP_LABEL: Record<GapKind, string> = {
+  missing_ship: 'Missing shipment record',
+  no_upstream_events: 'No upstream records',
+  orphan_lot: 'Orphan lot',
+  missing_kde: 'Missing key data element',
+  mass_balance: 'Mass balance outside tolerance',
+  low_confidence: 'Low-confidence record you added',
+};
+const GAP_ORDER: GapKind[] = ['missing_ship', 'orphan_lot', 'mass_balance', 'missing_kde', 'low_confidence', 'no_upstream_events'];
+interface GapItem {
+  key: string;
+  kind: GapKind;
+  tlc?: string;
+  eventId?: string;
+  message: string;
+}
+
+function GapGroups({ items }: { items: GapItem[] }) {
+  return (
+    <div className="mt-2 space-y-3">
+      {GAP_ORDER.filter((k) => items.some((i) => i.kind === k)).map((k) => {
+        const group = items.filter((i) => i.kind === k);
+        return (
+          <div key={k}>
+            <h4 className="text-sm font-semibold">
+              <UncertainMark label={GAP_LABEL[k]} /> <span className="mono text-muted">· {group.length}</span>
+            </h4>
+            <ul className={`mt-1 space-y-1 text-sm ${group.length > 4 ? 'max-h-48 overflow-y-auto pr-1' : ''}`}>
+              {group.map((g) => (
+                <li key={g.key} className="rounded-sm border border-dashed border-uncertain px-2 py-1">
+                  {g.message}
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Data gaps (GC-8): the engine's list from /api/gaps, those touching this trace first. */
+export function DataGaps({ trace, gaps, sessionEvents }: { trace: TraceResult; gaps: Load<GapsResponse> & { retry: () => void }; sessionEvents: CanonicalEvent[] }) {
+  const inTrace = new Set(trace.lots.map((l) => l.tlc));
+  const balance = new Set(trace.massBalance.map((r) => r.eventId));
+  const engine: GapItem[] = gaps.status === 'ok' ? gaps.data.gaps.map((g, i) => ({ key: `${g.kind}-${g.tlc ?? ''}-${g.eventId ?? ''}-${i}`, kind: g.kind, tlc: g.tlc, eventId: g.eventId, message: g.message })) : [];
+  const lowConf: GapItem[] = sessionEvents
+    .filter((e) => (e.sourceFormat === 'fax' || e.sourceFormat === 'whatsapp') && e.confidence < LOW_CONFIDENCE)
+    .map((e) => ({ key: `lc-${e.id}`, kind: 'low_confidence', tlc: e.lots[0]?.tlc, message: `${tagText(e)}: a ${e.cteType.replace('_', ' ')} of ${e.lots.map((l) => l.tlc).join(', ')} rests on extracted fields below ${LOW_CONFIDENCE}.` }));
+  const touches = (g: GapItem) => (g.tlc !== undefined && inTrace.has(g.tlc)) || (g.eventId !== undefined && balance.has(g.eventId));
+  const all = [...engine, ...lowConf];
+  const here = all.filter(touches);
+  const elsewhere = all.filter((g) => !touches(g));
+  return (
+    <section aria-labelledby="gaps-title" className="panel p-4 md:p-5">
+      <h2 id="gaps-title" className="panel-title">
+        Data gaps
+      </h2>
+      <p className="mt-1 text-sm text-muted">What the records cannot tell you.</p>
+      {gaps.status === 'loading' && <p className="mt-2 text-sm text-muted">Checking the records for gaps…</p>}
+      {gaps.status === 'error' && (
+        <div className="mt-2 text-sm">
+          <p>The gap check could not be loaded: {gaps.error.message}</p>
+          <button type="button" className="btn btn-secondary mt-2" onClick={gaps.retry}>
+            Retry
+          </button>
+        </div>
+      )}
+      {gaps.status === 'ok' && (
+        <>
+          <h3 className="mt-3 text-sm font-semibold">
+            In this trace <span className="mono text-muted">({here.length})</span>
+          </h3>
+          {here.length ? <GapGroups items={here} /> : <p className="mt-1 text-sm text-muted">No gaps in the records behind this trace.</p>}
+          {elsewhere.length > 0 && (
+            <details className="mt-4">
+              <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">Elsewhere in the records ({elsewhere.length})</summary>
+              <GapGroups items={elsewhere} />
+            </details>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+// ---------- lot picker: a combobox over every lot (/api/lots) ----------
 
 export interface LotOption {
   tlc: string;
   product?: string;
+  orphan?: boolean;
 }
 
+const MAX_SHOWN = 50;
+
 export function LotPicker({ tlc, options, candidates, onPick }: { tlc: string; options: LotOption[]; candidates: string[]; onPick: (tlc: string) => void }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <LotCombo key={tlc} tlc={tlc} options={options} onPick={onPick} />
+      {candidates.length > 1 && <CandidateChips tlc={tlc} candidates={candidates} onPick={onPick} />}
+    </div>
+  );
+}
+
+function LotCombo({ tlc, options, onPick }: { tlc: string; options: LotOption[]; onPick: (tlc: string) => void }) {
+  const [query, setQuery] = useState(tlc);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const q = query.trim().toLowerCase();
+  const matches = useMemo(
+    () => (q && q !== tlc.toLowerCase() ? options.filter((o) => o.tlc.toLowerCase().includes(q) || (o.product?.toLowerCase().includes(q) ?? false)) : options),
+    [options, q, tlc],
+  );
+  const shown = matches.slice(0, MAX_SHOWN);
+  useEffect(() => {
+    if (open && active >= 0) document.getElementById(`lot-opt-${active}`)?.scrollIntoView({ block: 'nearest' });
+  }, [open, active]);
+
+  function pick(o: LotOption) {
+    setQuery(o.tlc);
+    setOpen(false);
+    setActive(-1);
+    onPick(o.tlc);
+  }
   function submit(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
-    const raw = String(new FormData(ev.currentTarget).get('tlc') ?? '').trim();
-    if (!raw) return;
-    const q = raw.toLowerCase();
+    const chosen = open && active >= 0 ? shown[active] : undefined;
+    if (chosen) return pick(chosen);
+    if (!q) return;
     const exact = options.find((o) => o.tlc.toLowerCase() === q);
-    const byProduct = options.find((o) => o.product?.toLowerCase().includes(q));
-    onPick(exact?.tlc ?? byProduct?.tlc ?? raw);
+    const only = matches.length === 1 ? matches[0] : undefined;
+    const byProduct = matches.find((o) => o.product?.toLowerCase().includes(q));
+    const target = exact ?? only ?? byProduct;
+    if (target) return pick(target);
+    setOpen(false);
+    onPick(query.trim());
   }
+  function onKey(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!open) setOpen(true);
+      setActive((a) => Math.min(a + 1, shown.length - 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive((a) => Math.max(a - 1, 0));
+    } else if (e.key === 'Escape') {
+      if (open) {
+        e.preventDefault();
+        setOpen(false);
+        setActive(-1);
+      }
+    } else if (e.key === 'Home' && open) {
+      e.preventDefault();
+      setActive(0);
+    } else if (e.key === 'End' && open) {
+      e.preventDefault();
+      setActive(shown.length - 1);
+    }
+  }
+
   return (
     <form role="search" aria-label="Choose a lot to trace" onSubmit={submit} className="flex flex-col gap-2">
       <label htmlFor="lot-input" className="text-sm text-muted">
         Lot code (TLC) or product
       </label>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <input key={tlc} id="lot-input" name="tlc" className="field mono sm:max-w-xs" list="lot-options" defaultValue={tlc} autoComplete="off" spellCheck={false} />
-        <datalist id="lot-options">
-          {options.map((o) => (
-            <option key={o.tlc} value={o.tlc} label={o.product} />
-          ))}
-        </datalist>
+        <div className="relative sm:w-96">
+          <input
+            id="lot-input"
+            name="tlc"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={open}
+            aria-controls="lot-listbox"
+            aria-activedescendant={open && active >= 0 ? `lot-opt-${active}` : undefined}
+            aria-describedby="lot-hint"
+            className="field mono"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setOpen(true);
+              setActive(-1);
+            }}
+            onKeyDown={onKey}
+            onBlur={() => setOpen(false)}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <div id="lot-listbox" role="listbox" aria-label="Matching lots" hidden={!open} className="absolute z-30 mt-1 max-h-80 w-full overflow-y-auto rounded-md border border-control bg-surface py-1">
+            {shown.map((o, i) => (
+              <div
+                key={o.tlc}
+                id={`lot-opt-${i}`}
+                role="option"
+                aria-selected={i === active}
+                tabIndex={-1}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pick(o);
+                }}
+                className={`flex min-h-11 cursor-pointer flex-wrap items-center gap-x-2 px-3 py-1 ${i === active ? 'bg-surface-2 outline outline-2 -outline-offset-2 outline-accent' : 'hover:bg-surface-2'}`}
+              >
+                <span className="mono">{o.tlc}</span>
+                {o.product && <span className="text-sm text-muted">{o.product}</span>}
+                {o.orphan && <UncertainMark label="orphan" />}
+              </div>
+            ))}
+            {shown.length === 0 && (
+              <div role="option" aria-selected={false} aria-disabled="true" className="px-3 py-2 text-sm text-muted">
+                No lot matches “{query.trim()}”. Press Enter to trace it anyway.
+              </div>
+            )}
+            {matches.length > MAX_SHOWN && (
+              <div role="option" aria-selected={false} aria-disabled="true" className="px-3 py-2 text-xs text-muted">
+                Showing {MAX_SHOWN} of {formatInt(matches.length)}. Type more to narrow.
+              </div>
+            )}
+          </div>
+        </div>
         <button type="submit" className="btn btn-secondary">
           <Term themed="Possess" plain="Trace this lot" />
         </button>
       </div>
-      {candidates.length > 1 && <CandidateChips tlc={tlc} candidates={candidates} onPick={onPick} />}
+      <p id="lot-hint" className="text-xs text-muted">
+        {formatInt(options.length)} lots. Type part of a code or a product name; arrow keys move through the list.
+      </p>
+      <p className="sr-only" aria-live="polite">
+        {open ? `${plural(matches.length, 'lot')} match.` : ''}
+      </p>
     </form>
   );
 }
@@ -504,7 +684,7 @@ function CandidateChips({ tlc, candidates, onPick }: { tlc: string; candidates: 
   const [all, setAll] = useState(false);
   const shown = all ? candidates : candidates.slice(0, CHIP_LIMIT);
   return (
-    <div className="text-sm">
+    <div className="text-sm" role="group" aria-label="Lots from the radar match">
       <p className="text-muted">
         {plural(candidates.length, 'lot')} from the radar match. Choose one to trace it.
       </p>

@@ -8,6 +8,11 @@ test('FAX-R2.1, FAX-R3, EDI: 856 + corrected fax + CSV → new marks on the map 
   await page.goto('/seance');
   await traceLoaded(page);
   const before = await shownCounts(page);
+  // GC-8: before the fax, the plant's receipt of TLC-ROM-0412 has no matching ship record
+  const gaps = page.getByRole('region', { name: 'Data gaps' });
+  const missingShip = gaps.getByRole('listitem').filter({ hasText: 'TLC-ROM-0412' }).filter({ hasText: /no ship record/ });
+  await expect(gaps.getByRole('heading', { name: /In this trace/ })).toBeVisible({ timeout: 30_000 });
+  await expect(missingShip).toHaveCount(1);
 
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Upload records' }).click();
   await expect(page.getByRole('heading', { name: /Upload records/ })).toBeVisible();
@@ -60,4 +65,8 @@ test('FAX-R2.1, FAX-R3, EDI: 856 + corrected fax + CSV → new marks on the map 
   expect(Number(after.stores)).toBeGreaterThan(Number(before.stores));
 
   for (const f of ['X12', 'FAX', 'CSV']) await expect(page.getByText(`New · ${f}`).first()).toBeVisible();
+
+  // the confirmed fax supplies the cooler's ship record, so that gap is gone
+  await expect(gaps.getByRole('heading', { name: /In this trace/ })).toBeVisible({ timeout: 30_000 });
+  await expect(missingShip).toHaveCount(0);
 });

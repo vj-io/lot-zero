@@ -82,7 +82,7 @@ export function GhostCrewPanel({ tlc, session }: { tlc: string; session?: Sessio
       <p className="mt-1 text-sm text-muted">
         Four agents investigate <span className="mono text-text">{tlc}</span> with the same tools Kiro uses. The trace engine decides every lot and location; the agents copy, explain and check.
       </p>
-      <button type="button" className="btn btn-primary mt-3 w-full text-base md:w-auto" onClick={() => void start()} disabled={busy || !tlc}>
+      <button type="button" className="btn btn-secondary mt-3 w-full text-base md:w-auto" onClick={() => void start()} disabled={busy || !tlc}>
         {busy ? 'Investigating…' : <Term themed="Ghost Crew" plain="Run the investigation" />}
       </button>
       {run.problem && (

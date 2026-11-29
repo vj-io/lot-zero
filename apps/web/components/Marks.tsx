@@ -1,4 +1,4 @@
-import type { CanonicalEvent, SourceFormat } from '@lotzero/core';
+import type { CanonicalEvent, EdgeProvenance, MapEdge, SourceFormat } from '@lotzero/core';
 
 // Small shared marks: themed/plain terms, plate labels, status marks and source tags.
 
@@ -75,7 +75,42 @@ export function tagText(e: Pick<CanonicalEvent, 'sourceFormat' | 'kdes' | 'confi
   return doc ? `${f} · ${doc}` : f;
 }
 
+/** Source chip for one event behind an edge: "X12 · ASN-…", "FAX · 0.86", "CSV · BOL-…". */
+export function provenanceText(p: EdgeProvenance): string {
+  const f = FORMAT_LABEL[p.sourceFormat];
+  if (p.sourceFormat === 'fax' || p.sourceFormat === 'whatsapp') return `${f} · ${p.confidence.toFixed(2)}`;
+  const row = /#row(\d+)/.exec(p.rawRef ?? '')?.[1];
+  const ref = p.refDocNumber ?? (row ? `row ${row}` : undefined);
+  return ref ? `${f} · ${ref}` : f;
+}
+
 export const LOW_CONFIDENCE = 0.8;
+
+export interface EdgeTag {
+  text: string;
+  uncertain: boolean;
+}
+
+/**
+ * Source chips for one or more network edges: their provenance events (UI-R2.5), any session tags,
+ * then a bare format chip for each format no event chip covers. `uncertain` marks the route when
+ * a traced lot on it rests on a record below the confidence threshold.
+ */
+export function edgeChips(edges: MapEdge[], extra: EdgeTag[] = [], limit = 6): { chips: EdgeTag[]; more: number; uncertain: boolean } {
+  const all: EdgeTag[] = [];
+  const seen = new Set<string>();
+  const push = (t: EdgeTag) => {
+    if (seen.has(t.text)) return;
+    seen.add(t.text);
+    all.push(t);
+  };
+  for (const e of edges) for (const p of e.provenance ?? []) push({ text: provenanceText(p), uncertain: p.confidence < LOW_CONFIDENCE });
+  extra.forEach(push);
+  const covered = new Set(all.map((t) => t.text.split(' · ')[0]));
+  for (const f of new Set(edges.flatMap((e) => e.sourceFormats))) if (!covered.has(FORMAT_LABEL[f])) push({ text: FORMAT_LABEL[f], uncertain: false });
+  const uncertain = extra.some((t) => t.uncertain) || edges.some((e) => (e.provenance ?? []).some((p) => p.confidence < LOW_CONFIDENCE && e.affectedTlcs.includes(p.tlc)));
+  return { chips: all.slice(0, limit), more: Math.max(0, all.length - limit), uncertain };
+}
 
 export function SourceTag({ text, uncertain = false, isNew = false }: { text: string; uncertain?: boolean; isNew?: boolean }) {
   return (

@@ -14,16 +14,16 @@ test('RR-R3.1: the sample match traces its candidate lots, switchable as chips',
 
   await expect(page).toHaveURL(/\/seance\?tlc=[^&]+&lots=/);
   await traceLoaded(page);
-  const chips = page.getByRole('search').getByRole('button', { pressed: true });
+  const chips = page.getByRole('group', { name: 'Lots from the radar match' }).getByRole('button', { pressed: true });
   await expect(chips).toHaveCount(1);
   const first = (await chips.textContent())?.trim() ?? '';
   await expect(page.getByRole('main').getByText(first, { exact: true }).first()).toBeVisible();
 
-  const other = page.getByRole('search').getByRole('button', { pressed: false }).filter({ hasText: /^TLC-/ }).first();
+  const other = page.getByRole('group', { name: 'Lots from the radar match' }).getByRole('button', { pressed: false }).filter({ hasText: /^TLC-/ }).first();
   const next = (await other.textContent())?.trim() ?? '';
   await other.click();
   await expect(page).toHaveURL(new RegExp(`tlc=${next}`));
-  await expect(page.getByRole('search').getByRole('button', { name: next })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('group', { name: 'Lots from the radar match' }).getByRole('button', { name: next })).toHaveAttribute('aria-pressed', 'true');
   await traceLoaded(page);
 });
 

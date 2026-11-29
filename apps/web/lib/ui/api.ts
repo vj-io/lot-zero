@@ -3,8 +3,10 @@ import {
   ApiError,
   CanonicalEvent,
   err,
+  GapsResponse,
   Location,
   Lot,
+  LotList,
   MapGraph,
   ok,
   RadarResponse,
@@ -89,6 +91,14 @@ export function getScope(tlc: string, session: SessionData | null) {
   return hasRows(session)
     ? json('/api/scope', ScopeResult, readInit(session, { tlc, windowDays: SCOPE_WINDOW_DAYS }))
     : json(`/api/scope?${qs({ tlc, windowDays: SCOPE_WINDOW_DAYS })}`, ScopeResult);
+}
+
+export function getLots(session: SessionData | null) {
+  return json('/api/lots', LotList, readInit(session));
+}
+
+export function getGaps(session: SessionData | null) {
+  return json('/api/gaps', GapsResponse, readInit(session));
 }
 
 export function getRadar(since?: string) {

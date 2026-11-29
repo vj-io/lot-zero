@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useMemo } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Controls,
   getBezierPath,
@@ -19,17 +19,12 @@ import '@xyflow/react/dist/base.css';
 import type { DisplayEdge, DisplayGraph, DisplayNode } from '@/lib/ui/graph';
 import { TIER_MS } from '@/lib/ui/hooks';
 import { formatLb } from '@/lib/ui/format';
-import { FORMAT_LABEL } from '../Marks';
+import { edgeChips, FORMAT_LABEL, type EdgeTag } from '../Marks';
 
 // The Haunted Map (UI-R2): @xyflow/react with a fixed tiered layout. Nodes are buttons (one tab stop
 // each); edges are focusable and reveal their source tags on hover and focus (UI-R2.5). The spread:
 // every element's resting style is its final state; while the spread plays, a marked element stays
 // hidden until the step counter reaches its tier, then draws (edges at once, nodes 200 ms later).
-
-export interface EdgeTag {
-  text: string;
-  uncertain: boolean;
-}
 
 export interface MapContextValue {
   selectedId: string | null;
@@ -170,13 +165,10 @@ function StoreGroupNode({ data }: NodeProps<GroupNodeT>) {
 function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<FlowEdgeT>) {
   const ctx = useMapCtx();
   const { edgeTags } = ctx;
-  const [path, lx, ly] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition });
+  const [path] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition });
   if (!data) return null;
   const d = data.d;
-  const sessionTags = d.edges.flatMap((e) => edgeTags.get(e.id) ?? []);
-  const uncertain = sessionTags.some((t) => t.uncertain);
-  const tagged = new Set(sessionTags.map((t) => t.text.split(' · ')[0]));
-  const tags: EdgeTag[] = [...sessionTags, ...d.sourceFormats.filter((f) => !tagged.has(FORMAT_LABEL[f])).map((f) => ({ text: FORMAT_LABEL[f], uncertain: false }))];
+  const { uncertain } = edgeChips(d.edges, d.edges.flatMap((e) => edgeTags.get(e.id) ?? []));
   const cls = d.state === 'affected' ? 'edge-affected' : d.state === 'source' ? 'edge-source' : 'edge-flow';
   const draw = d.state === 'affected' && !uncertain;
   const anim = spreadClass(ctx, d.rank, draw ? 'spread-draw' : 'spread-cut');
@@ -184,19 +176,32 @@ function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targ
     <g data-edge={id}>
       <path d={path} fill="none" stroke="transparent" strokeWidth={14} />
       <path d={path} className={`${cls} ${uncertain ? 'edge-uncertain' : ''} ${anim}`} pathLength={draw ? 1 : undefined} />
-      <foreignObject x={lx - 150} y={ly - 40} width={300} height={80} className="pointer-events-none overflow-visible">
-        <div className="flex h-full flex-col items-center justify-center gap-1">
-          <span className="edge-chip flex flex-wrap justify-center gap-1">
-            {tags.map((t) => (
-              <span key={t.text} className={`tag ${t.uncertain ? 'tag-uncertain' : ''}`}>
-                {t.uncertain && <span aria-hidden="true">≈</span>}
-                {t.text}
-              </span>
-            ))}
-          </span>
-        </div>
-      </foreignObject>
     </g>
+  );
+}
+
+/** Source card for the edge under the pointer or keyboard focus, drawn at full size over the map. */
+function EdgeCard({ d, names, edgeTags }: { d: DisplayEdge; names: ReadonlyMap<string, string>; edgeTags: ReadonlyMap<string, EdgeTag[]> }) {
+  const { chips, more } = edgeChips(d.edges, d.edges.flatMap((e) => edgeTags.get(e.id) ?? []), 8);
+  return (
+    <div className="panel pointer-events-none absolute left-3 top-3 z-10 max-w-[min(28rem,calc(100%-1.5rem))] p-3 text-sm" role="status">
+      <p className="font-semibold">
+        {names.get(d.source)} → {names.get(d.target)}
+      </p>
+      {d.affectedTlcs.length > 0 && <p className="mono mark-affected text-xs">{d.affectedTlcs.join(' ')}</p>}
+      <p className="mt-1 flex flex-wrap gap-1">
+        {chips.map((t) => (
+          <span key={t.text} className={`tag ${t.uncertain ? 'tag-uncertain' : ''}`}>
+            {t.uncertain && <span aria-hidden="true">≈</span>}
+            {t.text}
+          </span>
+        ))}
+        {more > 0 && <span className="tag">+{more} more</span>}
+      </p>
+      <p className="mt-1 text-xs text-muted">
+        {d.eventCount} events on this route{d.edges.length > 1 ? ` across ${d.edges.length} stores` : ''}
+      </p>
+    </div>
   );
 }
 
@@ -205,7 +210,8 @@ const edgeTypes = { flow: FlowEdge };
 
 function edgeLabel(d: DisplayEdge, names: ReadonlyMap<string, string>): string {
   const status = d.state === 'affected' ? 'Affected. ' : d.state === 'source' ? 'Source candidate. ' : '';
-  const formats = d.sourceFormats.map((f) => FORMAT_LABEL[f]).join(', ');
+  const { chips } = edgeChips(d.edges);
+  const formats = chips.map((c) => `${c.text}${c.uncertain ? ' (low confidence)' : ''}`).join(', ');
   return `Shipments from ${names.get(d.source) ?? d.source} to ${names.get(d.target) ?? d.target}. ${status}${d.affectedTlcs.length ? `Traced lots: ${d.affectedTlcs.join(', ')}. ` : ''}Sources: ${formats || 'none recorded'}.`;
 }
 
@@ -253,10 +259,28 @@ export default function SupplyMap({ graph, spreadKey, ...ctx }: SupplyMapProps) 
     for (const e of graph.edges) for (const u of e.edges) add(e.target, ctx.newEdges.get(u.id));
     return new Map([...m].map(([k, v]) => [k, [...v]]));
   }, [graph, ctx.newNodes, ctx.newEdges]);
+  const [hover, setHover] = useState<string | null>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  // keyboard focus on an edge shows the same card as hovering it
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const onIn = (e: FocusEvent) => setHover(e.target instanceof Element ? (e.target.closest('.react-flow__edge')?.getAttribute('data-id') ?? null) : null);
+    const onOut = () => setHover(null);
+    el.addEventListener('focusin', onIn);
+    el.addEventListener('focusout', onOut);
+    return () => {
+      el.removeEventListener('focusin', onIn);
+      el.removeEventListener('focusout', onOut);
+    };
+  }, []);
+  const hovered = hover ? graph.edges.find((e) => e.id === hover) : undefined;
   const fitKey = `${graph.nodes.length}:${graph.edges.length}`;
   return (
     <MapCtx.Provider value={ctx}>
       <BadgeCtx.Provider value={badges}>
+      <div className="relative h-full" ref={wrap}>
+      {hovered && <EdgeCard d={hovered} names={names} edgeTags={ctx.edgeTags} />}
       <ReactFlowProvider key={spreadKey}>
         <ReactFlow
           className="lz-flow"
@@ -276,11 +300,14 @@ export default function SupplyMap({ graph, spreadKey, ...ctx }: SupplyMapProps) 
           preventScrolling={false}
           zoomOnDoubleClick={false}
           proOptions={{ hideAttribution: true }}
+          onEdgeMouseEnter={(_, e) => setHover(e.id)}
+          onEdgeMouseLeave={() => setHover(null)}
         >
           <Controls showInteractive={false} position="bottom-right" />
           <FitOnChange fitKey={fitKey} />
         </ReactFlow>
       </ReactFlowProvider>
+      </div>
       </BadgeCtx.Provider>
     </MapCtx.Provider>
   );

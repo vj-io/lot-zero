@@ -3,15 +3,15 @@
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { MapGraph, SessionData, TraceResult } from '@lotzero/core';
-import { getNetwork, getScope, getTrace, resetDemo } from '@/lib/ui/api';
+import { getGaps, getLots, getNetwork, getScope, getTrace, resetDemo } from '@/lib/ui/api';
 import { resetClock, startClock } from '@/lib/ui/clock';
 import { buildDisplayGraph, groupId } from '@/lib/ui/graph';
 import { useApi, usePossession, useWide } from '@/lib/ui/hooks';
 import { getSession, resetSession, useSession } from '@/lib/ui/session';
-import { FORMAT_LABEL, LOW_CONFIDENCE, Plate, tagText, Term } from '../Marks';
+import { FORMAT_LABEL, LOW_CONFIDENCE, Plate, tagText, Term, type EdgeTag } from '../Marks';
 import { ExorcisePanel } from './ExorcisePanel';
-import { AffectedTable, CountsStrip, edgeIdOfEvent, KnownAndUnknown, LotPicker, NodeDetail, ResetDemo, ScopeMeter, type LotOption } from './Panels';
-import type { EdgeTag } from './SupplyMap';
+import { GhostCrewPanel } from '../crew/GhostCrewPanel';
+import { AffectedLots, AffectedTable, CountsStrip, DataGaps, edgeIdOfEvent, LotPicker, NodeDetail, ResetDemo, ScopeMeter, type LotOption } from './Panels';
 
 const SupplyMap = dynamic(() => import('./SupplyMap'), { ssr: false, loading: () => <MapMessage>Loading the map…</MapMessage> });
 
@@ -81,6 +81,8 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
   const trace = useApi(traceKey, () => getTrace(tlc, getSession()));
   const scope = useApi(traceKey, () => getScope(tlc, getSession()));
   const network = useApi(sessionKey, () => getNetwork(getSession()));
+  const lots = useApi(`lots|${sessionKey}`, () => getLots(getSession()));
+  const gaps = useApi(`gaps|${sessionKey}`, () => getGaps(getSession()));
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tab, setTab] = useState<'table' | 'map'>('table');
@@ -153,14 +155,14 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
     return res.ok ? 'Demo reset. The seed records and the scenario lot are back.' : `Cleared this browser's records. The server reset did not answer: ${res.error.message}`;
   }, [pick, scenarioTlc]);
 
+  const lotList = lots.status === 'ok' ? lots.data.lots : lots.status === 'loading' ? lots.last?.lots : undefined;
   const options = useMemo<LotOption[]>(() => {
-    const m = new Map<string, string | undefined>();
-    for (const c of candidates) m.set(c, undefined);
-    for (const l of session?.lots ?? []) m.set(l.tlc, l.productName);
-    for (const n of graphData?.nodes ?? []) for (const t of n.tlcs) if (!m.has(t)) m.set(t, undefined);
-    for (const l of t?.lots ?? []) m.set(l.tlc, l.productName);
-    return [...m].map(([tlc, product]) => ({ tlc, product })).sort((a, b) => a.tlc.localeCompare(b.tlc));
-  }, [candidates, session, graphData, t]);
+    const m = new Map<string, LotOption>();
+    for (const c of candidates) m.set(c, { tlc: c });
+    for (const l of t?.lots ?? []) m.set(l.tlc, { tlc: l.tlc, product: l.productName, orphan: l.isOrphan });
+    for (const l of lotList ?? []) m.set(l.tlc, { tlc: l.tlc, product: l.productName, orphan: l.isOrphan });
+    return [...m.values()].sort((a, b) => a.tlc.localeCompare(b.tlc));
+  }, [candidates, lotList, t]);
 
   const root = t?.lots.find((l) => l.side === 'root');
   const notFound = trace.status === 'error' && trace.error.code === 'NOT_FOUND';
@@ -309,12 +311,15 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
               </div>
             </div>
           )}
+          {/* Ghost Crew: agents that explain and audit the trace; the engine still decides what is affected */}
+          <GhostCrewPanel key={tlc} tlc={tlc} session={session} />
         </div>
 
         <div className="flex min-w-0 flex-col gap-4 md:grid md:grid-cols-2 md:items-start lg:col-start-3 lg:row-start-2 lg:flex">
           <ScopeMeter scope={scope} />
           <NodeDetail selectedId={selectedId} nodes={graphData?.nodes ?? []} edges={graphData?.edges ?? []} trace={t} sessionEvents={session?.events ?? []} onSelect={select} />
-          {t && <KnownAndUnknown trace={t} nodes={graphData?.nodes ?? []} sessionEvents={session?.events ?? []} sessionLots={session?.lots ?? []} />}
+          {t && <AffectedLots trace={t} />}
+          {t && <DataGaps trace={t} gaps={gaps} sessionEvents={session?.events ?? []} />}
           <ResetDemo onReset={onReset} />
         </div>
       </div>
