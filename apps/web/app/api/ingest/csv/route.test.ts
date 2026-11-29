@@ -1,0 +1,67 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
+import { testDataset } from '../../../../../../packages/ingest/src/testing/dataset';
+
+// @lotzero/seed is built by another worker; routes are exercised against a hand-built dataset.
+vi.mock('@/lib/server/dataset', () => ({ loadDataset: () => ({ ds: testDataset() }) }));
+import { POST } from './route';
+
+const csv = readFileSync(new URL('../../../../../../samples/receiving_log_synthetic.csv', import.meta.url), 'utf8');
+const call = (body: unknown, ip = '1.1.1.1') =>
+  POST(new Request('http://x/api/ingest/csv', { method: 'POST', headers: { 'x-forwarded-for': ip }, body: JSON.stringify(body) }));
+
+describe('POST /api/ingest/csv', () => {
+  it('FAX-R3: preview proposes the mapping and shows mapped rows', async () => {
+    const res = await call({ csv, fileName: 'receiving_log_synthetic.csv' });
+    expect(res.status).toBe(200);
+    const j = await res.json();
+    expect(j.rowCount).toBe(6);
+    expect(j.missingRequired).toEqual([]);
+    expect(j.proposedMapping.tlc).toBe('Lot #');
+    expect(j.preview).toHaveLength(6);
+    expect(j.preview[0].event.locationId).toBe('loc-lantern-market-07');
+  });
+  it('FAX-R3.2: preview is capped at 10 rows', async () => {
+    const big = [csv.split('\n')[0], ...Array.from({ length: 25 }, () => csv.split('\n')[1])].join('\n');
+    const j = await (await call({ csv: big, fileName: 'big.csv' }, '1.1.1.2')).json();
+    expect(j.rowCount).toBe(25);
+    expect(j.preview).toHaveLength(10);
+  });
+  it('FAX-R3: confirm returns events, the orphan lot and no created locations', async () => {
+    const res = await call({ csv, fileName: 'receiving_log_synthetic.csv', confirm: true }, '1.1.1.3');
+    const j = await res.json();
+    expect(res.status).toBe(200);
+    expect(j.events).toHaveLength(6);
+    expect(j.lots.map((l: { tlc: string; isOrphan: boolean }) => [l.tlc, l.isOrphan])).toEqual([['TLC-GDK-0999', true]]);
+    expect(j.locations).toEqual([]);
+    expect(j.rowErrors).toEqual([]);
+  });
+  it('FAX-R3.3: unmapped required field blocks confirmation and is named', async () => {
+    const res = await call({ csv, fileName: 'f.csv', confirm: true, mapping: { tlc: 'Lot #', quantity: 'Qty' } }, '1.1.1.4');
+    const j = await res.json();
+    expect(res.status).toBe(422);
+    expect(j.error.code).toBe('UNMAPPED_REQUIRED');
+    expect(j.error.details.missingRequired).toEqual(['uom', 'eventDate', 'location', 'fromLocation']);
+  });
+  it('FAX-R3: a mapping naming a column not in the file is a 400', async () => {
+    const res = await call({ csv, fileName: 'f.csv', mapping: { tlc: 'Nope' } }, '1.1.1.5');
+    expect(res.status).toBe(400);
+  });
+  it('FAX-R3.4: row errors are reported, valid rows still confirmed', async () => {
+    const bad = csv.replace('Lantern Market #12', 'Nowhere Mart');
+    const j = await (await call({ csv: bad, fileName: 'f.csv', confirm: true }, '1.1.1.6')).json();
+    expect(j.events).toHaveLength(5);
+    expect(j.rowErrors).toHaveLength(1);
+    expect(j.rowErrors[0]).toMatchObject({ row: 3, code: 'UNKNOWN_LOCATION' });
+  });
+  it('FAX-R5: oversized body is 413; bad JSON is 400', async () => {
+    const big = POST(new Request('http://x', { method: 'POST', headers: { 'content-length': String(6 * 1024 * 1024) }, body: '{}' }));
+    expect((await big).status).toBe(413);
+    expect((await POST(new Request('http://x', { method: 'POST', body: 'nope' }))).status).toBe(400);
+  });
+  it('FAX-R5.2: rate limit 30/min per IP', async () => {
+    let last = 0;
+    for (let i = 0; i < 31; i++) last = (await call({ csv: 'a,b\n1,2', fileName: 'r.csv' }, '9.9.9.9')).status;
+    expect(last).toBe(429);
+  });
+});

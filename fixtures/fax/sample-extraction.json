@@ -1,0 +1,56 @@
+{
+  "_comment": "Hand-written from samples/fax_coa_synthetic.txt. NOT a recorded model output. BOL digit 0 is deliberately misread as the letter O (confidence 0.62) so the demo can show a correction.",
+  "sourceSha256": "30526b78b288a6569eefe4d7eefd4e6f6f2eddadb9987872efc80fd46dc1dfd1",
+  "extraction": {
+    "documentType": "cooling_record",
+    "tlc": {
+      "value": "TLC-ROM-0412",
+      "confidence": 0.97
+    },
+    "productName": {
+      "value": "Romaine, whole head",
+      "confidence": 0.96
+    },
+    "quantity": {
+      "value": "4,200",
+      "confidence": 0.93
+    },
+    "uom": {
+      "value": "LB",
+      "confidence": 0.95
+    },
+    "harvestDate": {
+      "value": "11/23/2026",
+      "confidence": 0.95
+    },
+    "coolingDate": {
+      "value": "11/23/2026 21:05",
+      "confidence": 0.91
+    },
+    "shipDate": {
+      "value": "11/24/2026",
+      "confidence": 0.94
+    },
+    "fieldName": {
+      "value": "Marrow Field, Block 7",
+      "confidence": 0.9
+    },
+    "fromLocation": {
+      "value": "Coldharbour Cooling",
+      "confidence": 0.98
+    },
+    "toLocation": {
+      "value": "Hollow Creek Plant 1",
+      "confidence": 0.94
+    },
+    "refDocType": {
+      "value": "BOL",
+      "confidence": 0.9
+    },
+    "refDocNumber": {
+      "value": "BOL-CH-22O417",
+      "confidence": 0.62
+    },
+    "notes": "Micro screen pending (sample 0412-A sent 11/23). QA tech signature illegible."
+  }
+}
