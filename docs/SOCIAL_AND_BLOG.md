@@ -32,3 +32,16 @@ Working title: *"I build software for a food factory. Here's how we traced a rec
 8. Links: app, repo, video.
 
 Publish by Thu 3 Dec.
+
+
+## Facts you can use (all measured, all true)
+
+- One click traces romaine lot TLC-ROM-0412 to 25 of 40 stores across 7 lots; the engine answers in milliseconds.
+- Lot-level tracing recalls 2,544 lb instead of 76,704 lb for a SKU + date-range recall: 96.7% less food destroyed.
+- The FDA-style sortable spreadsheet has 78 rows; the EPCIS 2.0 file has 72 events and round-trips losslessly.
+- A property test found that an unpaired Unicode surrogate in a lot code broke the EPCIS round-trip.
+- One MCP server (7 tools) serves Kiro, the app's agent crew and the Kiro Crew app.
+- Your own Kiro moments: ⟨the hook that blocked a write · the auditor's finding · a spec that changed your mind⟩.
+
+Judges score the social post on original thought versus AI writing: write it yourself, in your own voice, with one real
+screenshot or a 15–20 s capture from your own Kiro session.

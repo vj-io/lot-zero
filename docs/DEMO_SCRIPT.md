@@ -16,6 +16,19 @@ Target **2:50**. Hard limit 3:00; judges need not watch past it. Public on YouTu
 | 2:15–2:42 | **How Kiro built it** — four quick real captures: an EARS requirement beside its generated property; fast-check shrinking a real counterexample; the hook blocking a write to golden fixtures; the same MCP tool called from Kiro and from the app. | "Kiro built this spec-first. Requirements became property tests, and those found ⟨real finding⟩ that unit tests missed. Hooks guard our fixtures. One MCP server serves Kiro, the app and the crew." |
 | 2:42–2:50 | URL, repo, "Open source · MIT". | "Open source. Try it — no login. Find Patient Zero." |
 
+## Measured values from the seeded chain (30 Nov 2026) — re-check on the take you use
+
+| Slot | Value from the build |
+|---|---|
+| Stores that received the lot | 25 of 40 (both DCs) |
+| Affected lots / locations | 7 / 30 |
+| FDA sheet rows · EPCIS events | 78 · 72 |
+| Scope shrink | 2,544 lb at 25 stores vs 76,704 lb at 40 stores → 96.7% |
+| Exorcise time | measured live by the Doom Clock (≈ 2 s in a local production build) — use the number on screen in your take |
+| PBT finding to mention | EPCIS round-trip broke on an unpaired Unicode surrogate in a lot code; fixed (`docs/PBT_FINDINGS.md`) — or a finding from your Kiro session |
+
+The Kiro segment (2:15–2:42) must be real Kiro captures from your sessions (`docs/KIRO_PLAYBOOK.md`).
+
 ## Capture checklist
 
 - [ ] 1080p or better, browser zoom 110–125%, cursor highlighted

@@ -2,7 +2,10 @@
 
 Separate public repo under the **same GitHub account** as the main repo. Needed for the Best Kiro Crew App bonus, which is chosen only among the top 50 submissions — so it is an amplifier, not the main bet.
 
-> The Crew app format (manifest fields, SDK package, install command, local gateway port) below comes from research notes, not verified docs. **Check current kiro.dev Crew docs on Day 7 before writing the manifest**, and correct this file.
+> **Status (30 Nov 2026):** built at `../lotzero-crew` (separate git repo, not yet pushed). Manifest, agent, skill and UI
+> formats were checked against the kiro.dev Crew docs — see `docs/build/kiro-facts.md` ("Crew"). Verified here: manifest
+> validation, UI build, and the drill logic run against the real `lotzero-mcp` (`scripts/drill.mjs`). Not yet verified:
+> a live Kiro Crew install (the `@lotzero` tool selector, cron firing, subagent fan-out) — do that in Kiro Crew and record it.
 
 ## What it does
 
@@ -18,7 +21,7 @@ Separate public repo under the **same GitHub account** as the main repo. Needed 
 
 It never sends notices or files anything on its own. Every outward action is a draft for a human.
 
-## Repo layout (draft)
+## Repo layout (as built; skills are directories)
 
 ```
 lotzero-crew/
@@ -26,9 +29,12 @@ lotzero-crew/
   ui/src/App.tsx            # dashboard
   agents/recall-warden.json
   agents/supplier-worker.json
-  skills/mock-recall-drill.md
-  skills/supplier-gap-check.md
-  skills/draft-recall-notice.md
+  skills/mock-recall-drill/SKILL.md
+  skills/supplier-gap-check/SKILL.md
+  skills/draft-recall-notice/SKILL.md
+  scripts/drill.mjs           # the same drill as a plain Node CLI over lotzero-mcp
+  scripts/configure.mjs       # writes the MCP server path or URL into app.json
+  scripts/validate-manifest.mjs
   README.md                 # one-command install, screenshots, how it uses lotzero-mcp
   LICENSE                   # MIT
 ```
@@ -44,7 +50,7 @@ lotzero-crew/
 ## README must include
 
 - What it is, in two sentences, and the link to the main repo.
-- Install in one command; configuration (`LOTZERO_MCP_URL`).
+- Install in one command (`kirocrew app install <path or git URL>` then `kirocrew app enable lotzero-crew`); configuration via `scripts/configure.mjs` (stdio path or `--url https://<host>/api/mcp`).
 - A screenshot of the dashboard and of a drill report.
 - Which Crew features are used (app, bot, schedule, parallel workers, MCP tools) — one line each.
 
