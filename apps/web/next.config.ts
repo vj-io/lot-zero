@@ -4,6 +4,8 @@ const config: NextConfig = {
   transpilePackages: ['@lotzero/core', '@lotzero/x12', '@lotzero/ingest', '@lotzero/trace', '@lotzero/export', '@lotzero/seed', '@lotzero/radar', '@lotzero/mcp-server'],
   serverExternalPackages: ['exceljs'],
   poweredByHeader: false,
+  // Next 16.4 writes an AGENTS.md into the app on `next dev`; this repo's agent rules live in .kiro/steering.
+  agentRules: false,
   async headers() {
     return [
       {
