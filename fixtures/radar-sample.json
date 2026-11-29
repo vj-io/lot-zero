@@ -1,0 +1,12 @@
+{
+  "_note": "INVENTED SAMPLE DATA. This is not a real FDA enforcement report; the firm is a fictional variant of the seed partner Marrow Field and exists only so the matcher can be demonstrated.",
+  "recallNumber": "F-SAMPLE-0001-2026",
+  "recallingFirm": "Marrow Field Produce Co.",
+  "productDescription": "Romaine lettuce, whole head, field-packed, 24 count cartons. Sample record, not a real product.",
+  "reasonForRecall": "Sample record: possible contamination with Shiga toxin-producing E. coli (invented for demonstration).",
+  "classification": "Class I",
+  "reportDate": "20261127",
+  "distributionPattern": "Sample record: invented distribution pattern.",
+  "status": "Ongoing",
+  "sample": true
+}
