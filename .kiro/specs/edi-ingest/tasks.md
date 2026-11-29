@@ -8,4 +8,4 @@
 - [x] EDI-6 `asnToEvents`; warning when an item has no lot. Unit test on the sample file. _(EDI-R1.1, EDI-R3.2)_
 - [x] EDI-7 `parse850` → reference documents. _(EDI-R4)_
 - [x] EDI-8 Route `POST /api/ingest/x12`: size limit, transaction, idempotency, 422 mapping. _(EDI-R5, EDI-R6)_
-- [ ] EDI-9 MCP tool `ingest_edi`. _(EDI-R6)_
+- [x] EDI-9 MCP tool `ingest_edi`. _(EDI-R6)_

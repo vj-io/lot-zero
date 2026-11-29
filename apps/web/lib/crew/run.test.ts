@@ -1,0 +1,294 @@
+import { writeFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import type { CrewEvent, Dataset, SessionData } from '@lotzero/core';
+import { buildRows, scopeEvents, scopeShrink } from '@lotzero/export';
+import type { ToolName, TraceSummary } from '@lotzero/mcp-server';
+import { getSeedDataset, SCENARIO_TLC } from '@lotzero/seed';
+import { buildGraph, trace } from '@lotzero/trace';
+import { DRAFT_FOOTER, HERALD_SYSTEM, heraldFacts, TRACER_SYSTEM } from './agents';
+import { TEMPLATE_LABEL, type CrewModel } from './model';
+import { runInvestigation, type RunDeps } from './run';
+import { AgentFailure, connectLotzero, MAX_TOOL_CALLS, toolRecorder, type RawToolResult, type ToolConnection } from './tools';
+
+async function collect(tlc: string, session: SessionData | undefined, deps: RunDeps): Promise<CrewEvent[]> {
+  const out: CrewEvent[] = [];
+  for await (const e of runInvestigation(tlc, session, deps)) out.push(e);
+  return out;
+}
+const of = <T extends CrewEvent['type']>(events: CrewEvent[], type: T) => events.filter((e): e is Extract<CrewEvent, { type: T }> => e.type === type);
+const endOf = (events: CrewEvent[], agent: string) => of(events, 'agent_end').find((e) => e.agent === agent)?.summary ?? {};
+
+// ── a tiny canned world for the stubbed-tool tests ────────────────────────────────────────────────────────────
+const STUB_TRACE: TraceSummary = {
+  rootTlc: 'TLC-T-1',
+  direction: 'both',
+  lots: [
+    { tlc: 'TLC-T-1', depth: 0, side: 'root', isOrphan: false, productName: 'Raw leaf', sourceLocationId: 'loc-f' },
+    { tlc: 'TLC-T-2', depth: 1, side: 'forward', isOrphan: false, productName: 'Leaf kit' },
+  ],
+  locations: [
+    { locationId: 'loc-f', name: 'Farm F', type: 'farm', quantityLb: 100, tlcs: ['TLC-T-1'], side: 'root' },
+    { locationId: 'loc-s', name: 'Store S', type: 'store', quantityLb: 10, tlcs: ['TLC-T-2'], side: 'forward' },
+  ],
+  massBalance: [],
+  truncated: false,
+  durationMs: 1.5,
+};
+const STUB_RESULTS: Record<ToolName, unknown> = {
+  trace_lot: STUB_TRACE,
+  list_data_gaps: { count: 2, gaps: [{ kind: 'missing_ship', tlc: 'TLC-T-1', message: 'Store S received TLC-T-1 without a ship record' }, { kind: 'orphan_lot', tlc: 'TLC-ELSEWHERE', message: 'unrelated' }] },
+  export_fda_sheet: { tlc: 'TLC-T-1', format: 'csv', rowCount: 4, generationMs: 2, fileName: 'f.csv', byteLength: 10, preview: [] },
+  export_epcis: { tlc: 'TLC-T-1', eventCount: 3, generationMs: 1, fileName: 'e.jsonld', document: {} },
+  scope_shrink: { tlc: 'TLC-T-1', windowDays: 3, lotLevel: { lbs: 10, stores: 1, lots: ['TLC-T-2'], storeIds: ['loc-s'] }, skuLevel: { lbs: 40, stores: 2, lots: ['TLC-T-2', 'TLC-T-9'], storeIds: ['loc-s', 'loc-o'] }, shrinkPct: 75, skus: ['KIT'] },
+  openfda_search: {},
+  ingest_edi: {},
+};
+const stubConnect = (results: Partial<Record<ToolName, RawToolResult>> = {}) => async (): Promise<ToolConnection> => ({
+  call: async (name) => results[name] ?? { ok: true, data: STUB_RESULTS[name], message: '' },
+  close: async () => {},
+});
+const STUB_DS: Dataset = {
+  locations: [
+    { id: 'loc-f', tenantId: 'demo', name: 'Farm F', type: 'farm' },
+    { id: 'loc-s', tenantId: 'demo', name: 'Store S', type: 'store' },
+    { id: 'loc-o', tenantId: 'demo', name: 'Store Other', type: 'store' },
+  ],
+  lots: [],
+  events: [],
+  products: [],
+  partners: [],
+};
+const stubModel = (texts: { tracer?: string | Error; herald?: string | Error }): CrewModel => ({
+  id: 'claude-requested',
+  async complete(system) {
+    const t = system === TRACER_SYSTEM ? texts.tracer : system === HERALD_SYSTEM ? texts.herald : undefined;
+    if (t instanceof Error) throw t;
+    return { text: t ?? 'text', model: 'claude-served' };
+  },
+});
+const stubDeps = (over: Partial<RunDeps> = {}): RunDeps => ({ connect: stubConnect(), dataset: () => STUB_DS, ...over });
+
+describe('runInvestigation with stubbed tools and model', () => {
+  it('GC-R1.1, GC-3: emits the fixed pipeline in order and labels the served model', async () => {
+    const events = await collect('TLC-T-1', undefined, stubDeps({ model: stubModel({ tracer: 'TLC-T-1 from Farm F reached Store S as TLC-T-2.', herald: `Subject: Hold TLC-T-2\n\nPlease hold TLC-T-2 at Store S.\n\n${DRAFT_FOOTER}` }) }));
+    expect(events.slice(0, 5).map((e) => [e.type, 'agent' in e ? e.agent : '', 'tool' in e ? e.tool : ''])).toEqual([
+      ['agent_start', 'Tracer', ''],
+      ['tool_call', 'Tracer', 'trace_lot'],
+      ['tool_call', 'Tracer', 'list_data_gaps'],
+      ['text', 'Tracer', ''],
+      ['agent_end', 'Tracer', ''],
+    ]);
+    expect(events.at(-2)?.type).toBe('audit');
+    expect(events.at(-1)).toEqual({ type: 'done', model: 'claude-served' });
+    for (const agent of ['Scribe', 'Herald', 'Auditor']) {
+      const start = events.findIndex((e) => e.type === 'agent_start' && e.agent === agent);
+      const end = events.findIndex((e) => e.type === 'agent_end' && e.agent === agent);
+      expect(start).toBeGreaterThan(4);
+      expect(end).toBeGreaterThan(start);
+    }
+    const calls = of(events, 'tool_call');
+    expect(calls.map((c) => `${c.agent}:${c.tool}`)).toEqual(expect.arrayContaining(['Scribe:export_fda_sheet', 'Scribe:export_epcis', 'Auditor:trace_lot', 'Auditor:scope_shrink']));
+    expect(calls).toHaveLength(7);
+    expect(calls.every((c) => c.ok && typeof c.durationMs === 'number' && c.args !== undefined)).toBe(true);
+    expect(of(events, 'error')).toEqual([]);
+    expect(of(events, 'audit')[0]).toEqual({ type: 'audit', agree: true, onlyTracer: [], onlyAuditor: [], ungrounded: [] });
+    expect(endOf(events, 'Herald')).toMatchObject({ status: 'ok', subject: 'Hold TLC-T-2', factsUsed: ['TLC-T-2', 'Store S'] });
+  });
+
+  it('GC-R2.1: Tracer lists are copied from tool results; only gaps on the trace path are kept', async () => {
+    const events = await collect('TLC-T-1', undefined, stubDeps());
+    expect(endOf(events, 'Tracer')).toMatchObject({
+      status: 'ok',
+      sourceLots: ['TLC-T-1'],
+      sourceLocations: ['loc-f'],
+      affectedLots: ['TLC-T-1', 'TLC-T-2'],
+      affectedLocations: ['loc-f', 'loc-s'],
+      dataGaps: [{ kind: 'missing_ship', tlc: 'TLC-T-1' }],
+    });
+    expect(endOf(events, 'Scribe')).toMatchObject({ files: [{ kind: 'fda_csv', rowCount: 4 }, { kind: 'fda_xlsx', rowCount: 4 }, { kind: 'epcis', rowCount: 3 }] });
+    expect(String(endOf(events, 'Auditor').notes)).toContain('10 lb at 1 stores');
+  });
+
+  it('GC-R3: without a model key the texts are templates, the Herald draft ends with the footer, and done says template', async () => {
+    const events = await collect('TLC-T-1', undefined, stubDeps());
+    const herald = of(events, 'text').find((e) => e.agent === 'Herald')?.delta ?? '';
+    expect(herald.startsWith('Subject: ')).toBe(true);
+    expect(herald.endsWith(DRAFT_FOOTER)).toBe(true);
+    expect(herald).toContain('TLC-T-2');
+    expect(events.at(-1)).toEqual({ type: 'done', model: TEMPLATE_LABEL });
+  });
+
+  it('GC-R2.3: TLCs and dataset locations in agent text that no tool returned are flagged', async () => {
+    const events = await collect('TLC-T-1', undefined, stubDeps({ model: stubModel({ tracer: 'TLC-T-1 reached Store S and Store Other, and TLC-FAKE-1.' }) }));
+    expect(of(events, 'audit')[0]?.ungrounded).toEqual(['Store Other', 'TLC-FAKE-1']);
+  });
+
+  it('GC-R2.3: the Herald draft is grounding-checked too', async () => {
+    const events = await collect('TLC-T-1', undefined, stubDeps({ model: stubModel({ tracer: 'TLC-T-1 reached Store S.', herald: `Subject: Hold\n\nPlease hold TLC-T-2 at Store Other.\n\n${DRAFT_FOOTER}` }) }));
+    expect(of(events, 'audit')[0]?.ungrounded).toEqual(['Store Other']);
+  });
+
+  it('GC-R4.2: a failed model call stops that agent, keeps its engine lists, and the others carry on', async () => {
+    const events = await collect('TLC-T-1', undefined, stubDeps({ model: stubModel({ tracer: new Error('boom') }) }));
+    expect(of(events, 'error')).toEqual([{ type: 'error', agent: 'Tracer', message: 'Tracer model call failed: boom' }]);
+    expect(endOf(events, 'Tracer')).toMatchObject({ status: 'failed', affectedLots: ['TLC-T-1', 'TLC-T-2'] });
+    expect(endOf(events, 'Tracer')).not.toHaveProperty('narrative');
+    expect(['Scribe', 'Herald', 'Auditor'].map((a) => endOf(events, a).status)).toEqual(['ok', 'ok', 'ok']);
+    expect(events.at(-1)).toEqual({ type: 'done', model: 'claude-served' });
+  });
+
+  it('GC-R4.2: a failed tool call is shown, stops that agent only, and the audit reports it could not verify', async () => {
+    const events = await collect('TLC-T-1', undefined, stubDeps({ connect: stubConnect({ scope_shrink: { ok: false, data: undefined, message: 'engine exploded' } }) }));
+    const failed = of(events, 'tool_call').find((c) => c.tool === 'scope_shrink');
+    expect(failed).toMatchObject({ agent: 'Auditor', ok: false, summary: 'engine exploded' });
+    expect(of(events, 'error')).toEqual([{ type: 'error', agent: 'Auditor', message: 'scope_shrink failed: engine exploded' }]);
+    expect(endOf(events, 'Auditor')).toMatchObject({ status: 'failed', affectedLots: ['TLC-T-1', 'TLC-T-2'] });
+    expect(of(events, 'audit')[0]).toMatchObject({ agree: false, onlyTracer: [], onlyAuditor: [] });
+  });
+
+  it('GC-R3: a model draft with a health claim is discarded, not shown', async () => {
+    const events = await collect('TLC-T-1', undefined, stubDeps({ model: stubModel({ herald: 'Subject: x\n\nPossible Listeria in TLC-T-2.' }) }));
+    expect(of(events, 'error')).toEqual([{ type: 'error', agent: 'Herald', message: 'Draft discarded: the draft made a health claim ("Listeria")' }]);
+    expect(of(events, 'text').some((e) => e.agent === 'Herald')).toBe(false);
+  });
+  it('GC-R5.1: the model-turn cap stops the agent that would exceed it', async () => {
+    const events = await collect('TLC-T-1', undefined, stubDeps({ model: stubModel({}), caps: { modelTurns: 1 } }));
+    expect(of(events, 'error')).toEqual([{ type: 'error', agent: 'Herald', message: 'Model-turn cap reached (1 per investigation)' }]);
+    expect(endOf(events, 'Tracer').status).toBe('ok');
+  });
+});
+
+describe('tool recorder', () => {
+  it('GC-R5.1: refuses calls past the cap and tools outside the agent allowlist', async () => {
+    const emitted: CrewEvent[] = [];
+    const rec = toolRecorder(await stubConnect()(), (e) => emitted.push(e), 1);
+    await rec.call('Tracer', 'trace_lot', { tlc: 'TLC-T-1' });
+    await expect(rec.call('Tracer', 'list_data_gaps', {})).rejects.toThrow('Tool-call cap reached (1 per investigation)');
+    await expect(toolRecorder(await stubConnect()(), () => {}).call('Herald', 'trace_lot', {})).rejects.toBeInstanceOf(AgentFailure);
+    expect(emitted).toHaveLength(1);
+    expect(MAX_TOOL_CALLS).toBe(12);
+  });
+});
+
+// ── the real lotzero-mcp server over the seed ────────────────────────────────────────────────────────────────
+describe('runInvestigation over lotzero-mcp (seed)', () => {
+  const g = buildGraph(getSeedDataset());
+  const engine = trace(g, SCENARIO_TLC, 'both');
+  if (!engine.ok) throw new Error('engine trace failed');
+  const affected = (side: string) => side === 'root' || side === 'forward';
+
+  it('GC-7: a template-mode run on TLC-ROM-0412 reports exactly the engine counts', async () => {
+    const events = await collect(SCENARIO_TLC, undefined, { exportBaseUrl: 'http://localhost:3412' });
+    if (process.env.CREW_RECORD) writeFileSync(process.env.CREW_RECORD, events.map((e) => JSON.stringify(e)).join('\n'));
+    expect(of(events, 'error')).toEqual([]);
+    const tracer = endOf(events, 'Tracer');
+    expect(tracer.affectedLots).toEqual(engine.value.lots.filter((l) => affected(l.side)).map((l) => l.tlc));
+    expect(tracer.affectedLocations).toEqual(engine.value.locations.filter((l) => affected(l.side)).map((l) => l.locationId));
+    expect((tracer.affectedLots as string[]).length).toBeGreaterThan(1);
+    // CONTRACT facts: the cooler→plant ship of the scenario lot exists only on the fax; a transform on its path is over tolerance
+    const gaps = tracer.dataGaps as { kind: string; tlc?: string; eventId?: string }[];
+    expect(gaps.some((x) => x.kind === 'missing_ship' && x.tlc === SCENARIO_TLC)).toBe(true);
+    const flagged = engine.value.massBalance.filter((m) => m.flagged).map((m) => m.eventId);
+    expect(flagged.length).toBeGreaterThan(0);
+    expect(gaps.filter((x) => x.kind === 'mass_balance').map((x) => x.eventId)).toEqual(flagged);
+
+    const rows = buildRows(engine.value, g.dataset).length;
+    expect(endOf(events, 'Scribe').files).toMatchObject([
+      { kind: 'fda_csv', rowCount: rows, url: `http://localhost:3412/api/export/fda?tlc=${SCENARIO_TLC}&format=csv` },
+      { kind: 'fda_xlsx', rowCount: rows },
+      { kind: 'epcis', rowCount: scopeEvents(engine.value, g.dataset).length },
+    ]);
+    const scope = scopeShrink(g, SCENARIO_TLC, 3);
+    if (!scope.ok) throw new Error('scope failed');
+    expect(String(endOf(events, 'Auditor').notes)).toContain(`${scope.value.lotLevel.lbs} lb at ${scope.value.lotLevel.stores} stores`);
+
+    const herald = of(events, 'text').find((e) => e.agent === 'Herald')?.delta ?? '';
+    for (const l of heraldFacts({ ...engine.value, durationMs: 0 }).lots) expect(herald).toContain(l.tlc);
+    // addressed to DCs and stores only; lots listed are the ones those locations actually received
+    const customers = engine.value.locations.filter((l) => l.side === 'forward' && (l.type === 'dc' || l.type === 'store'));
+    for (const c of customers) expect(herald).toContain(c.name);
+    for (const l of engine.value.locations.filter((x) => x.type !== 'dc' && x.type !== 'store')) expect(herald).not.toContain(l.name);
+    const listed = [...herald.matchAll(/^- (TLC-\S+) — /gm)].map((m) => m[1]).sort();
+    expect(listed).toEqual([...new Set(customers.flatMap((c) => c.tlcs))].sort());
+    expect(herald.endsWith(DRAFT_FOOTER)).toBe(true);
+    expect(of(events, 'audit')).toEqual([{ type: 'audit', agree: true, onlyTracer: [], onlyAuditor: [], ungrounded: [] }]);
+    expect(of(events, 'tool_call').length).toBeLessThanOrEqual(MAX_TOOL_CALLS);
+    expect(events.at(-1)).toEqual({ type: 'done', model: TEMPLATE_LABEL });
+  });
+
+  it('GC-4: deliberate fault — a Tracer that drops one lot makes the Auditor disagree and name it', async () => {
+    let dropped = '';
+    const connect = async (ds: Dataset): Promise<ToolConnection> => {
+      const real = await connectLotzero(ds);
+      return {
+        close: real.close,
+        async call(name, args, agent) {
+          const r = await real.call(name, args, agent);
+          if (agent !== 'Tracer' || name !== 'trace_lot' || !r.ok) return r;
+          const t = r.data as TraceSummary;
+          const victim = t.lots.find((l) => l.side === 'forward');
+          dropped = victim?.tlc ?? '';
+          return { ...r, data: { ...t, lots: t.lots.filter((l) => l !== victim) } };
+        },
+      };
+    };
+    const events = await collect(SCENARIO_TLC, undefined, { connect });
+    expect(dropped).toMatch(/^TLC-/);
+    expect(of(events, 'audit')[0]).toMatchObject({ agree: false, onlyTracer: [], onlyAuditor: [dropped] });
+  });
+
+  it('GC-R1.2: for a finished lot the TLC Sources are its furthest-back input lots, with their gaps', async () => {
+    const finished = engine.value.lots.find((l) => l.side === 'forward' && l.sku === 'GDK');
+    if (!finished) throw new Error('no GDK lot downstream of the scenario lot');
+    const own = trace(g, finished.tlc, 'both');
+    if (!own.ok) throw new Error('trace failed');
+    const back = own.value.lots.filter((l) => l.side === 'back');
+    const deepest = Math.max(...back.map((l) => l.depth));
+    const expected = back.filter((l) => l.depth === deepest);
+    expect(expected.length).toBeGreaterThan(1); // GDK <- GRL + ROM + CAR (CONTRACT recipes)
+    const events = await collect(finished.tlc, undefined, {});
+    const tracer = endOf(events, 'Tracer');
+    expect(tracer.sourceLots).toEqual(expected.map((l) => l.tlc));
+    expect(tracer.sourceLocations).toEqual([...new Set(expected.flatMap((l) => (l.sourceLocationId ? [l.sourceLocationId] : [])))]);
+    // the carrot supplier has no upstream events (CONTRACT "Trading partners")
+    expect((tracer.dataGaps as { kind: string; partnerId?: string }[]).some((x) => x.kind === 'no_upstream_events' && x.partnerId === 'tp-fernhollow-root-co')).toBe(true);
+  });
+
+  it('TE-R4: an unknown TLC ends the run with a not-found error and no other agents', async () => {
+    const events = await collect('TLC-NOPE-0001', undefined, {});
+    expect(events.map((e) => e.type)).toEqual(['agent_start', 'tool_call', 'error', 'agent_end', 'done']);
+    expect(of(events, 'error')[0]?.message).toBe('Not found: No lot or event references TLC TLC-NOPE-0001');
+  });
+
+  it('GC-1: tools run over the merged dataset, so a session receipt at a new store is in scope', async () => {
+    const sid = 'sess_00000000-0000-4000-8000-0000000000aa';
+    const victim = engine.value.lots.find((l) => l.side === 'forward');
+    if (!victim) throw new Error('no forward lot');
+    const session: SessionData = {
+      id: sid,
+      createdAt: '2026-11-28T09:00:00-08:00',
+      locations: [{ id: 'loc-session-store', tenantId: sid, name: 'Session Corner Shop', type: 'store' }],
+      lots: [],
+      events: [
+        {
+          id: 'ev-session-1',
+          tenantId: sid,
+          cteType: 'receive',
+          epcisType: 'ObjectEvent',
+          eventTime: '2026-11-28T08:00:00-08:00',
+          locationId: 'loc-session-store',
+          fromLocationId: 'loc-northgate-dc',
+          toLocationId: 'loc-session-store',
+          lots: [{ tlc: victim.tlc, role: 'subject', quantity: 1, uom: 'CA' }],
+          kdes: { tlc_source: 'loc-hollow-creek-plant-1', ref_doc_type: 'BOL', ref_doc_number: 'S-1' },
+          sourceFormat: 'manual',
+          confidence: 1,
+        },
+      ],
+    };
+    const events = await collect(SCENARIO_TLC, session, {});
+    expect(endOf(events, 'Tracer').affectedLocations).toContain('loc-session-store');
+    expect(of(events, 'text').find((e) => e.agent === 'Herald')?.delta).toContain('Session Corner Shop');
+    expect(of(events, 'audit')[0]).toMatchObject({ agree: true, ungrounded: [] });
+  });
+});

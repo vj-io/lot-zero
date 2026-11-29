@@ -7,5 +7,5 @@
   "types": "./src/index.ts",
   "dependencies": { "@lotzero/core": "workspace:*", "@lotzero/trace": "workspace:*", "@lotzero/export": "workspace:*", "@lotzero/seed": "workspace:*", "@lotzero/x12": "workspace:*", "@lotzero/radar": "workspace:*", "@modelcontextprotocol/sdk": "1.32.2", "zod": "4.6.7" },
   "bin": { "lotzero-mcp": "./dist/index.js" },
-  "scripts": { "build": "esbuild src/bin.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/index.js --banner:js=\"#!/usr/bin/env node\" --packages=bundle --external:exceljs" }
+  "scripts": { "build": "esbuild src/bin.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/index.js --packages=bundle \"--banner:js=import { createRequire as __lzCreateRequire } from 'node:module'; const require = __lzCreateRequire(import.meta.url);\"" }
 }

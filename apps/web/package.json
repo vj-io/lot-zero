@@ -12,6 +12,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
     "@lotzero/core": "workspace:*",
     "@lotzero/export": "workspace:*",
     "@lotzero/ingest": "workspace:*",

@@ -1,0 +1,217 @@
+import 'server-only';
+import { ScopeResult, type AgentName, type CrewEvent, type Dataset, type SessionData } from '@lotzero/core';
+import { DataGapsResult, EpcisResult, FdaSheetResult, TraceSummary } from '@lotzero/mcp-server';
+import type { z } from 'zod';
+import { loadDataset } from '@/lib/server/dataset';
+import {
+  affectedSets,
+  factsUsed,
+  HERALD_SYSTEM,
+  heraldFacts,
+  heraldTemplate,
+  heraldViolation,
+  parseHeraldDraft,
+  TRACER_SYSTEM,
+  tracerFacts,
+  tracerLists,
+  tracerTemplate,
+  type AuditorOutput,
+  type HeraldOutput,
+  type ScribeOutput,
+  type TracerOutput,
+} from './agents';
+import { compareSets, stringsIn, ungroundedMentions } from './checks';
+import { TEMPLATE_LABEL, type CrewModel } from './model';
+import { AgentFailure, connectLotzero, toolRecorder, type ToolConnection, type ToolRecorder } from './tools';
+
+// GC-3: the fixed investigation pipeline (ghost-crew-agents design "Orchestration"):
+//   Tracer ──► Scribe ∥ Herald ∥ Auditor ──► audit ──► done
+// The engine (through lotzero-mcp) decides every lot and location; agents copy, explain and cross-check.
+
+export const MAX_MODEL_TURNS = 6; // GC-R5.1, per investigation
+
+export interface RunDeps {
+  /** absent → deterministic templates, labelled TEMPLATE_LABEL */
+  model?: CrewModel;
+  /** origin of the web app, for export download links */
+  exportBaseUrl?: string;
+  /** tool transport; default = in-memory MCP client to createLotzeroServer over the merged dataset */
+  connect?: (ds: Dataset) => Promise<ToolConnection>;
+  /** default = loadDataset(session).ds (seed merged with the session) */
+  dataset?: (session?: SessionData) => Dataset;
+  /** per-investigation limits; default MAX_TOOL_CALLS and MAX_MODEL_TURNS */
+  caps?: { toolCalls?: number; modelTurns?: number };
+}
+
+type Emit = (e: CrewEvent) => void;
+type Write = (agent: AgentName, system: string, prompt: string, template: () => string) => Promise<string>;
+
+/** Minimal async queue so the parallel agents can interleave their events into one stream. */
+function channel<T>() {
+  const buf: T[] = [];
+  let wake: (() => void) | undefined;
+  let closed = false;
+  return {
+    push(v: T) {
+      buf.push(v);
+      wake?.();
+    },
+    close() {
+      closed = true;
+      wake?.();
+    },
+    async *drain(): AsyncGenerator<T> {
+      for (;;) {
+        const v = buf.shift();
+        if (v !== undefined) {
+          yield v;
+          continue;
+        }
+        if (closed) return;
+        await new Promise<void>((r) => (wake = r));
+        wake = undefined;
+      }
+    },
+  };
+}
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+function parse<S extends z.ZodType>(schema: S, data: unknown, what: string): z.infer<S> {
+  const r = schema.safeParse(data);
+  if (!r.success) throw new AgentFailure(`${what} did not match its schema`);
+  return r.data;
+}
+
+/**
+ * Runs one agent: agent_start, its steps, then agent_end with whatever it produced. A failure emits `error`, stops
+ * that agent and still ends it with the engine results it already holds (status 'failed', GC-R4.2).
+ */
+async function runAgent<T>(name: AgentName, emit: Emit, state: Partial<T>, steps: () => Promise<void>): Promise<{ ok: boolean; state: Partial<T> }> {
+  emit({ type: 'agent_start', agent: name });
+  try {
+    await steps();
+    emit({ type: 'agent_end', agent: name, summary: { status: 'ok', ...state } });
+    return { ok: true, state };
+  } catch (e) {
+    emit({ type: 'error', agent: name, message: message(e) });
+    emit({ type: 'agent_end', agent: name, summary: { status: 'failed', ...state } });
+    return { ok: false, state };
+  }
+}
+
+export async function* runInvestigation(tlc: string, session: SessionData | undefined, deps: RunDeps = {}): AsyncGenerator<CrewEvent> {
+  const q = channel<CrewEvent>();
+  const work = investigate(tlc, session, deps, (e) => q.push(e))
+    .catch((e: unknown) => {
+      // setup failure (dataset or tool connection): no agent ran
+      q.push({ type: 'error', agent: 'Tracer', message: `Investigation could not start: ${message(e)}` });
+      q.push({ type: 'done', model: deps.model?.id ?? TEMPLATE_LABEL });
+    })
+    .finally(() => q.close());
+  yield* q.drain();
+  await work;
+}
+
+async function investigate(tlc: string, session: SessionData | undefined, deps: RunDeps, emit: Emit): Promise<void> {
+  const ds = (deps.dataset ?? ((s?: SessionData) => loadDataset(s).ds))(session);
+  const conn = await (deps.connect ?? ((d: Dataset) => connectLotzero(d, deps.exportBaseUrl)))(ds);
+  const tools = toolRecorder(conn, emit, deps.caps?.toolCalls);
+  const maxTurns = deps.caps?.modelTurns ?? MAX_MODEL_TURNS;
+  const served = new Set<string>();
+  let turns = 0;
+  const write: Write = async (agent, system, prompt, template) => {
+    if (!deps.model) return template();
+    if (turns >= maxTurns) throw new AgentFailure(`Model-turn cap reached (${maxTurns} per investigation)`);
+    turns += 1;
+    try {
+      const c = await deps.model.complete(system, prompt);
+      served.add(c.model);
+      return c.text;
+    } catch (e) {
+      throw new AgentFailure(`${agent} model call failed: ${message(e)}`);
+    }
+  };
+
+  try {
+    const tracer = await runTracer(tlc, tools, emit, write);
+    if (tracer.trace) {
+      const [, herald, auditor] = await Promise.all([runScribe(tlc, tools, emit), runHerald(tracer.trace, emit, write), runAuditor(tlc, tools, emit)]);
+      const texts = [tracer.state.narrative, herald.state.subject, herald.state.body, auditor.state.notes].filter((x): x is string => typeof x === 'string');
+      const ungrounded = ungroundedMentions(texts, stringsIn(tools.results), ds.locations.map((l) => l.name));
+      const { affectedLots: tl, affectedLocations: tloc } = tracer.state;
+      const { affectedLots: al, affectedLocations: aloc } = auditor.state;
+      // compare the Tracer's *stated* sets, so a Tracer that drops a lot is caught; an Auditor that failed verified
+      // nothing, so agree stays false with empty diffs (the panel shows "audit incomplete")
+      const cmp = auditor.ok && tl && tloc && al && aloc ? compareSets({ affectedLots: tl, affectedLocations: tloc }, { affectedLots: al, affectedLocations: aloc }) : { agree: false, onlyTracer: [], onlyAuditor: [] };
+      emit({ type: 'audit', ...cmp, ungrounded });
+    }
+  } finally {
+    await conn.close();
+  }
+  emit({ type: 'done', model: deps.model ? (served.size ? [...served].join(', ') : deps.model.id) : TEMPLATE_LABEL });
+}
+
+async function runTracer(tlc: string, tools: ToolRecorder, emit: Emit, write: Write) {
+  const state: Partial<TracerOutput> = {};
+  let trace: TraceSummary | undefined;
+  const r = await runAgent('Tracer', emit, state, async () => {
+    const t = parse(
+      TraceSummary,
+      await tools.call('Tracer', 'trace_lot', { tlc, direction: 'both' }, (d) => {
+        const s = d as TraceSummary;
+        return `${s.lots.length} lots, ${s.locations.length} locations, engine ${s.durationMs} ms`;
+      }),
+      'trace_lot result',
+    );
+    trace = t;
+    Object.assign(state, tracerLists(t, []));
+    const gaps = parse(DataGapsResult, await tools.call('Tracer', 'list_data_gaps', {}, (d) => `${(d as DataGapsResult).count} gaps in the dataset`), 'list_data_gaps result');
+    const lists = tracerLists(t, gaps.gaps);
+    Object.assign(state, lists);
+    const facts = tracerFacts(t, lists);
+    state.narrative = await write('Tracer', TRACER_SYSTEM, JSON.stringify(facts), () => tracerTemplate(facts));
+    emit({ type: 'text', agent: 'Tracer', delta: state.narrative });
+  });
+  return { ...r, trace };
+}
+
+async function runScribe(tlc: string, tools: ToolRecorder, emit: Emit) {
+  const state: Partial<ScribeOutput> = { files: [] };
+  return runAgent('Scribe', emit, state, async () => {
+    for (const format of ['csv', 'xlsx'] as const) {
+      const f = parse(FdaSheetResult, await tools.call('Scribe', 'export_fda_sheet', { tlc, format }, (d) => `${(d as FdaSheetResult).rowCount} rows`), 'export_fda_sheet result');
+      state.files?.push({ kind: format === 'csv' ? 'fda_csv' : 'fda_xlsx', fileName: f.fileName, ...(f.url ? { url: f.url } : {}), rowCount: f.rowCount, generationMs: f.generationMs });
+    }
+    const e = parse(EpcisResult, await tools.call('Scribe', 'export_epcis', { tlc }, (d) => `${(d as EpcisResult).eventCount} events`), 'export_epcis result');
+    state.files?.push({ kind: 'epcis', fileName: e.fileName, ...(e.url ? { url: e.url } : {}), rowCount: e.eventCount, generationMs: e.generationMs });
+  });
+}
+
+async function runHerald(trace: TraceSummary, emit: Emit, write: Write) {
+  const state: Partial<HeraldOutput> = {};
+  return runAgent('Herald', emit, state, async () => {
+    const facts = heraldFacts(trace);
+    const template = heraldTemplate(facts);
+    const text = await write('Herald', HERALD_SYSTEM, `FACTS (factsAllowed):\n${JSON.stringify(facts)}`, () => `Subject: ${template.subject}\n\n${template.body}`);
+    const draft = parseHeraldDraft(text, facts);
+    const violation = heraldViolation(draft.body);
+    if (violation) throw new AgentFailure(`Draft discarded: ${violation}`);
+    Object.assign(state, draft, { factsUsed: factsUsed(`${draft.subject}\n${draft.body}`, facts) });
+    emit({ type: 'text', agent: 'Herald', delta: `Subject: ${draft.subject}\n\n${draft.body}` });
+  });
+}
+
+async function runAuditor(tlc: string, tools: ToolRecorder, emit: Emit) {
+  const state: Partial<AuditorOutput> = {};
+  return runAgent('Auditor', emit, state, async () => {
+    const t = parse(TraceSummary, await tools.call('Auditor', 'trace_lot', { tlc, direction: 'both' }, (d) => `${(d as TraceSummary).lots.length} lots (fresh trace)`), 'trace_lot result');
+    Object.assign(state, affectedSets(t));
+    const s = parse(ScopeResult, await tools.call('Auditor', 'scope_shrink', { tlc }, (d) => `${(d as ScopeResult).shrinkPct.toFixed(1)}% smaller than a SKU recall`), 'scope_shrink result');
+    const sets = affectedSets(t);
+    state.notes =
+      `Fresh trace: ${sets.affectedLots.length} affected lots at ${sets.affectedLocations.length} locations. ` +
+      `Lot-level recall: ${s.lotLevel.lbs} lb at ${s.lotLevel.stores} stores; SKU-level recall (±${s.windowDays} days): ${s.skuLevel.lbs} lb at ${s.skuLevel.stores} stores, ` +
+      `so the lot-level recall is ${s.shrinkPct.toFixed(1)}% fewer pounds.`;
+  });
+}
