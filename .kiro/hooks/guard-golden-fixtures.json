@@ -1,0 +1,13 @@
+{
+  "name": "guard-golden-fixtures",
+  "description": "Block any agent write under fixtures/golden. The script exits with code 2 to block the tool call.",
+  "enabled": true,
+  "trigger": {
+    "type": "PreToolUse",
+    "matcher": "write"
+  },
+  "action": {
+    "type": "command",
+    "command": "node scripts/hooks/guard-golden.mjs"
+  }
+}

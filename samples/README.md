@@ -1,0 +1,9 @@
+# Samples — all synthetic
+
+| File | Use |
+|------|-----|
+| `asn_856_synthetic.edi` | X12 856 from the fictional plant to Northgate DC, three item lots. Parser unit test, Intake demo. `SE01` is deliberately checked by the parser — recount it if you edit the file. |
+| `receiving_log_synthetic.csv` | Messy store receiving log: odd headers, a quoted comma, and one lot (`TLC-GDK-0999`) that exists nowhere else, to demonstrate orphan handling. CSV-mapper test. |
+| `fax_coa_synthetic.txt` | Text of a certificate of analysis. Render it to an image (monospace font, slight rotation, noise) to make `fax_coa_synthetic.png` for the fax-extraction demo and tests. |
+
+Lot codes here must exist in (or deliberately be absent from) the seed — keep `docs/SEED_DATA_SPEC.md` and these files in step. Company names, GLNs and UPCs are invented (`09999…` prefix) and must stay that way.

@@ -1,0 +1,12 @@
+{
+  "name": "fsma-vocab-inject",
+  "description": "On prompt submit, remind the agent to use the FSMA 204 glossary terms (TLC, CTE, KDE) and never invent synonyms.",
+  "enabled": true,
+  "trigger": {
+    "type": "UserPromptSubmit"
+  },
+  "action": {
+    "type": "agent",
+    "prompt": "If this request touches traceability, ingest or export code, use the exact terms defined in .kiro/steering/fsma204-glossary.md (TLC, CTE, KDE, TLC Source, Transformation). Do not introduce synonyms in identifiers, UI copy or docs."
+  }
+}

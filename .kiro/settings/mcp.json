@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "lotzero": {
+      "command": "node",
+      "args": ["packages/mcp-server/dist/index.js"],
+      "env": {
+        "SUPABASE_URL": "${SUPABASE_URL}",
+        "SUPABASE_SERVICE_ROLE_KEY": "${SUPABASE_SERVICE_ROLE_KEY}",
+        "LOTZERO_TENANT": "demo"
+      },
+      "disabled": false,
+      "autoApprove": ["trace_lot", "scope_shrink", "list_data_gaps", "openfda_search"]
+    }
+  }
+}
