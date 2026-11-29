@@ -65,6 +65,19 @@ export const MapNode = z.object({
 });
 export type MapNode = z.infer<typeof MapNode>;
 
+/** One event behind an edge, for provenance chips (`X12 · ASN-…`, `FAX · 0.71`). */
+export const EdgeProvenance = z.object({
+  eventId: z.string(),
+  tlc: z.string(),
+  cteType: z.enum(['ship', 'receive']),
+  sourceFormat: SourceFormat,
+  confidence: z.number().min(0).max(1),
+  refDocType: z.string().optional(),
+  refDocNumber: z.string().optional(),
+  rawRef: z.string().optional(),
+});
+export type EdgeProvenance = z.infer<typeof EdgeProvenance>;
+
 /** Shipments aggregated per (from, to) location pair. id = `${from}->${to}`. */
 export const MapEdge = z.object({
   id: z.string(),
@@ -80,8 +93,29 @@ export const MapEdge = z.object({
   sourceFormats: z.array(SourceFormat),
   eventCount: z.number().int().nonnegative(),
   quantityLb: z.number().nonnegative(),
+  /** up to 5 events behind this edge: affected lots first, then lowest confidence, then newest */
+  provenance: z.array(EdgeProvenance).max(5).optional(),
 });
 export type MapEdge = z.infer<typeof MapEdge>;
+
+/** GET /api/lots — every lot the caller can see, for the lot picker. */
+export const LotSummary = z.object({
+  tlc: z.string(),
+  productName: z.string(),
+  sku: z.string().optional(),
+  isOrphan: z.boolean(),
+  sourceLocationId: z.string().optional(),
+  /** first event time touching the lot */
+  firstSeen: z.string().optional(),
+  eventCount: z.number().int().nonnegative(),
+});
+export type LotSummary = z.infer<typeof LotSummary>;
+export const LotList = z.object({ lots: z.array(LotSummary) });
+export type LotList = z.infer<typeof LotList>;
+
+/** GET /api/gaps?partnerId= — the engine's data-gap list (GC-8). */
+export const GapsResponse = z.object({ gaps: z.array(z.lazy(() => DataGap)) });
+export type GapsResponse = z.infer<typeof GapsResponse>;
 
 export const MapGraph = z.object({ nodes: z.array(MapNode), edges: z.array(MapEdge) });
 export type MapGraph = z.infer<typeof MapGraph>;

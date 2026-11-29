@@ -136,3 +136,7 @@ All JSON errors: `{ error: { code, message, details? } }`. `session` is always t
 | `GET /api/radar?since=YYYYMMDD` | — | `RadarResponse`; 502 when live fails with nothing cached |
 | `POST /api/crew/investigate` | JSON `{ tlc, session? }` | `text/event-stream`, each message `data: <CrewEvent JSON>\n\n`, ends with a `done` event |
 | `POST /api/demo/reset` | — | 204 |
+| `GET /api/lots` · `POST /api/lots` | POST body `{ session? }` | `LotList` (all visible lots, sorted by TLC) |
+| `GET /api/gaps?partnerId=` · `POST /api/gaps` | POST body `{ partnerId?, session? }` | `GapsResponse` |
+
+`MapEdge.provenance` (optional, ≤ 5 `EdgeProvenance` per edge: affected lots first, then lowest confidence, then newest) feeds the edge source chips.
