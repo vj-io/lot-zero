@@ -1,0 +1,72 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { settle, spreadDone, traceLoaded } from './helpers';
+
+// UI-R6.2, UI-R8: axe on every route in both themes; zero serious or critical violations.
+
+const ROUTES: { path: string; ready: (page: Page) => Promise<void> }[] = [
+  { path: '/', ready: (p) => expect(p.getByRole('heading', { level: 1 })).toBeVisible() },
+  {
+    path: '/seance',
+    ready: async (p) => {
+      await traceLoaded(p);
+      await spreadDone(p);
+      await expect(p.locator('.react-flow__edge').first()).toBeAttached();
+    },
+  },
+  { path: '/seance/intake', ready: (p) => expect(p.getByRole('heading', { name: /Upload records/ })).toBeVisible() },
+  {
+    path: '/seance/radar',
+    ready: (p) => expect(p.getByTestId('radar-source').or(p.getByRole('main').getByRole('alert'))).toBeVisible({ timeout: 45_000 }),
+  },
+  { path: '/about', ready: (p) => expect(p.getByRole('heading', { level: 1 })).toBeVisible() },
+];
+
+async function scan(page: Page) {
+  await settle(page);
+  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(result.passes.length, 'axe examined the page').toBeGreaterThan(0);
+  const bad = result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  return bad.map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
+}
+
+test('positive control: the scan reports an injected low-contrast line', async ({ page }) => {
+  await page.goto('/about');
+  await page.evaluate(() => {
+    const p = document.createElement('p');
+    p.textContent = 'control text';
+    p.style.cssText = 'color: rgb(120, 120, 120); background: rgb(130, 130, 130)';
+    document.querySelector('main')?.append(p);
+  });
+  expect((await scan(page)).some((v) => v.startsWith('color-contrast'))).toBe(true);
+});
+
+for (const theme of ['haunted', 'lights'] as const) {
+  test.describe(`axe · ${theme}`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript((t) => {
+        try {
+          localStorage.setItem('lotzero.theme', t);
+        } catch {
+          // storage blocked
+        }
+      }, theme);
+    });
+
+    for (const r of ROUTES) {
+      test(`UI-R6.2: ${r.path} has no serious or critical violations`, async ({ page }) => {
+        await page.goto(r.path);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await r.ready(page);
+        expect(await scan(page)).toEqual([]);
+      });
+    }
+
+    test('UI-R6.2: intake with the fax review open has no serious or critical violations', async ({ page }) => {
+      await page.goto('/seance/intake');
+      await page.getByRole('button', { name: 'Faxed cooling record' }).click();
+      await expect(page.getByRole('button', { name: 'Confirm fields and add' })).toBeVisible({ timeout: 30_000 });
+      expect(await scan(page)).toEqual([]);
+    });
+  });
+}

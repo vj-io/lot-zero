@@ -1,0 +1,287 @@
+'use client';
+
+import { createContext, useContext, useEffect, useMemo } from 'react';
+import {
+  Controls,
+  getBezierPath,
+  Handle,
+  Position,
+  ReactFlow,
+  ReactFlowProvider,
+  useNodesInitialized,
+  useReactFlow,
+  type Edge,
+  type EdgeProps,
+  type Node,
+  type NodeProps,
+} from '@xyflow/react';
+import '@xyflow/react/dist/base.css';
+import type { DisplayEdge, DisplayGraph, DisplayNode } from '@/lib/ui/graph';
+import { TIER_MS } from '@/lib/ui/hooks';
+import { formatLb } from '@/lib/ui/format';
+import { FORMAT_LABEL } from '../Marks';
+
+// The Haunted Map (UI-R2): @xyflow/react with a fixed tiered layout. Nodes are buttons (one tab stop
+// each); edges are focusable and reveal their source tags on hover and focus (UI-R2.5). The spread:
+// every element's resting style is its final state; while the spread plays, a marked element stays
+// hidden until the step counter reaches its tier, then draws (edges at once, nodes 200 ms later).
+
+export interface EdgeTag {
+  text: string;
+  uncertain: boolean;
+}
+
+export interface MapContextValue {
+  selectedId: string | null;
+  /** true while the spread plays; `step` k reveals every element ranked below k */
+  animating: boolean;
+  step: number;
+  onSelect: (id: string) => void;
+  onToggleGroup: (groupId: string) => void;
+  /** tags from this browser's session events, per network edge id */
+  edgeTags: ReadonlyMap<string, EdgeTag[]>;
+  /** "New · X12" labels for edges and nodes touched by session rows added since the last visit */
+  newEdges: ReadonlyMap<string, string[]>;
+  newNodes: ReadonlyMap<string, string[]>;
+}
+
+/** Labels shown as a badge on each displayed node: its own new records and new shipments into it. */
+const BadgeCtx = createContext<ReadonlyMap<string, string[]>>(new Map());
+
+const MapCtx = createContext<MapContextValue | null>(null);
+function useMapCtx(): MapContextValue {
+  const v = useContext(MapCtx);
+  if (!v) throw new Error('SupplyMap context missing');
+  return v;
+}
+
+/** Class for a marked element during the spread: hidden until its tier's step, then drawn. */
+function spreadClass(ctx: Pick<MapContextValue, 'animating' | 'step'>, rank: number, reveal: 'spread-draw' | 'spread-ring' | 'spread-cut'): string {
+  if (!ctx.animating || rank < 0) return '';
+  return ctx.step > rank ? reveal : 'spread-wait';
+}
+const NODE_DELAY = { ['--spread-delay' as string]: `${TIER_MS / 2}ms` };
+
+type LocationNodeT = Node<{ d: DisplayNode }, 'location'>;
+type GroupNodeT = Node<{ d: DisplayNode }, 'storeGroup'>;
+type FlowEdgeT = Edge<{ d: DisplayEdge }, 'flow'>;
+
+const TYPE_LABEL: Record<string, string> = { farm: 'Farm', cooler: 'Cooler', packer: 'Packer', processor: 'Processor', dc: 'DC', store: 'Store' };
+
+function StateOutline({ d }: { d: DisplayNode }) {
+  const ctx = useMapCtx();
+  if (d.state === 'neutral') return null;
+  const size = { ...NODE_DELAY, width: 'calc(100% - 2px)', height: 'calc(100% - 2px)' };
+  return (
+    <svg className="pointer-events-none absolute -inset-[3px] h-[calc(100%+6px)] w-[calc(100%+6px)] overflow-visible" aria-hidden="true">
+      {d.state === 'affected' && <rect className={`node-ring ${spreadClass(ctx, d.rank, 'spread-ring')}`} x="1" y="1" rx="6" style={size} pathLength={1} />}
+      {d.state === 'source' && <rect className={`node-outline-source ${spreadClass(ctx, d.rank, 'spread-cut')}`} x="1" y="1" rx="6" style={size} />}
+    </svg>
+  );
+}
+
+function StatusLine({ d }: { d: DisplayNode }) {
+  const ctx = useMapCtx();
+  if (d.state === 'neutral') return null;
+  return (
+    <span className={`inline-flex items-center gap-1 text-[14px] ${d.state === 'affected' ? 'mark-affected' : 'mark-source'} ${spreadClass(ctx, d.rank, 'spread-cut')}`} style={NODE_DELAY}>
+      <svg aria-hidden="true" width="11" height="11" viewBox="0 0 12 12">
+        {d.state === 'affected' ? (
+          <>
+            <circle cx="6" cy="6" r="5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            <circle cx="6" cy="6" r="2" fill="currentColor" />
+          </>
+        ) : (
+          <circle cx="6" cy="6" r="5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2.5 2" />
+        )}
+      </svg>
+      {d.state === 'affected' ? 'Affected' : 'Source candidate'}
+    </span>
+  );
+}
+
+function LocationNode({ data }: NodeProps<LocationNodeT>) {
+  const ctx = useMapCtx();
+  const { selectedId, onSelect } = ctx;
+  const badges = useContext(BadgeCtx);
+  const d = data.d;
+  const n = d.node;
+  if (!n) return null;
+  const isStore = n.type === 'store';
+  const fresh = badges.get(n.id);
+  const selected = selectedId === n.id;
+  return (
+    <div className="node-card relative w-[186px]" data-selected={selected}>
+      <StateOutline d={d} />
+      <Handle type="target" position={Position.Left} isConnectable={false} />
+      <Handle type="source" position={Position.Right} isConnectable={false} />
+      <button
+        type="button"
+        className={`nodrag block w-full text-left ${isStore ? 'min-h-11 px-3 py-1.5' : 'min-h-[88px] px-3 py-2'}`}
+        aria-pressed={selected}
+        onClick={() => onSelect(n.id)}
+      >
+        {!isStore && <span className="block text-[14px] text-muted">{TYPE_LABEL[n.type]}{n.city ? ` · ${n.city}` : ''}</span>}
+        <span className={`block font-semibold leading-snug ${isStore ? 'text-[15px]' : 'text-base'}`}>{n.name}</span>
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-2">
+          <StatusLine d={d} />
+          {d.state !== 'neutral' && !isStore && n.quantityLb > 0 && (
+            <span className={`mono text-[14px] text-muted ${spreadClass(ctx, d.rank, 'spread-cut')}`} style={NODE_DELAY}>
+              {formatLb(n.quantityLb)}
+            </span>
+          )}
+        </span>
+      </button>
+      {fresh && (
+        <span className="tag tag-new absolute -top-3 right-2">New · {fresh.join('/')}</span>
+      )}
+    </div>
+  );
+}
+
+function StoreGroupNode({ data }: NodeProps<GroupNodeT>) {
+  const { selectedId, onSelect, onToggleGroup } = useMapCtx();
+  const fresh = useContext(BadgeCtx).get(data.d.id);
+  const d = data.d;
+  const g = d.group;
+  if (!g) return null;
+  const selected = selectedId === d.id;
+  return (
+    <div className="node-card relative w-[186px]" data-selected={selected}>
+      <StateOutline d={d} />
+      <Handle type="target" position={Position.Left} isConnectable={false} />
+      <button type="button" className="nodrag block w-full px-3 pb-1 pt-2 text-left" aria-pressed={selected} onClick={() => onSelect(d.id)}>
+        <span className="block text-[14px] text-muted">Stores · {g.dcName}</span>
+        <span className="block text-base font-semibold">
+          <span className="mono">{g.affected}</span> affected <span className="font-normal text-muted">/ {g.total}</span>
+        </span>
+        <span className="mt-0.5 block">
+          <StatusLine d={d} />
+        </span>
+      </button>
+      <button type="button" className="nodrag btn-quiet flex min-h-11 w-full items-center px-3 text-left text-sm" aria-expanded={g.expanded} onClick={() => onToggleGroup(d.id)}>
+        {g.expanded ? 'Collapse stores' : `Show ${g.total} stores`}
+      </button>
+      {fresh && <span className="tag tag-new absolute -top-3 right-2">New · {fresh.join('/')}</span>}
+    </div>
+  );
+}
+
+function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<FlowEdgeT>) {
+  const ctx = useMapCtx();
+  const { edgeTags } = ctx;
+  const [path, lx, ly] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition });
+  if (!data) return null;
+  const d = data.d;
+  const sessionTags = d.edges.flatMap((e) => edgeTags.get(e.id) ?? []);
+  const uncertain = sessionTags.some((t) => t.uncertain);
+  const tagged = new Set(sessionTags.map((t) => t.text.split(' · ')[0]));
+  const tags: EdgeTag[] = [...sessionTags, ...d.sourceFormats.filter((f) => !tagged.has(FORMAT_LABEL[f])).map((f) => ({ text: FORMAT_LABEL[f], uncertain: false }))];
+  const cls = d.state === 'affected' ? 'edge-affected' : d.state === 'source' ? 'edge-source' : 'edge-flow';
+  const draw = d.state === 'affected' && !uncertain;
+  const anim = spreadClass(ctx, d.rank, draw ? 'spread-draw' : 'spread-cut');
+  return (
+    <g data-edge={id}>
+      <path d={path} fill="none" stroke="transparent" strokeWidth={14} />
+      <path d={path} className={`${cls} ${uncertain ? 'edge-uncertain' : ''} ${anim}`} pathLength={draw ? 1 : undefined} />
+      <foreignObject x={lx - 150} y={ly - 40} width={300} height={80} className="pointer-events-none overflow-visible">
+        <div className="flex h-full flex-col items-center justify-center gap-1">
+          <span className="edge-chip flex flex-wrap justify-center gap-1">
+            {tags.map((t) => (
+              <span key={t.text} className={`tag ${t.uncertain ? 'tag-uncertain' : ''}`}>
+                {t.uncertain && <span aria-hidden="true">≈</span>}
+                {t.text}
+              </span>
+            ))}
+          </span>
+        </div>
+      </foreignObject>
+    </g>
+  );
+}
+
+const nodeTypes = { location: LocationNode, storeGroup: StoreGroupNode };
+const edgeTypes = { flow: FlowEdge };
+
+function edgeLabel(d: DisplayEdge, names: ReadonlyMap<string, string>): string {
+  const status = d.state === 'affected' ? 'Affected. ' : d.state === 'source' ? 'Source candidate. ' : '';
+  const formats = d.sourceFormats.map((f) => FORMAT_LABEL[f]).join(', ');
+  return `Shipments from ${names.get(d.source) ?? d.source} to ${names.get(d.target) ?? d.target}. ${status}${d.affectedTlcs.length ? `Traced lots: ${d.affectedTlcs.join(', ')}. ` : ''}Sources: ${formats || 'none recorded'}.`;
+}
+
+function FitOnChange({ fitKey }: { fitKey: string }) {
+  const { fitView } = useReactFlow();
+  const ready = useNodesInitialized();
+  useEffect(() => {
+    if (ready) void fitView({ padding: 0.06, duration: 0 });
+  }, [ready, fitKey, fitView]);
+  return null;
+}
+
+export interface SupplyMapProps extends MapContextValue {
+  graph: DisplayGraph;
+  /** remounts the canvas so the spread replays for a new trace */
+  spreadKey: string;
+}
+
+export default function SupplyMap({ graph, spreadKey, ...ctx }: SupplyMapProps) {
+  const names = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n.node?.name ?? `Stores served by ${n.group?.dcName ?? ''}`])), [graph.nodes]);
+  const nodes = useMemo<(LocationNodeT | GroupNodeT)[]>(
+    () => graph.nodes.map((d) => (d.kind === 'group' ? { id: d.id, type: 'storeGroup' as const, position: { x: d.x, y: d.y }, data: { d } } : { id: d.id, type: 'location' as const, position: { x: d.x, y: d.y }, data: { d } })),
+    [graph.nodes],
+  );
+  const edges = useMemo<FlowEdgeT[]>(
+    () =>
+      graph.edges.map((d) => ({
+        id: d.id,
+        type: 'flow' as const,
+        source: d.source,
+        target: d.target,
+        data: { d },
+        ariaLabel: edgeLabel(d, names),
+        zIndex: d.state === 'neutral' ? 0 : 1,
+      })),
+    [graph.edges, names],
+  );
+  const badges = useMemo(() => {
+    const m = new Map<string, Set<string>>();
+    const add = (id: string, labels: string[] | undefined) => labels?.forEach((l) => m.set(id, new Set([...(m.get(id) ?? []), l])));
+    for (const n of graph.nodes) {
+      if (n.node) add(n.id, ctx.newNodes.get(n.id));
+      for (const s of n.group?.expanded ? [] : (n.group?.stores ?? [])) add(n.id, ctx.newNodes.get(s.id));
+    }
+    for (const e of graph.edges) for (const u of e.edges) add(e.target, ctx.newEdges.get(u.id));
+    return new Map([...m].map(([k, v]) => [k, [...v]]));
+  }, [graph, ctx.newNodes, ctx.newEdges]);
+  const fitKey = `${graph.nodes.length}:${graph.edges.length}`;
+  return (
+    <MapCtx.Provider value={ctx}>
+      <BadgeCtx.Provider value={badges}>
+      <ReactFlowProvider key={spreadKey}>
+        <ReactFlow
+          className="lz-flow"
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          fitView
+          fitViewOptions={{ padding: 0.06 }}
+          minZoom={0.2}
+          maxZoom={1.6}
+          nodesDraggable={false}
+          nodesConnectable={false}
+          nodesFocusable={false}
+          elementsSelectable={false}
+          zoomOnScroll={false}
+          preventScrolling={false}
+          zoomOnDoubleClick={false}
+          proOptions={{ hideAttribution: true }}
+        >
+          <Controls showInteractive={false} position="bottom-right" />
+          <FitOnChange fitKey={fitKey} />
+        </ReactFlow>
+      </ReactFlowProvider>
+      </BadgeCtx.Provider>
+    </MapCtx.Provider>
+  );
+}

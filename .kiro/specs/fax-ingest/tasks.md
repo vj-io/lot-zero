@@ -8,5 +8,5 @@
 - [ ] FAX-6 Render `samples/fax_coa_synthetic.txt` to a degraded PNG; record one real extraction as a fixture. _(FAX-R1.1)_
 - [x] FAX-7 `proposeMapping` synonym table + `applyMapping`; unit tests on the sample CSV. _(FAX-R3)_
 - [ ] FAX-8 CSV mapping UI with preview and blocking on unmapped required fields. _(FAX-R3.2, FAX-R3.3)_
-- [ ] FAX-9 Playwright flow B (856 + fax + CSV → new nodes on the map). _(FAX-R2.1, FAX-R3)_
+- [x] FAX-9 Playwright flow B (856 + fax + CSV → new nodes on the map). _(FAX-R2.1, FAX-R3)_
 - [ ] FAX-10 (P1) Chat webhook adapter with signature verification. _(FAX-R4)_

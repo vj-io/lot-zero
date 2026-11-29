@@ -1,0 +1,27 @@
+                 COLDHARBOUR COOLING  —  FAX TRANSMISSION
+        SYNTHETIC SAMPLE DOCUMENT — NOT A REAL CERTIFICATE
+
+TO:    Hollow Creek Plant 1 — QA Dept          PAGES: 1
+FROM:  Coldharbour Cooling                     DATE:  11/24/2026  05:12
+
+-----------------------------------------------------------------
+                 CERTIFICATE OF ANALYSIS / COOLING RECORD
+-----------------------------------------------------------------
+
+Product ............ Romaine, whole head
+Lot No. ............ TLC-ROM-0412
+Grower / Field ..... Marrow Field, Block 7
+Harvest date ....... 11/23/2026
+Received ........... 11/23/2026  18:40
+Cooling method ..... Vacuum
+Cooling complete ... 11/23/2026  21:05
+Pulp temp out ...... 36 F
+Quantity ........... 4,200 LB   (7 bins)
+
+Shipped to ......... Hollow Creek Plant 1
+Ship date .......... 11/24/2026
+BOL ................ BOL-CH-220417
+
+Micro screen ....... pending (sample 0412-A sent 11/23)
+
+Signed: ____(illegible)____        QA Tech
