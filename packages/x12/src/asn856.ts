@@ -1,0 +1,173 @@
+import { err, ok, type Result } from '@lotzero/core';
+import { opt, pairs, parseQty } from './common';
+import type { Asn856, AsnItem, Interchange, ParseError, Party, Segment, Transaction, X12Warning } from './types';
+
+interface HlNode {
+  id: string;
+  parent?: string;
+  level: string;
+  seg: Segment;
+  segs: Segment[];
+  ignored: boolean;
+  ancestors: HlNode[];
+}
+
+/** Parse the body of an 856 transaction set. The HL tree is built from parent ids, not segment order. */
+export function parse856(tx: Transaction, interchange: Interchange): Result<{ asn: Asn856; warnings: X12Warning[] }, ParseError> {
+  const warnings: X12Warning[] = [];
+  const unknown: { index: number; raw: string }[] = [];
+  const fail = (s: Segment | undefined, code: ParseError['code'], message: string) =>
+    err<ParseError>({ code, segmentIndex: (s ?? tx.st).index, segmentId: (s ?? tx.st).id, message });
+  const skip = (s: Segment) => {
+    unknown.push({ index: s.index, raw: s.raw });
+    warnings.push({ code: 'UNKNOWN_SEGMENT', segmentIndex: s.index, message: `Unrecognised ${s.id} segment preserved, not mapped` });
+  };
+
+  // pass 1: group segments under their HL
+  const nodes = new Map<string, HlNode>();
+  const order: HlNode[] = [];
+  let bsn: Segment | undefined;
+  let ctt: Segment | undefined;
+  let cur: HlNode | undefined;
+  for (const s of tx.body) {
+    if (s.id === 'HL') {
+      const id = opt(s.el[0]);
+      const level = opt(s.el[2]);
+      if (!id || !level) return fail(s, 'MISSING_REQUIRED_SEGMENT', 'HL needs an id (HL01) and a level code (HL03)');
+      if (nodes.has(id)) return fail(s, 'HL_PARENT_MISSING', `HL id ${id} is defined twice, so parent references are ambiguous`);
+      cur = { id, parent: opt(s.el[1]), level, seg: s, segs: [], ignored: false, ancestors: [] };
+      nodes.set(id, cur);
+      order.push(cur);
+    } else if (s.id === 'BSN' && !bsn && !cur) bsn = s;
+    else if (s.id === 'CTT' && !ctt) {
+      ctt = s;
+      cur = undefined;
+    } else if (cur) cur.segs.push(s);
+    else skip(s);
+  }
+  if (!bsn) return fail(undefined, 'MISSING_REQUIRED_SEGMENT', 'BSN segment is required');
+
+  // pass 2: resolve parents, reject missing parents and cycles, ignore extra shipment loops
+  let firstS: HlNode | undefined;
+  for (const n of order) {
+    let at: HlNode = n;
+    while (at.parent !== undefined) {
+      const p = nodes.get(at.parent);
+      if (!p) return fail(at.seg, 'HL_PARENT_MISSING', `HL ${at.id} names parent ${at.parent}, which does not exist`);
+      if (n.ancestors.length >= nodes.size) return fail(n.seg, 'HL_PARENT_MISSING', `HL ${n.id} is part of a parent cycle`);
+      n.ancestors.push(p);
+      at = p;
+    }
+    if (n.level === 'S' && !firstS) firstS = n;
+    else if (n.level === 'S') n.ignored = true;
+  }
+  for (const n of order) if (n.ancestors.some((a) => a.ignored)) n.ignored = true;
+  if (!firstS) return fail(undefined, 'MISSING_REQUIRED_SEGMENT', 'An HL loop with level S (shipment) is required');
+  if (order.some((n) => n.level === 'S' && n.ignored))
+    warnings.push({ code: 'UNKNOWN_SEGMENT', message: 'More than one shipment (HL level S) loop; only the first is mapped' });
+
+  // shipment loop
+  const shipment: Asn856['shipment'] = { shipFrom: { name: '' }, shipTo: { name: '' } };
+  let from: Party | undefined;
+  let to: Party | undefined;
+  let last: Party | undefined;
+  for (const s of firstS.segs) {
+    if (s.id === 'TD5' && !shipment.carrier && (opt(s.el[4]) ?? opt(s.el[2]))) shipment.carrier = opt(s.el[4]) ?? opt(s.el[2]);
+    else if (s.id === 'REF' && s.el[0] === 'BM' && !shipment.bol && opt(s.el[1])) shipment.bol = opt(s.el[1]);
+    else if (s.id === 'DTM' && s.el[0] === '011' && !shipment.shipDate && opt(s.el[1])) {
+      shipment.shipDate = opt(s.el[1]);
+      shipment.shipTime = opt(s.el[2]);
+    } else if (s.id === 'N1' && ((s.el[0] === 'SF' && !from) || (s.el[0] === 'ST' && !to))) {
+      last = { name: s.el[1] ?? '', qualifier: opt(s.el[2]), id: opt(s.el[3]) };
+      if (s.el[0] === 'SF') from = last;
+      else to = last;
+    } else if (s.id === 'N3' && last && last.address === undefined && opt(s.el[0])) last.address = opt(s.el[0]);
+    else if (s.id === 'N4' && last && last.city === undefined && last.state === undefined && last.postal === undefined && (opt(s.el[0]) ?? opt(s.el[1]) ?? opt(s.el[2]))) {
+      last.city = opt(s.el[0]);
+      last.state = opt(s.el[1]);
+      last.postal = opt(s.el[2]);
+    } else {
+      if (s.id === 'N1') last = undefined;
+      skip(s);
+    }
+  }
+  if (!from) return fail(firstS.seg, 'MISSING_REQUIRED_SEGMENT', 'N1*SF (ship-from) is required in the shipment loop');
+  if (!to) return fail(firstS.seg, 'MISSING_REQUIRED_SEGMENT', 'N1*ST (ship-to) is required in the shipment loop');
+  shipment.shipFrom = from;
+  shipment.shipTo = to;
+
+  // orders and items, in file order
+  const orders: Asn856['orders'] = [];
+  const orderOf = new Map<HlNode, Asn856['orders'][number]>();
+  let loose: Asn856['orders'][number] | undefined;
+  for (const n of order) {
+    if (n.ignored || n.level !== 'O') continue;
+    const o: Asn856['orders'][number] = { items: [] };
+    for (const s of n.segs) {
+      if (s.id === 'PRF' && o.poNumber === undefined && opt(s.el[0])) o.poNumber = opt(s.el[0]);
+      else skip(s);
+    }
+    orders.push(o);
+    orderOf.set(n, o);
+  }
+  for (const n of order) {
+    if (n.ignored) for (const s of [n.seg, ...n.segs]) skip(s);
+    else if (n.level === 'I') {
+      const item = readItem(n, skip, (s, m) => fail(s, 'MISSING_REQUIRED_SEGMENT', m));
+      if (!item.ok) return item;
+      const parent = n.ancestors.find((a) => a.level === 'O');
+      let o = parent && orderOf.get(parent);
+      if (!o) {
+        if (!loose) {
+          loose = { items: [] };
+          orders.push(loose);
+        }
+        o = loose; // item with no order ancestor
+      }
+      o.items.push(item.value);
+    } else if (n.level !== 'S' && n.level !== 'O') for (const s of n.segs) skip(s); // P (pack) and other levels: preserved, not mapped
+  }
+
+  if (ctt && Number(ctt.el[0]) !== order.length)
+    warnings.push({ code: 'CTT_COUNT_MISMATCH', segmentIndex: ctt.index, message: `CTT01 is "${ctt.el[0] ?? ''}", expected ${order.length} HL segments` });
+
+  const asn: Asn856 = {
+    interchange,
+    shipmentNumber: bsn.el[1] ?? '',
+    date: bsn.el[2] ?? '',
+    time: bsn.el[3] ?? '',
+    shipment,
+    orders,
+    unknownSegments: unknown,
+  };
+  return ok({ asn, warnings });
+}
+
+function readItem(n: HlNode, skip: (s: Segment) => void, fail: (s: Segment, m: string) => Result<never, ParseError>): Result<AsnItem, ParseError> {
+  let lin: Segment | undefined;
+  let sn1: Segment | undefined;
+  let pid: Segment | undefined;
+  let lot: Segment | undefined;
+  for (const s of n.segs) {
+    if (s.id === 'LIN' && !lin) lin = s;
+    else if (s.id === 'SN1' && !sn1) sn1 = s;
+    else if (s.id === 'PID' && !pid && opt(s.el[4])) pid = s;
+    else if (s.id === 'REF' && s.el[0] === 'LT' && !lot && opt(s.el[1])) lot = s;
+    else skip(s);
+  }
+  if (!sn1) return fail(n.seg, `Item HL ${n.id} has no SN1 (quantity)`);
+  const quantity = parseQty(sn1.el[1]);
+  if (quantity === undefined) return fail(sn1, `SN102 "${sn1.el[1] ?? ''}" is not a plain decimal quantity`);
+  const uom = opt(sn1.el[2]);
+  if (!uom) return fail(sn1, 'SN103 (unit of measure) is required');
+  return ok({
+    hlId: n.id,
+    lineId: lin?.el[0] ?? '',
+    productIds: lin ? pairs(lin.el, 1) : {},
+    quantity,
+    uom,
+    description: opt(pid?.el[4]),
+    lot: opt(lot?.el[1]),
+    srcIndex: (lot ?? n.seg).index,
+  });
+}
