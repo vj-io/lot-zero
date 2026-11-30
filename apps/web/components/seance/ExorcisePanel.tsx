@@ -73,23 +73,20 @@ export function ExorcisePanel({ tlc, clockKey, ready }: { tlc: string; clockKey:
       <h2 id="clock-title" className="panel-title">
         <Term themed="Doom Clock" plain="FDA 24-hour deadline" />
       </h2>
-      <p className="clock mt-3" data-phase={clock.phase} role="timer" aria-label={`Time left on the 24-hour FDA request: ${formatRemaining(clock)}`}>
+      <p className="clock mt-2" data-phase={clock.phase} role="timer" aria-label={`Time left on the 24-hour FDA request: ${formatRemaining(clock)}`}>
         {formatRemaining(clock)}
       </p>
-      <div className="mt-2 min-h-12 text-sm" aria-live="polite">
+      <div className="mt-1.5 min-h-10 text-sm" aria-live="polite">
         {clock.phase === 'idle' && <p className="text-muted">The countdown starts when the FDA request arrives.</p>}
         {clock.phase === 'running' && (
           <p className="text-muted">
-            FDA request received. Records for <span className="mono text-text">{tlc}</span> are due before this reaches zero.
+            FDA request received. Records for <span className="mono lot-code text-text">{tlc}</span> are due before this reaches zero.
           </p>
         )}
         {frozen && (
           <>
             {/* BFS-R4: the headline is the server's generation time; each other timing is its own labelled line (VR-R16) */}
             <p className="text-base">
-              <span className="themed-only">
-                <span className="whitespace-nowrap">Exorcised ·</span>{' '}
-              </span>
               <span data-testid="export-headline">
                 {filesGenerated(clock.files.length)}
                 {clock.serverMs !== undefined && (
@@ -98,6 +95,10 @@ export function ExorcisePanel({ tlc, clockKey, ready }: { tlc: string; clockKey:
                     in <span className="mono font-semibold">{formatDuration(clock.serverMs)}</span>
                   </>
                 )}
+              </span>
+              <span className="themed-only themed-sub">
+                {' '}
+                <span className="whitespace-nowrap">· Exorcised</span>
               </span>
             </p>
             {clock.serverMs !== undefined ? (
@@ -121,7 +122,7 @@ export function ExorcisePanel({ tlc, clockKey, ready }: { tlc: string; clockKey:
         )}
       </div>
 
-      <div className="mt-3 flex flex-col gap-2">
+      <div className="mt-2 flex flex-col gap-2">
         {!frozen && (
           <button type="button" className="btn btn-primary two-line-btn w-full justify-start text-[17px]" onClick={() => void exorcise()} disabled={!ready || run.status === 'busy'}>
             <TwoLineButton plain="Generate FDA export" themed="Exorcise" />
@@ -184,7 +185,7 @@ export function ExorcisePanel({ tlc, clockKey, ready }: { tlc: string; clockKey:
           </button>
         )}
       </div>
-      <Disclaimer className="mt-3 !text-[13px]" />
+      <Disclaimer className="mt-2 !text-[13px] !leading-snug" />
     </section>
   );
 }

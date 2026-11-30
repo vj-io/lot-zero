@@ -9,6 +9,7 @@ import { formatInt, plural } from '@/lib/ui/format';
 import { crewModelLabel } from '@/lib/ui/labels';
 import { hasRows } from '@/lib/ui/session';
 import { Term } from '../Marks';
+import { TwoLineButton } from '../TwoLineButton';
 
 // Ghost Crew panel (GC-6): streams POST /api/crew/investigate and shows each agent's steps, tool calls (name, args,
 // ms, ok), the audit verdict, the Herald draft (never sent) and the model/template label exactly as the server sent it.
@@ -81,10 +82,10 @@ export function GhostCrewPanel({ tlc, session }: { tlc: string; session?: Sessio
         <Term themed="Ghost Crew" plain="Investigation agents" />
       </h2>
       <p className="mt-1 text-sm text-muted">
-        Four agents investigate <span className="mono text-text">{tlc}</span> with the same tools Kiro uses. The trace engine decides every lot and location; the agents copy, explain and check.
+        Four agents investigate <span className="mono lot-code text-text">{tlc}</span> with the same tools Kiro uses. The trace engine decides every lot and location; the agents copy, explain and check.
       </p>
-      <button type="button" className="btn btn-secondary mt-3 w-full text-base md:w-auto" onClick={() => void start()} disabled={busy || !tlc}>
-        {busy ? 'Investigating…' : <Term themed="Ghost Crew" plain="Run the investigation" />}
+      <button type="button" className="btn btn-secondary two-line-btn mt-3 w-full text-base md:w-auto" onClick={() => void start()} disabled={busy || !tlc}>
+        {busy ? <TwoLineButton plain="Investigating…" /> : <TwoLineButton plain="Run the investigation" themed="Ghost Crew" />}
       </button>
       {run.problem && (
         <p role="alert" className="mt-3 alert p-3 text-sm">

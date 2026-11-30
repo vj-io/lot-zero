@@ -213,13 +213,13 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
     <div className="text-sm" aria-live="polite">
       {trace.status === 'loading' && (
         <p className="text-muted">
-          Tracing <span className="mono">{tlc}</span>…
+          Tracing <span className="mono lot-code">{tlc}</span>…
         </p>
       )}
       {notFound && (
         <div role="alert" data-testid="trace-not-found" className="rounded-md border border-hairline bg-surface p-3">
           <p>
-            No lot with the code <span className="mono">{tlc}</span> is in the demo records. Check the code, or choose a lot from the list.
+            No lot with the code <span className="mono lot-code">{tlc}</span> is in the demo records. Check the code, or choose a lot from the list.
           </p>
           {tlc !== scenarioTlc && (
             <button type="button" className="btn btn-secondary mt-2" onClick={() => pick(scenarioTlc)}>
@@ -264,7 +264,8 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
         <MapLegend />
       </div>
       {spreadStatus}
-      <div className={`relative -mx-2 overflow-hidden ${expanded.size ? 'h-[640px]' : 'h-[420px]'}`}>
+      <div className="relative -mx-2 flex-1 overflow-hidden" style={{ minHeight: expanded.size ? 640 : 380 }}>
+        <div className="absolute inset-0">
         {graph && graph.nodes.length > 0 ? (
           <SupplyMap
             graph={graph}
@@ -294,6 +295,7 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
         ) : (
           <MapMessage>Loading the supply chain…</MapMessage>
         )}
+        </div>
         <p className="sr-only">Map columns from left to right: farm, cooler, processor, distribution centre, store. The table lists the same locations.</p>
       </div>
     </section>
@@ -318,7 +320,7 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
         <Term themed="Possession" plain="Lot trace" />
       </h1>
       <p className="mt-1 text-[17px]">
-        <span className="mono font-semibold">{tlc}</span>
+        <span className="mono lot-code font-semibold">{tlc}</span>
         {root && <span> · {root.productName}</span>}
       </p>
     </div>
@@ -368,17 +370,17 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
   // on the left with the detail panels on the right. Below 1024 px everything stacks, the clock first (VR-R11.5).
   const area = { clock: 'lg:[grid-area:clock]', map: 'lg:[grid-area:map]', scope: 'lg:[grid-area:scope]', table: 'lg:[grid-area:table]', main: 'lg:[grid-area:main]', side: 'lg:[grid-area:side]' } as const;
   return (
-    <main id="main" className="mx-auto max-w-[1440px] px-4 pb-16 pt-5 md:px-8">
+    <main id="main" className="mx-auto max-w-[1440px] px-4 pb-16 pt-4 md:px-8">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         {heading}
         <LotPicker tlc={tlc} options={options} candidates={candidates} onPick={pick} />
       </div>
-      <div className="mt-3">
+      <div className="mt-2">
         <AnswerSentence trace={trace} scope={scope} network={network} />
       </div>
       {trace.status !== 'ok' && <div className="mt-3">{traceAlerts}</div>}
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-5 xl:grid-cols-[minmax(0,1fr)_400px] lg:[grid-template-areas:'map_clock''map_scope''table_table''main_side']">
+      <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-5 xl:grid-cols-[minmax(0,1fr)_400px] lg:[grid-template-areas:'map_clock''map_scope''table_table''main_side']">
         <div className={`min-w-0 ${area.clock}`}>
           <ExorcisePanel key={tlc} tlc={tlc} clockKey={clockKey} ready={trace.status === 'ok'} />
         </div>

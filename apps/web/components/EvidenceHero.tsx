@@ -9,8 +9,9 @@ import { ROOT_TLC } from './root-tlc';
 // HTML. The board is a 660 x 580 box that scales as one piece from 768 px; below that the cards stack.
 
 const SUTURES = [
-  { d: 'M300 147 C420 150 400 300 474 311', delay: 0 },
-  { d: 'M330 244 C400 250 410 305 474 311', delay: 150 },
+  // each starts just right of its card's underlined lot code, in blank space, and clears the other cards
+  { d: 'M250 142 C 460 142, 440 300, 474 311', delay: 0 },
+  { d: 'M302 265 C 400 265, 420 311, 474 311', delay: 150 },
   { d: 'M190 505 C380 505 410 330 474 311', delay: 300 },
 ] as const;
 
@@ -18,15 +19,20 @@ function sample(name: string): string {
   return readFileSync(join(process.cwd(), 'public', 'samples', name), 'utf8');
 }
 
-/** Wraps every occurrence of `needle` in a highlighted mark. */
-function Hit({ text, needle }: { text: string; needle: string }) {
+/** Wraps every occurrence of `needle` in a highlighted mark; `lineBreak` ends the line right after it. */
+function Hit({ text, needle, lineBreak = false }: { text: string; needle: string; lineBreak?: boolean }) {
   const parts = text.split(needle);
   return (
     <>
       {parts.map((p, i) => (
         <span key={i}>
           {p}
-          {i < parts.length - 1 && <mark className="evidence-hit bg-transparent">{needle}</mark>}
+          {i < parts.length - 1 && (
+            <>
+              <mark className="evidence-hit bg-transparent">{needle}</mark>
+              {lineBreak && <br />}
+            </>
+          )}
         </span>
       ))}
     </>
@@ -40,6 +46,10 @@ export function EvidenceHero() {
   const edi = sample('asn_856_synthetic.edi').replace(/\s+$/g, '');
   const asn = /BSN\*00\*([^*]+)\*/.exec(edi)?.[1] ?? '';
   const ediLot = /REF\*LT\*([^~]+)~/.exec(edi)?.[1] ?? '';
+  // the excerpt starts at the transaction set, where the lot codes are, not at the ISA/GS envelope
+  const wall = edi.replace(/\n/g, '');
+  const wallFrom = wall.indexOf('ST*856');
+  const x12Text = wallFrom >= 0 ? wall.slice(wallFrom) : wall;
   const fax = sample('fax_coa_synthetic.txt')
     .split('\n')
     .map((l) => l.trimEnd())
@@ -57,8 +67,8 @@ export function EvidenceHero() {
             <span className={KIND_CHIP}>X12 856</span>
             <span>Advance ship notice {asn}</span>
           </p>
-          <p className="max-h-[7.5em] overflow-hidden break-all text-[11px] leading-[1.45] text-ink [mask-image:linear-gradient(to_bottom,black_70%,transparent)] md:max-h-[calc(100%-2.5em)] md:text-[1.9cqw]">
-            <Hit text={edi.replace(/\n/g, '')} needle={`REF*LT*${ediLot}~`} />
+          <p className="max-h-[10em] overflow-hidden break-all text-[11px] leading-[1.45] text-ink md:max-h-none md:text-[1.9cqw]">
+            <Hit text={x12Text} needle={`REF*LT*${ediLot}~`} lineBreak />
           </p>
         </div>
 

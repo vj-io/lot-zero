@@ -151,6 +151,10 @@
   .display {
     font-family: var(--font-display);
   }
+  /* an inline lot code in running text stays on one line; long record text (X12, drafts, file names) still wraps */
+  .lot-code {
+    white-space: nowrap;
+  }
 
   /* ---- the Lights On switch (VR-R8.4): track and knob; the name stays "Lights On", the state is aria-pressed ---- */
   .lights-switch .lights-track {
