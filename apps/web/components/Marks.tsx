@@ -2,15 +2,18 @@ import type { CanonicalEvent, EdgeProvenance, MapEdge, SourceFormat } from '@lot
 
 // Small shared marks: themed/plain terms, plate labels, status marks and source tags.
 
-/** Themed term beside its plain term (UI-R6.3). Lights On hides the themed half. */
-export function Term({ themed, plain }: { themed: string; plain: string }) {
+/**
+ * Themed term beside its plain term (UI-R6.3). Lights On hides the themed half.
+ * `wrap` lets a long plain term (a section heading) break across lines at narrow widths.
+ */
+export function Term({ themed, plain, wrap = false }: { themed: string; plain: string; wrap?: boolean }) {
   return (
     <>
       {/* the space sits outside the no-wrap span so a line can break between the two terms */}
       <span className="themed-only">
         <span className="whitespace-nowrap">{themed} ·</span>{' '}
       </span>
-      <span className="whitespace-nowrap">{plain}</span>
+      <span className={wrap ? undefined : 'whitespace-nowrap'}>{plain}</span>
     </>
   );
 }

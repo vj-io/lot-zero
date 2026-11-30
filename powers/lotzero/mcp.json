@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "lotzero": {
+      "type": "streamable-http",
+      "url": "https://lot-zero.onrender.com/api/mcp"
+    }
+  }
+}

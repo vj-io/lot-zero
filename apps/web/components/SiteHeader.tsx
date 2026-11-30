@@ -8,6 +8,7 @@ const NAV = [
   { href: '/seance', label: 'Workspace' },
   { href: '/seance/intake', label: 'Upload records' },
   { href: '/seance/radar', label: 'Recall Radar' },
+  { href: '/kiro', label: 'Use with Kiro' },
   { href: '/about', label: 'About' },
 ] as const;
 

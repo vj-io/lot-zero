@@ -95,6 +95,39 @@ Use the MCP server from Kiro (already configured in `.kiro/settings/mcp.json`):
 pnpm --filter @lotzero/mcp-server build && pnpm mcp
 ```
 
+## Use LOT ZERO from Kiro
+
+No local build is needed: everything below talks to the hosted MCP server at
+`https://lot-zero.onrender.com/api/mcp` (Streamable HTTP, synthetic `demo` tenant, seven tools). The same steps are on
+the app's [`/kiro`](https://lot-zero.onrender.com/kiro) page.
+
+**The LOT ZERO power** ([`powers/lotzero/`](powers/lotzero), Agent Plugins format: `plugin.json`, `mcp.json`, and a
+`fsma204-trace` skill with a condensed FSMA 204 glossary, a tool-choice table and example prompts):
+
+```bash
+git clone https://github.com/vj-io/lot-zero.git && kiro-cli powers install lot-zero/powers/lotzero
+# IDE: Powers panel → Add Custom Power → Import power from a repository URL →
+#      https://github.com/vj-io/lot-zero/tree/main/powers/lotzero
+```
+
+It activates on words like *trace*, *recall*, *TLC*, *FSMA 204* or *FDA sortable spreadsheet*. Try "Trace TLC-ROM-0412
+both ways and list the affected stores" or "Draft the FDA sortable spreadsheet in FDA's template". In a headless run,
+trust the power's skill loader and its tools: `kiro-cli chat --v3 --no-interactive --trust-tools='kiro_powers,@lotzero/*' "…"`.
+Install and a real trace are recorded in [`docs/kiro-evidence/05-power-verification.md`](docs/kiro-evidence/05-power-verification.md).
+
+**Any MCP client:**
+
+```json
+{ "mcpServers": { "lotzero": { "url": "https://lot-zero.onrender.com/api/mcp" } } }
+```
+
+**Kiro Crew — Recall Warden** ([github.com/vj-io/lotzero-crew](https://github.com/vj-io/lotzero-crew)):
+
+```bash
+kirocrew app install https://github.com/vj-io/lotzero-crew
+kirocrew app enable lotzero-crew
+```
+
 ## Architecture
 
 pnpm monorepo, TypeScript strict, Zod at every boundary. Pure logic in `packages/*`, thin adapters in `apps/web`

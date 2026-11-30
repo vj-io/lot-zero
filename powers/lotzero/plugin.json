@@ -1,0 +1,35 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "lotzero",
+  "version": "1.0.0",
+  "description": "FSMA 204 food traceability with LOT ZERO: trace a lot (TLC) backward and forward, list affected locations, compare scope, find data gaps, draft the FDA sortable spreadsheet and EPCIS 2.0 files over synthetic demo data. Uses the hosted LOT ZERO MCP server; nothing to build.",
+  "author": {
+    "name": "LOT ZERO",
+    "url": "https://github.com/vj-io/lot-zero"
+  },
+  "keywords": [
+    "lotzero",
+    "lot zero",
+    "fsma 204",
+    "fsma",
+    "food traceability",
+    "traceability",
+    "recall",
+    "mock recall",
+    "tlc",
+    "traceability lot code",
+    "cte",
+    "kde",
+    "epcis",
+    "fda sortable spreadsheet",
+    "fda spreadsheet",
+    "trace lot",
+    "data gaps",
+    "openfda",
+    "x12 856",
+    "edi 856"
+  ],
+  "homepage": "https://lot-zero.onrender.com/kiro",
+  "repository": "https://github.com/vj-io/lot-zero",
+  "license": "MIT"
+}
