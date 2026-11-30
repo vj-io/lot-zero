@@ -13,7 +13,7 @@ The trace engine decides scope (product rule 1, TE-R2): the Hold Lists never add
 - Scenario `TLC-ROM-0412` on seed 412 (`getSeedDataset()`), traced `both`, gives 7 lots (`TLC-ROM-0412` root, 6 forward) and affected locations of type `dc` 2 (`Northgate DC`, `Southmere DC`) and `store` 25, out of 2 DCs and 40 stores in the seed. The farm, cooler and processor are also affected but are not DCs or stores.
 - The seed's `receive` events at those DCs and stores carry Unit of Measure `CA` and reference document types `ASN` and `BOL`.
 - Location types are `farm`, `cooler`, `packer`, `processor`, `dc`, `store` (`packages/core/src/model.ts`). A trace location's `side` is `root`, `forward` or `back`; the map marks a location affected when its side is not `back` (`toMapGraph`).
-- The export routes `/api/export/fda` and `/api/export/epcis` call `rateLimit(req, 'export', 30)`: bucket `export`, 30 requests per minute per IP.
+- The export routes `/api/export/fda` and `/api/export/epcis` call `rateLimit(req, 'export', EXPORT_PER_MINUTE)`: bucket `export`, 60 requests per minute per IP (`apps/web/app/api/export/shared.ts`; amended from 30 on 30 Nov 2026 — one Exorcise click issues six export requests, so 30 allowed only five exports a minute per visitor).
 - Download names come from `fileName(kind, tlc, at, ext)` in `apps/web/app/api/export/shared.ts`; headers from `fileHeaders`, which exposes the X- headers to browser code.
 - `packages/mcp-server` registers 7 tools (`TOOL_NAMES`). `README.md` says "7 tools" and "seven tools" and lists the tool names; `apps/web/app/kiro/page.tsx` lists the tools in `TOOLS` and says "the same seven tools".
 - `apps/web/e2e/flow-a.spec.ts` currently expects 4 items in the `Export files` list; `apps/web/e2e/a11y.spec.ts` runs axe on every route in both themes.
@@ -138,7 +138,7 @@ The user asked for requirements, design and tasks without clarifying questions. 
 6. THE Holds_Route SHALL serve `GET` from the seed only and `POST` from the seed merged with the session tenant, validating the query and the body with Zod.
 7. IF the TLC is not in the dataset, THEN THE Holds_Route SHALL respond 404 with code `NOT_FOUND`.
 8. IF the TLC is malformed or `format` is not one of `csv`, `html`, `json`, THEN THE Holds_Route SHALL respond 400 with code `BAD_REQUEST`.
-9. THE Holds_Route SHALL apply `rateLimit(req, 'export', 30)` to `GET` and `POST`, sharing the `export` bucket with the other export routes.
+9. THE Holds_Route SHALL apply `rateLimit(req, 'export', EXPORT_PER_MINUTE)` (60 a minute) to `GET` and `POST`, sharing the `export` bucket with the other export routes.
 10. THE Holds_Route SHALL set `Cache-Control: no-store` on every Hold Lists response.
 
 ### Requirement 6: RA-R6 MCP tool

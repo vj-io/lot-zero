@@ -77,7 +77,7 @@ sequenceDiagram
   P->>A: 6 requests in parallel (csv, xlsx, fda-template, epcis, holds-csv, holds-html)
   A->>F: 4 requests (unchanged)
   A->>H: format=csv, format=html (GET, or POST with session)
-  H->>H: rateLimit 'export' 30 → Zod → trace both → holdLists → render
+  H->>H: rateLimit 'export' 60 → Zod → trace both → holdLists → render
   H-->>A: body + X-Location-Count + X-Generation-Ms
   F-->>A: bodies + X-Row-Count / X-Event-Count
   A-->>P: 6 Results
@@ -289,7 +289,7 @@ async function run(p: Params, session?: SessionData): Promise<Response> {
 }
 ```
 
-`GET` calls `rateLimit(req, 'export', 30)`, parses `searchParams` with `Params` (400 `BAD_REQUEST` naming `tlc` and `format csv|html|json`), and runs on the seed. `POST` calls the same rate limit, `readJson(req, Body)`, and runs on the seed merged with the session (`loadDataset` → `mergeDataset`). `HoldListsResponse.parse` on the server output is a self-check; a failure there is a bug and surfaces as Next's 500.
+`GET` calls `rateLimit(req, 'export', EXPORT_PER_MINUTE)` (60), parses `searchParams` with `Params` (400 `BAD_REQUEST` naming `tlc` and `format csv|html|json`), and runs on the seed. `POST` calls the same rate limit, `readJson(req, Body)`, and runs on the seed merged with the session (`loadDataset` → `mergeDataset`). `HoldListsResponse.parse` on the server output is a self-check; a failure there is a bug and surfaces as Next's 500.
 
 ### `packages/mcp-server/src/index.ts` (changed)
 
@@ -517,7 +517,7 @@ Reflection on redundancy. The acceptance criteria collapse into eight properties
 | Any counted line lacks `quantityLb` | `holdLists` | `line.lb = null`, totals `lbComplete = false`; no estimate written (RA-R2.4). CSV Pounds empty; HTML totals say "pounds incomplete". |
 | Hostile text (formula prefix) in any CSV field | `toHoldListsCsv` | `neutralise` on every cell via `csvLine` (RA-R3.5). |
 | Hostile text (HTML markup) in any value | `toHoldListsHtml` | `escapeHtml` on every dataset/trace value (RA-R4.11, RA-R4.12). |
-| Over-limit traffic | route | `rateLimit(req, 'export', 30)` before parsing, shared `export` bucket (RA-R5.9). |
+| Over-limit traffic | route | `rateLimit(req, 'export', EXPORT_PER_MINUTE)` (60) before parsing, shared `export` bucket (RA-R5.9). |
 | One of the six UI requests fails | `ExorcisePanel` | Existing failure list names the hold card and side; "Try the export again" reruns all six; plain copy (RA-R7.4). |
 | `getHoldLists` fails | `PullTable` | `role="alert"` message and a retry button calling `holds.retry` (RA-R8.4). |
 | Server output fails `HoldListsResponse.parse` | route | Programmer error, surfaces as Next 500; never shipped as a partial body. |

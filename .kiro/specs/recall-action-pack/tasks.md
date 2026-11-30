@@ -122,7 +122,7 @@ Constraints for every task: use only dependencies already declared in the worksp
 - [x] 11. Checkpoint - Ensure all tests pass
   - Run `pnpm vitest run`; ensure all tests pass, ask the user if questions arise.
 
-- [ ] 12. Web client for hold lists (RA-R5, RA-R7.2, RA-R8.1)
+- [x] 12. Web client for hold lists (RA-R5, RA-R7.2, RA-R8.1) (evidence: docs/kiro-evidence/23-fda-auditor-spec-close.md — the auditor confirmed everything except RA-R5.9, 30 vs the shipped 60 a minute; the requirement and design now state 60, test `RA-R5.9: shares the export bucket …` covers it)
   - [x] 12.1 Extend `apps/web/lib/ui/api.ts` (RA-R7.2, RA-R7.3, RA-R8.1)
     - `ExportKind` gains `'holds-csv' | 'holds-html'`; `exportFile` routes them to `/api/export/holds` with `format` csv/html (POST with session when it has rows, else GET), count from `x-location-count`, fallback name `lotzero_holds_<tlc>.<ext>`
     - Add `getHoldLists(tlc, session)` validated with `HoldListsResponse`

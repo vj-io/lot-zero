@@ -72,7 +72,7 @@ describe('GET /api/export/holds (RA-R5)', () => {
     }
   });
 
-  it('RA-R5.9: shares the export bucket with /api/export/fda (30 a minute per IP)', async () => {
+  it('RA-R5.9: shares the export bucket with /api/export/fda (60 a minute per IP)', async () => {
     const headers = { 'x-forwarded-for': '203.0.113.91' };
     for (let i = 0; i < 60; i++) expect((await fdaGet(new Request('http://test/api/export/fda?tlc=TLC-NOPE', { headers }))).status).toBe(404);
     expect((await get(`tlc=${ROOT}`, headers)).status).toBe(429);
