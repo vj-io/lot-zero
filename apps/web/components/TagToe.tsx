@@ -1,11 +1,12 @@
+import type { Ref } from 'react';
 import { ROOT_TLC } from './root-tlc';
 
 // The lot toe-tag (VR-R9.5): the one lot the three records name. A clipped paper shape; in Lights On it gets a
 // 1 px control-colour outline drawn inside the box (see .toe-tag in globals.css), so nothing moves between themes.
 
-export function TagToe({ className = '' }: { className?: string }) {
+export function TagToe({ className = '', ref }: { className?: string; ref?: Ref<HTMLDivElement> }) {
   return (
-    <div className={`toe-tag draw ${className}`} data-testid="toe-tag">
+    <div ref={ref} className={`toe-tag draw ${className}`} data-testid="toe-tag">
       <span className="absolute left-[6.6%] top-[44%] h-[22px] w-[22px] rounded-full border-[3px] border-ink bg-bg" aria-hidden="true" />
       <p className="m-0 mono text-[24px] font-semibold leading-[1.15] md:text-[3.6cqw]">
         {ROOT_TLC.slice(0, 8)}
