@@ -301,7 +301,9 @@ describe('EDI-R3.3: the segment cap', () => {
           expect(r.ok).toBe(true);
         }
       }),
-      { numRuns: 15 },
+      // Each delta is pinned as an example so the three coverage counts below can never be zero by chance
+      // (15 random draws from three values missed one in about 0.7 % of runs; CI hit it on dc2b020).
+      { numRuns: 15, examples: [[-1], [0], [1]] },
     );
     expect(seen.under).toBeGreaterThan(0);
     expect(seen.at).toBeGreaterThan(0);
