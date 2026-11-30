@@ -68,3 +68,14 @@ describe('append-ledger parseArgs', () => {
     expect(parseArgs(['n', 's', '--spec', 'a', '--task', 'b c'])).toEqual({ spec: 'a', task: 'b c' });
   });
 });
+
+describe('fromKiroPayload (Kiro PostTaskExec payload)', async () => {
+  const { fromKiroPayload } = await import('./append-ledger.mjs');
+  it('finds a task title and spec name under nested, unknown keys', () => {
+    const p = { hook_event_name: 'PostTaskExec', cwd: '/x', task: { title: '3. Fix transform inputs (BFA-R1, FX-R1.1)', status: 'completed' }, spec: { path: '.kiro/specs/bugfix-auditor-2026-11-30' } };
+    expect(fromKiroPayload(p)).toEqual({ task: '3. Fix transform inputs (BFA-R1, FX-R1.1)', spec: 'bugfix-auditor-2026-11-30' });
+  });
+  it('accepts flat keys too', () => {
+    expect(fromKiroPayload({ taskTitle: 'T1 (CHAT-R2)', specName: 'chat-intake' })).toEqual({ task: 'T1 (CHAT-R2)', spec: 'chat-intake' });
+  });
+});

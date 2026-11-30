@@ -166,7 +166,12 @@
     line-height: 1.2;
     cursor: pointer;
     text-decoration: none;
-    transition: opacity 100ms linear;
+  }
+  /* UI-R2.4: even the 100 ms enable/disable fade is motion; it runs only when the visitor allows motion. */
+  @media (prefers-reduced-motion: no-preference) {
+    .btn {
+      transition: opacity 100ms linear;
+    }
   }
   .btn:disabled,
   .btn[aria-disabled="true"] {
