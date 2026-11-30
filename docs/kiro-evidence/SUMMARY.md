@@ -60,25 +60,25 @@ Kiro Crew's own agent turns and the Kiro IDE leave no transcript here, so they a
 
 ## Specs
 
-A spec run by Kiro's spec workflow carries a `.config.kiro` file. The seven original specs were drafted before the Kiro sessions and first implemented with Claude Code (see docs/PRIOR_WORK_DISCLOSURE.md).
+"Written by Kiro's spec-workflow sub-agents" means a transcript shows a sub-agent creating the spec's `requirements.md`. Spec mode also leaves a `.config.kiro` marker, but a marker written through the shell (session 18) proves nothing on its own. The seven original specs were drafted before the Kiro sessions and first implemented with Claude Code (see docs/PRIOR_WORK_DISCLOSURE.md).
 
-| Spec | Tasks done | Run by Kiro's spec workflow | Created in a Kiro commit | SHALL lines |
-|---|---|---|---|---:|
-| bugfix-auditor-2026-11-30 | 19 / 19 | yes | yes | 31 |
-| bugfix-core-audit-2026-11-30 | 21 / 21 | yes | yes | 35 |
-| bugfix-design-review-2026-11-30 | 16 / 16 | yes | yes | 42 |
-| bugfix-reaudit-2026-11-30 | 19 / 19 | yes | yes | 37 |
-| chat-intake | 70 / 70 | yes | yes | 85 |
-| edi-997-ack | 14 / 14 | no | yes | 33 |
-| edi-ingest | 9 / 9 | no | no | 14 |
-| fax-ingest | 9 / 10 | no | no | 15 |
-| fda-export | 11 / 11 | no | no | 14 |
-| fda-template-export | 40 / 40 | yes | yes | 57 |
-| ghost-crew-agents | 8 / 8 | no | no | 13 |
-| haunted-map-ui | 13 / 14 | no | no | 21 |
-| recall-action-pack | 44 / 47 | yes | yes | 75 |
-| recall-radar | 8 / 8 | no | no | 12 |
-| trace-engine | 13 / 14 | no | no | 14 |
+| Spec | Tasks done | Written by Kiro's spec-workflow sub-agents | Spec-mode marker (`.config.kiro`) | Created in a Kiro commit | SHALL lines |
+|---|---|---|---|---|---:|
+| bugfix-auditor-2026-11-30 | 19 / 19 | yes | yes | yes | 31 |
+| bugfix-core-audit-2026-11-30 | 21 / 21 | yes | yes | yes | 35 |
+| bugfix-design-review-2026-11-30 | 16 / 16 | no | yes | yes | 42 |
+| bugfix-reaudit-2026-11-30 | 19 / 19 | yes | yes | yes | 37 |
+| chat-intake | 70 / 70 | yes | yes | yes | 85 |
+| edi-997-ack | 14 / 14 | no | no | yes | 33 |
+| edi-ingest | 9 / 9 | no | no | no | 14 |
+| fax-ingest | 9 / 10 | no | no | no | 15 |
+| fda-export | 11 / 11 | no | no | no | 14 |
+| fda-template-export | 40 / 40 | yes | yes | yes | 57 |
+| ghost-crew-agents | 8 / 8 | no | no | no | 13 |
+| haunted-map-ui | 13 / 14 | no | no | no | 21 |
+| recall-action-pack | 44 / 47 | yes | yes | yes | 75 |
+| recall-radar | 8 / 8 | no | no | no | 12 |
+| trace-engine | 13 / 14 | no | no | no | 14 |
 
 ## Ledger
 
@@ -87,11 +87,11 @@ A spec run by Kiro's spec workflow carries a `.config.kiro` file. The seven orig
 
 ## Kiro's share
 
-Counted on commit `5bb38ac` (merge commits add no lines of their own). A commit is Kiro's when its message carries a `Built-with: Kiro CLI …` or `Built-with: Kiro Web …` trailer.
+Counted on commit `410e9a9` (merge commits add no lines of their own). A commit is Kiro's when its message carries a `Built-with: Kiro CLI …` or `Built-with: Kiro Web …` trailer.
 
 | What | Kiro | All | Kiro's share |
 |---|---:|---:|---:|
-| Commits | 21 | 80 | 26% |
-| Code lines added (`.ts .tsx .mjs .js .cjs .css`) | 14,813 | 32,392 | 46% |
+| Commits | 21 | 83 | 25% |
+| Code lines added (`.ts .tsx .mjs .js .cjs .css`) | 14,813 | 32,440 | 46% |
 | Property tests added (`fc.assert(` calls in `*.test.ts` files) | 102 | 118 | 86% |
-| SHALL lines in requirements.md (Kiro: the 8 specs run by Kiro's spec workflow or created in a Kiro commit) | 395 | 498 | 79% |
+| SHALL lines in requirements.md (Kiro: the 8 specs with a spec-mode marker or created in a Kiro commit) | 395 | 498 | 79% |

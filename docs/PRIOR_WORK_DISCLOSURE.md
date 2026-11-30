@@ -18,8 +18,8 @@
   transcripts' own metering <!-- from SUMMARY.md -->; the account dashboard showed 1,365.5 of 4,000 used on 30 Nov
   (`docs/kiro-evidence/credits-2026-11-30-round2.png`), the difference being Kiro Crew's own agent turns and background
   sessions, which leave no transcript here.
-  - **Round 1 (sessions 01–12):** two audits by the `fda-auditor` custom agent through `lotzero-mcp`, five specs run
-    through Kiro's spec workflow, the `edi-necromancer` and `costume-designer` agents, the LOT ZERO Kiro Power and the
+  - **Round 1 (sessions 01–12):** two audits by the `fda-auditor` custom agent through `lotzero-mcp`, five specs written
+    by Kiro's spec-workflow sub-agents, the `edi-necromancer` and `costume-designer` agents, the LOT ZERO Kiro Power and the
     production hardening.
   - **Round 2 (sessions 13–22):** the golden-guard hardening and its adversarial probe, the core audit and its bugfix
     spec, the X12 mutation sweep, the design-review bugfix spec and second review, four Kiro Web cloud sessions (merged

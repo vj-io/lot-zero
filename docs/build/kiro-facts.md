@@ -188,5 +188,12 @@ Observed in sessions 13–22 (`docs/kiro-evidence/13-…` to `20-…`, `22-crew-
   skills its `resources` map as `skill://` URIs on the namespaced path. The only memory-write tool is `learn_add`. Cron
   sessions run in Normal approval mode: an app's own `autoApprove` does not survive, a packaged `allowedTools` list does,
   host-managed tools are never pre-approved, and an unanswered approval in an unattended cron is denied after 180 s.
+- **Spec mode without the workflow.** In session 18 (`--mode spec`) Kiro wrote the spec files and its `.config.kiro`
+  marker with shell heredocs and ran no spec-writing sub-agent, so the marker alone does not prove the spec workflow ran;
+  `scripts/kiro-evidence.mjs` credits a spec to the workflow only when a sub-agent created its `requirements.md`.
+- **PBT status in the CLI.** In spec mode Kiro reports property-test tasks through a PBT status tool ("PBT task … test
+  passed successfully"; session 02b: 4 passed, 1 refused as not a PBT task). The IDE's Correctness panel was not used.
+- **Powers in Kiro Web.** Kiro activated the Playwright power on its own (`power::playwright::overview`) to drive the
+  sandbox's headless Chrome (sessions 20 and 21).
 - **Usage.** Kiro Crew shows credits per agent turn in its own UI; those turns leave no Kiro CLI transcript, so the
   account dashboard (1,365.5 / 4,000 on 30 Nov) is above the transcripts' metered sum.

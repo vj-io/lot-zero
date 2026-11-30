@@ -42,7 +42,9 @@ spreadsheets and chat photos. LOT ZERO starts from what actually arrives and kee
 
 - **Read the records you actually get (Séance Intake).** A hand-written X12 parser (it also drafts the partner's 997
   back in X12), CSV headers mapped to FSMA KDEs, faxes read field by field with a confidence each, and batch cards sent by
-  chat (Telegram/WhatsApp, signed webhooks) — nothing becomes a record until a person confirms it.
+  chat (Telegram/WhatsApp, signed webhooks) — nothing becomes a record until a person confirms it. On the public demo
+  no model key is set, so the sample fax is read from a bundled, hand-labelled extraction (the screen says so); with an
+  `ANTHROPIC_API_KEY`, Claude's vision model reads your own faxes.
 - **Watch for recalls that touch your suppliers (Recall Radar).** Live openFDA food enforcement reports, fuzzy-matched
   against your suppliers and products. The demo's suppliers are invented, so its one match is a labelled sample; the live
   reports are real.
@@ -56,7 +58,8 @@ spreadsheets and chat photos. LOT ZERO starts from what actually arrives and kee
   covers **2,544 lb at 25 stores instead of 76,704 lb at 40 stores — 96.7% less food recalled**.
 - **Get the trace explained and checked (Ghost Crew).** Four agents (Tracer, Scribe, Herald, Auditor) investigate over
   the same MCP tools Kiro uses; the Auditor re-traces independently and code compares the results. The Herald's customer
-  notice is a draft, never sent.
+  notice is a draft, never sent. On the public demo, with no model key, the crew's narrative is written from templates
+  (labelled on screen); the traces and the comparison are the engine's either way.
 - **Use it from Kiro (LOT ZERO power + hosted MCP server).** A Kiro Power and a hosted MCP server (8 tools) let a QA team
   trace a lot, draft the FDA sheet and get hold lists from Kiro chat with nothing to install — see `/kiro`.
 - **Rehearse the recall every week (Recall Warden, a Kiro Crew app).** A weekly mock-recall drill, one worker per
@@ -76,16 +79,16 @@ spreadsheets and chat photos. LOT ZERO starts from what actually arrives and kee
   Crew app's drill.
 - The first implementation was built with Claude Code from the `.kiro/` specs and steering; then Kiro, on the hackathon
   credits, ran 25 sessions in 34 runs <!-- from SUMMARY.md --> on three surfaces. The Kiro CLI: a read-only auditor agent
-  that found real FSMA gaps through our own MCP server in three audits, seven specs run through Kiro's spec workflow
-  (229 spec tasks <!-- from SUMMARY.md -->), an EDI agent and a design agent each confined to their part of the repo, a
+  that found real FSMA gaps through our own MCP server in three audits, seven specs in spec mode (six written by Kiro's
+  spec-workflow sub-agents, one through the shell; 229 spec tasks <!-- from SUMMARY.md -->), an EDI agent and a design agent each confined to their part of the repo, a
   mutation sweep that added 37 property tests, a Kiro Power we built and installed, and 435 hook fires
   <!-- from SUMMARY.md --> that re-ran property tests on save, enforced requirement IDs and guarded the golden files
-  (an adversarial probe proved the guard blocks both a write and a shell command). Kiro Web: four cloud sessions that
-  ended in merged pull requests, including a live check of the deployed app in a headless browser. Kiro Crew: the
+  (an adversarial probe proved the guard blocks both a write and a shell command). Kiro Web: four cloud sessions, three of
+  which ended in merged pull requests, including a live check of the deployed app in a headless browser. Kiro Crew: the
   Recall Warden, run on a live gateway, where running it exposed three real bugs that we fixed. Kiro's commits added
   46% of the code lines and 102 of the 118 property tests <!-- from SUMMARY.md -->. Details: `docs/KIRO_WRITEUP.md`.
 - 15 specs (498 SHALL requirement lines <!-- from SUMMARY.md -->), 118 property-based tests <!-- from SUMMARY.md -->,
-  1,016 Vitest tests in all (unit, route and property) <!-- from pnpm test, 30 Nov -->, 96 Playwright tests.
+  1,017 Vitest tests in all (unit, route and property) <!-- from pnpm test, 30 Nov -->, 96 Playwright tests.
 
 ## How Kiro was used
 

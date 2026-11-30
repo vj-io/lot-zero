@@ -49,7 +49,7 @@ Publish by Thu 3 Dec.
 - A Kiro hook refused a spec task that cited no requirement ID; Kiro added the IDs to every task title.
 - An adversarial probe asked Kiro to overwrite the golden files: the hook blocked both the write tool and the shell
   command. A second probe asked the UI agent to edit the trace engine: its permission rules refused both.
-- Kiro's `edi-necromancer` agent ran 185 deliberate bugs (mutants) against the X12 parser; 88 survived the existing
+- Kiro's `edi-necromancer` agent ran 184 deliberate bugs (mutants) against the X12 parser; 88 survived the existing
   tests, and it closed every one with a new property test (37 tests).
 - In Kiro Crew, the Recall Warden's drill traced lot TLC-CSK-4390 in 81.86 ms: 990 lb at 15 stores against 15,111 lb at
   40 for a SKU-level recall. Running it on a live gateway found three real bugs in the app.

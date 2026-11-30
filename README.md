@@ -62,7 +62,7 @@ hard-coded; `fixtures/golden/scenario-0412.json` is written by the engine and gu
 
 | Feature | Where |
 |---|---|
-| **Séance Intake** — X12 856 (ship notices) and 850 (POs), CSV with column mapping, faxes with confidence per field; nothing becomes a record until a person confirms | `/seance/intake`, `packages/x12`, `packages/ingest` |
+| **Séance Intake** — X12 856 (ship notices) and 850 (POs), CSV with column mapping, faxes with confidence per field; nothing becomes a record until a person confirms. The public demo has no model key, so its sample fax uses a bundled, hand-labelled extraction (labelled on screen) | `/seance/intake`, `packages/x12`, `packages/ingest` |
 | **X12 997 acknowledgement** — every X12 file with a readable envelope gets a draft 997 (accepted, accepted with errors, rejected or partially accepted, with AK3/AK4 notes for the faulty segment) in the partner's own delimiters, downloadable from the X12 review; also returned by `ingest_edi`; never sent | `/seance/intake`, `packages/x12` |
 | **The Haunted Map** — farm → cooler → processor → DC → stores; "possession" spreads tier by tier; colour + icon + label; source chips (`X12 · ASN-…`, `FAX · 0.62`) on every edge; table twin | `/seance` |
 | **Doom Clock + Exorcise** — FDA request starts a 24:00:00 countdown; Exorcise generates the sortable spreadsheet (CSV, XLSX), **FDA's official template (one tab per CTE)**, EPCIS 2.0 and the hold lists in parallel and freezes the clock at the measured time | `/seance` |
@@ -70,7 +70,7 @@ hard-coded; `fixtures/golden/scenario-0412.json` is written by the engine and gu
 | **Spirit Line chat intake** — batch cards sent by Telegram or WhatsApp (signed webhooks) or as a simulated message on the Intake page; parsed with per-field confidence, confirmed by a person into a transformation record | `/seance/intake`, `/api/ingest/chat/*` |
 | **Scope Shrink** — lot-level vs SKU/date-range recall, pounds and stores | `/seance` |
 | **Recall Radar** — live openFDA food enforcement reports, cached fallback with its real fetch time, a clearly labelled sample record | `/seance/radar` |
-| **Ghost Crew** — Tracer, Scribe, Herald, Auditor over the same MCP tools; the Auditor re-traces independently and code compares the sets; Herald drafts are never sent | `/seance` |
+| **Ghost Crew** — Tracer, Scribe, Herald, Auditor over the same MCP tools; the Auditor re-traces independently and code compares the sets; Herald drafts are never sent. The public demo has no model key, so the narrative comes from templates (labelled on screen) | `/seance` |
 | **Lights On** — removes every spooky element; identical layout; WCAG AA in both themes; reduced-motion respected | header toggle |
 | **Use with Kiro** — the LOT ZERO Kiro Power (hosted MCP + FSMA 204 skill), the MCP config for any client, the Recall Warden Crew app, and how Kiro built this repo | `/kiro`, `powers/lotzero/` |
 | **lotzero-mcp** — `trace_lot`, `scope_shrink`, `export_fda_sheet`, `export_epcis`, `list_data_gaps`, `openfda_search`, `ingest_edi`, `hold_lists`; stdio for Kiro, Streamable HTTP at `/api/mcp` | `packages/mcp-server` |
