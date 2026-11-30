@@ -51,6 +51,8 @@ export interface DisplayGraph {
 export const COL_W = 224;
 export const ROW_H = 128;
 export const STORE_ROW_H = 76;
+/** Store-group card (≈85 px) plus its "Show n stores" toggle at the largest size SupplyMap scales it to (TOGGLE_MAX_H). */
+export const GROUP_ROW_H = 168;
 
 export const groupId = (dcId: string) => `group:${dcId}`;
 
@@ -139,7 +141,7 @@ export function buildDisplayGraph(mapNodes: MapNode[], mapEdges: MapEdge[], expa
 
   // positions: x by tier, y centred per column
   for (const col of columns) {
-    const heights = col.map((n) => (n.kind === 'location' && n.node?.type === 'store' ? STORE_ROW_H : ROW_H));
+    const heights = col.map((n) => (n.kind === 'group' ? GROUP_ROW_H : n.node?.type === 'store' ? STORE_ROW_H : ROW_H));
     const total = heights.reduce((a, b) => a + b, 0);
     let y = -total / 2;
     col.forEach((n, i) => {

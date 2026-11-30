@@ -72,3 +72,32 @@ test('GC: the Ghost Crew section sits in the workspace with its run control', as
   await expect(crew).toBeVisible();
   await expect(crew.getByRole('button', { name: /Run the investigation/ })).toBeEnabled();
 });
+
+test('UI-R2: at 1280 the "Show n stores" toggles and edge hit areas render at least 44 px and take a real pointer tap', async ({ page }) => {
+  expect(page.viewportSize()?.width).toBe(1280);
+  await page.goto('/seance');
+  await traceLoaded(page);
+  await spreadDone(page);
+  const toggles = page.getByTestId('store-group-toggle');
+  await expect(toggles).toHaveCount(2);
+  await toggles.first().scrollIntoViewIfNeeded();
+  // the map is drawn at its fit zoom (below 1×), so this measures the rendered size, not the node-unit size
+  const zoom = await page.locator('.react-flow__viewport').evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
+  expect(zoom).toBeLessThan(1);
+  for (const t of await toggles.all()) {
+    const box = await t.boundingBox();
+    expect(box, 'toggle is rendered').toBeTruthy();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  const hitPx = await page.locator('.react-flow__edge path[data-edge-hit]').first().evaluate((el, z) => parseFloat(getComputedStyle(el).strokeWidth) * z, zoom);
+  expect(hitPx).toBeGreaterThanOrEqual(44);
+
+  // a pointer tap at the toggle's centre reaches it (the pane must not swallow it) and expands the group
+  const first = toggles.filter({ hasText: /^Show \d+ stores$/ }).first();
+  const label = (await first.textContent()) ?? '';
+  const box = await first.boundingBox();
+  await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2);
+  await expect(toggles.filter({ hasText: 'Collapse stores' })).toHaveCount(1);
+  await expect(toggles.filter({ hasText: label })).toHaveCount(0);
+});

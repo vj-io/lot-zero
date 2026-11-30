@@ -8,7 +8,6 @@ import {
   Position,
   ReactFlow,
   ReactFlowProvider,
-  useNodesInitialized,
   useReactFlow,
   type Edge,
   type EdgeProps,
@@ -44,6 +43,19 @@ export interface MapContextValue {
 const BadgeCtx = createContext<ReadonlyMap<string, string[]>>(new Map());
 
 const MapCtx = createContext<MapContextValue | null>(null);
+
+// Touch targets (WCAG 2.5.5): the map is drawn zoomed out to fit its panel (≈0.75× at 1280), so the store-group
+// toggle and the edge hit stroke are sized in node units by the fit zoom to render at least 44 CSS px. Clamped so
+// the toggle never outgrows its layout slot (GROUP_ROW_H); below ≈0.6× (phones) the table twin and the zoom
+// buttons are the full-size route.
+const TARGET_PX = 44;
+const TOGGLE_MAX_H = 72;
+const EDGE_HIT_MIN = 14;
+const EDGE_HIT_MAX = 72;
+/** Node-unit size that renders as `TARGET_PX` at `zoom`, within [min, max]. */
+const atZoom = (zoom: number, min: number, max: number) => Math.ceil(Math.min(max, Math.max(min, TARGET_PX / (zoom > 0 ? zoom : 1))));
+/** The zoom the last fit settled on; user zooming does not change it. */
+const FitZoomCtx = createContext(1);
 function useMapCtx(): MapContextValue {
   const v = useContext(MapCtx);
   if (!v) throw new Error('SupplyMap context missing');
@@ -136,6 +148,7 @@ function LocationNode({ data }: NodeProps<LocationNodeT>) {
 
 function StoreGroupNode({ data }: NodeProps<GroupNodeT>) {
   const { selectedId, onSelect, onToggleGroup } = useMapCtx();
+  const toggleH = atZoom(useContext(FitZoomCtx), TARGET_PX, TOGGLE_MAX_H);
   const fresh = useContext(BadgeCtx).get(data.d.id);
   const d = data.d;
   const g = d.group;
@@ -154,7 +167,14 @@ function StoreGroupNode({ data }: NodeProps<GroupNodeT>) {
           <StatusLine d={d} />
         </span>
       </button>
-      <button type="button" className="nodrag btn-quiet flex min-h-11 w-full items-center px-3 text-left text-sm" aria-expanded={g.expanded} onClick={() => onToggleGroup(d.id)}>
+      <button
+        type="button"
+        className="nodrag btn-quiet flex w-full items-center px-3 text-left text-sm"
+        style={{ minHeight: toggleH }}
+        data-testid="store-group-toggle"
+        aria-expanded={g.expanded}
+        onClick={() => onToggleGroup(d.id)}
+      >
         {g.expanded ? 'Collapse stores' : `Show ${g.total} stores`}
       </button>
       {fresh && <span className="tag tag-new absolute -top-3 right-2">New · {fresh.join('/')}</span>}
@@ -165,6 +185,7 @@ function StoreGroupNode({ data }: NodeProps<GroupNodeT>) {
 function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data }: EdgeProps<FlowEdgeT>) {
   const ctx = useMapCtx();
   const { edgeTags } = ctx;
+  const hitW = atZoom(useContext(FitZoomCtx), EDGE_HIT_MIN, EDGE_HIT_MAX);
   const [path] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition });
   if (!data) return null;
   const d = data.d;
@@ -174,7 +195,7 @@ function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targ
   const anim = spreadClass(ctx, d.rank, draw ? 'spread-draw' : 'spread-cut');
   return (
     <g data-edge={id}>
-      <path d={path} fill="none" stroke="transparent" strokeWidth={14} />
+      <path d={path} fill="none" stroke="transparent" strokeWidth={hitW} data-edge-hit="" />
       <path d={path} className={`${cls} ${uncertain ? 'edge-uncertain' : ''} ${anim}`} pathLength={draw ? 1 : undefined} />
     </g>
   );
@@ -215,12 +236,12 @@ function edgeLabel(d: DisplayEdge, names: ReadonlyMap<string, string>): string {
   return `Shipments from ${names.get(d.source) ?? d.source} to ${names.get(d.target) ?? d.target}. ${status}${d.affectedTlcs.length ? `Traced lots: ${d.affectedTlcs.join(', ')}. ` : ''}Sources: ${formats || 'none recorded'}.`;
 }
 
-function FitOnChange({ fitKey }: { fitKey: string }) {
-  const { fitView } = useReactFlow();
-  const ready = useNodesInitialized();
+function FitOnChange({ fitKey, onFit }: { fitKey: string; onFit: (zoom: number) => void }) {
+  const { fitView, getZoom } = useReactFlow();
   useEffect(() => {
-    if (ready) void fitView({ padding: 0.08, duration: 0 });
-  }, [ready, fitKey, fitView]);
+    // fitView is queued until React Flow has processed the current nodes, so it sees their measured sizes
+    void fitView({ padding: 0.08, duration: 0 }).then(() => onFit(Math.round(getZoom() * 1000) / 1000));
+  }, [fitKey, fitView, getZoom, onFit]);
   return null;
 }
 
@@ -275,10 +296,14 @@ export default function SupplyMap({ graph, spreadKey, ...ctx }: SupplyMapProps) 
     };
   }, []);
   const hovered = hover ? graph.edges.find((e) => e.id === hover) : undefined;
-  const fitKey = `${graph.nodes.length}:${graph.edges.length}`;
+  // A fit picks the zoom; the toggle is then resized for it, and the resize refits (fitZoom is in the key) so the
+  // cards stay inside the panel. The size is clamped and only grows as the zoom falls, so this settles in a pass or two.
+  const [fitZoom, setFitZoom] = useState(1);
+  const fitKey = `${graph.nodes.length}:${graph.edges.length}:${atZoom(fitZoom, TARGET_PX, TOGGLE_MAX_H)}`;
   return (
     <MapCtx.Provider value={ctx}>
       <BadgeCtx.Provider value={badges}>
+      <FitZoomCtx.Provider value={fitZoom}>
       <div className="relative h-full" ref={wrap}>
       {hovered && <EdgeCard d={hovered} names={names} edgeTags={ctx.edgeTags} />}
       <ReactFlowProvider key={spreadKey}>
@@ -304,10 +329,11 @@ export default function SupplyMap({ graph, spreadKey, ...ctx }: SupplyMapProps) 
           onEdgeMouseLeave={() => setHover(null)}
         >
           <Controls showInteractive={false} position="bottom-right" orientation="horizontal" />
-          <FitOnChange fitKey={fitKey} />
+          <FitOnChange fitKey={fitKey} onFit={setFitZoom} />
         </ReactFlow>
       </ReactFlowProvider>
       </div>
+      </FitZoomCtx.Provider>
       </BadgeCtx.Provider>
     </MapCtx.Provider>
   );

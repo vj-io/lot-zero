@@ -1,0 +1,27 @@
+name: pbt-soak
+# Nightly property-based soak: every fast-check property at 2,000 runs (FC_NUM_RUNS, see vitest.setup.ts and docs/PBT_PLAN.md).
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pbt-soak
+  cancel-in-progress: true
+jobs:
+  soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Property tests at 2,000 runs
+        run: pnpm test:soak

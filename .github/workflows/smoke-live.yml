@@ -1,0 +1,29 @@
+name: smoke-live
+# End-to-end checks of the public demo with real requests; expected values come from fixtures/golden.
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Base URL to check
+        required: false
+        default: https://lot-zero.onrender.com
+permissions:
+  contents: read
+concurrency:
+  group: smoke-live
+  cancel-in-progress: false
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Smoke the live deployment
+        run: node scripts/smoke-live.mjs "${SMOKE_URL}"
+        env:
+          SMOKE_URL: ${{ inputs.url || 'https://lot-zero.onrender.com' }}

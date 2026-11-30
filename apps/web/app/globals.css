@@ -497,6 +497,11 @@
 .lz-flow .react-flow__node {
   cursor: default;
 }
+/* Nodes are neither selectable nor draggable, so React Flow leaves them with pointer-events: none and a tap on a
+   node's buttons fell through to the pane. The buttons take the pointer; the rest of a card still pans the map. */
+.lz-flow .react-flow__node button {
+  pointer-events: auto;
+}
 .lz-flow .react-flow__handle {
   opacity: 0;
   pointer-events: none;
