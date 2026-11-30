@@ -88,7 +88,7 @@ export function buildGraph(ds: Dataset): LotGraph {
 
 /** BFS with a visited set (TE-R5.1) and a depth cap (TE-R5.2). The root is included at depth 0. */
 function walk(g: LotGraph, adj: Map<string, Set<string>>, tlc: string, maxDepth: number): Result<Walk, TraceError> {
-  if (!g.lots.has(tlc) && !g.eventsByTlc.has(tlc)) return err({ code: 'NOT_FOUND', message: `No lot or event references TLC ${tlc}` });
+  if (!g.lots.has(tlc) && !g.eventsByTlc.has(tlc)) return err({ code: 'NOT_FOUND', message: `No lot or event references ${tlc}` });
   const lots = new Map<string, number>([[tlc, 0]]);
   let truncated = false;
   let frontier = [tlc];

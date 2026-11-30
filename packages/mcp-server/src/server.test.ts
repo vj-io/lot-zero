@@ -56,7 +56,7 @@ describe('lotzero-mcp tools (in-memory client)', () => {
   it('TE-R4: trace_lot on an unknown TLC is an isError result with the engine message', async () => {
     const r = await client.callTool({ name: 'trace_lot', arguments: { tlc: 'TLC-NOPE-0000' } });
     expect(r.isError).toBe(true);
-    expect(text(r)).toBe('No lot or event references TLC TLC-NOPE-0000');
+    expect(text(r)).toBe('No lot or event references TLC-NOPE-0000');
     expect(r._meta).toEqual({ code: 'NOT_FOUND' });
   });
 

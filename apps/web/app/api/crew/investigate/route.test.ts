@@ -35,7 +35,7 @@ describe('POST /api/crew/investigate (SSE)', () => {
 
   it('GC-5: an unknown TLC streams a not-found error event, then done', async () => {
     const evs = await events(await POST(req({ tlc: 'TLC-NOPE-0002' }, '10.0.2.2')));
-    expect(evs.find((e) => e.type === 'error')).toEqual({ type: 'error', agent: 'Tracer', message: 'Not found: No lot or event references TLC TLC-NOPE-0002' });
+    expect(evs.find((e) => e.type === 'error')).toEqual({ type: 'error', agent: 'Tracer', message: 'Not found: No lot or event references TLC-NOPE-0002' });
     expect(evs.at(-1)?.type).toBe('done');
   });
 

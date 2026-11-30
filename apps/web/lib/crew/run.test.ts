@@ -391,7 +391,7 @@ describe('runInvestigation over lotzero-mcp (seed)', () => {
   it('TE-R4: an unknown TLC ends the run with a not-found error and no other agents', async () => {
     const events = await collect('TLC-NOPE-0001', undefined, {});
     expect(events.map((e) => e.type)).toEqual(['agent_start', 'tool_call', 'error', 'agent_end', 'done']);
-    expect(of(events, 'error')[0]?.message).toBe('Not found: No lot or event references TLC TLC-NOPE-0001');
+    expect(of(events, 'error')[0]?.message).toBe('Not found: No lot or event references TLC-NOPE-0001');
   });
 
   it('GC-1: tools run over the merged dataset, so a session receipt at a new store is in scope', async () => {
