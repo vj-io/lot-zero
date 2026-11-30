@@ -15,8 +15,7 @@ Separate public repo under the **same GitHub account** as the main repo. Needed 
 > as `@lotzero-crew:lotzero`, commit `c00625a`, Claude Code); skills were not mapped as `skill://` resources and no
 > memory tool was named; and every call waited for the owner (both fixed by Kiro CLI session 22, `be69c9c`: the four
 > read-only lotzero tools are pre-approved). Exports, worker spawns and `learn_add` still need the owner's approval and
-> are denied after 180 s in an unattended cron. Not verified live: the supplier-worker fan-out, the `learn_add` save and
-> the dashboard's history page against a real gateway. The Crew repo's README lists what was verified and how.
+> are denied after 180 s in an unattended cron. With the owner approving the gated calls in the dashboard bell, the full drill ran end to end at 19:12 IST (lot `TLC-CSK-4390`): trace 301.57 ms, FDA sheet 47 rows, EPCIS 42 events, two `supplier-worker` sub-agents in parallel (Coldharbour Cooling 2 gaps, Fernhollow Root Co. 49), the summary saved with `learn_add`, and the record line `LZ-DRILL1|TLC-CSK-4390|301.57|2|19|93.45|54|ok`; the dashboard page (Kiro Web session 21) read it from the live cron history, and the daily radar watch ran too (0 new reports, 0 matches) (`docs/kiro-evidence/22b-crew-full-drill.png`, `22c-crew-dashboard.png`). The Crew repo's README lists what was verified and how.
 > Everything below is what the app is built to do.
 
 ## What it does

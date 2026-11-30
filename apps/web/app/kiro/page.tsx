@@ -141,7 +141,7 @@ export default function KiroPage() {
 
       <Section id="crew" n="III" themed="Post the Warden" plain="Run the Recall Warden in Kiro Crew">
         <p className="mt-4 max-w-[66ch] text-muted">
-          The Recall Warden is a Kiro Crew app: a weekly mock-recall drill, one worker per supplier for data gaps, and a daily openFDA watch. Its drill has run on a live Kiro Crew gateway against the hosted MCP server; the read-only trace tools run unattended, while exports, worker spawns and memory saves wait for the owner’s approval. Every outward action is a draft for a person. Source and setup notes:{' '}
+          The Recall Warden is a Kiro Crew app: a weekly mock-recall drill, one worker per supplier for data gaps, and a daily openFDA watch. Its drill has run on a live Kiro Crew gateway against the hosted MCP server; the read-only trace tools run unattended, while exports, worker spawns and memory saves wait for the owner’s approval — with those approved, the full drill (two supplier workers in parallel, the summary saved) ran end to end on 30 Nov. Every outward action is a draft for a person. Source and setup notes:{' '}
           <a className="link break-all" href={CREW_REPO}>
             github.com/vj-io/lotzero-crew
           </a>
