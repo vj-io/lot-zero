@@ -13,11 +13,11 @@
 
 ## AI assistance
 
-- **Kiro** (CLI 3.7.1, Kiro Web, Crew 0.13.1) — on 30 Nov 2026, on the hackathon's `kiroween26` credits: 28 Kiro
-  sessions in 40 runs <!-- from SUMMARY.md --> (24 on the Kiro CLI, 4 Kiro Web cloud sessions), 1,566.72 credits by the
-  transcripts' own metering <!-- from SUMMARY.md -->. The account dashboard showed 1,582.01 of 4,000 used at the end
-  of 30 Nov, after the last session (`docs/kiro-evidence/credits-2026-11-30-final.png`); Kiro Crew's own agent
-  turns and background sessions add to the dashboard but leave no transcript here.
+- **Kiro** (CLI 3.7.1, Kiro Web, Crew 0.13.1) — on 30 Nov 2026, on the hackathon's `kiroween26` credits: 31 Kiro
+  sessions in 49 runs <!-- from SUMMARY.md --> (27 on the Kiro CLI, 4 Kiro Web cloud sessions), 1,729.12 credits by the
+  transcripts' own metering <!-- from SUMMARY.md -->. The account dashboard showed 1,582.01 of 4,000 used in a screenshot
+  taken on 30 Nov after session 25, before the redesign sessions 26–28 (`docs/kiro-evidence/credits-2026-11-30-final.png`);
+  Kiro Crew's own agent turns and background sessions add to the dashboard but leave no transcript here.
   - **Round 1 (sessions 01–12):** two audits by the `fda-auditor` custom agent through `lotzero-mcp`, five specs written
     by Kiro's spec-workflow sub-agents, the `edi-necromancer` and `costume-designer` agents, the LOT ZERO Kiro Power and the
     production hardening.
@@ -28,6 +28,10 @@
   - **Round 3 (sessions 23–25):** the `fda-auditor` confirmed open spec tasks, the first-paint budget was measured on the
     live demo through the spec workflow, and a bugfix spec fixed ten findings from a judge's re-score of the live app.
     Kiro wrote the code; the golden-file change it proposed was applied by hand.
+  - **Round 4 (sessions 26–28):** the "Stitched Lab" redesign of every page: Kiro wrote the spec (20 requirements) and
+    rewrote the UI steering, the `costume-designer` agent implemented it and fixed three review rounds, and a default-agent
+    session added 75 Playwright checks. The restyle spec and mock-ups it started from came from a style study by Claude
+    Code and the owner's choice; they are kept in the spec's `reference/` folder.
   - Transcripts, findings and counts: `docs/kiro-evidence/`, `docs/KIRO_LEDGER.md`, `docs/KIRO_WRITEUP.md`. Commits made
     from Kiro's work carry a `Built-with: Kiro CLI` or `Built-with: Kiro Web` trailer; Kiro's share of commits, code
     lines, property tests and requirements is counted from git in `docs/kiro-evidence/SUMMARY.md` ("Kiro's share").
@@ -61,7 +65,7 @@ Open-source libraries listed in each `package.json` (main ones below) and the pu
 | @modelcontextprotocol/sdk | lotzero-mcp | MIT |
 | @anthropic-ai/sdk | optional model calls | MIT |
 | fast-check, Vitest, Playwright, axe-core, PGlite | tests | MIT / Apache-2.0 / MPL-2.0 (axe-core) |
-| IBM Plex Sans/Mono, Bodoni Moda | fonts (self-hosted via next/font) | SIL Open Font License |
+| Atkinson Hyperlegible Next and Atkinson Hyperlegible Mono | fonts (self-hosted via next/font) | SIL Open Font License |
 | openFDA food enforcement API | Recall Radar | [openFDA terms](https://open.fda.gov/terms/); data provided by the U.S. Food and Drug Administration (https://open.fda.gov). LOT ZERO is not affiliated with or endorsed by FDA. |
 | GS1 EPCIS 2.0 JSON-LD context | export format | GS1 |
 | FDA electronic sortable spreadsheet template | column reconciliation reference | US government work |

@@ -196,8 +196,9 @@ Observed in sessions 13–22 (`docs/kiro-evidence/13-…` to `20-…`, `22-crew-
 - **Powers in Kiro Web.** Kiro activated the Playwright power on its own (`power::playwright::overview`) to drive the
   sandbox's headless Chrome (sessions 20 and 21).
 - **Usage.** Kiro Crew shows credits per agent turn in its own UI; those turns leave no Kiro CLI transcript, so the
-  account dashboard read 1,582.01 / 4,000 at the end of 30 Nov (after session 25), 14.34 credits above the
-  transcripts' metered sum (1,566.72 + 0.95 for the power run); the gap is Kiro Crew's own agent turns.
+  account dashboard read 1,582.01 / 4,000 on 30 Nov after session 25 (before sessions 26–28), 14.34 credits above
+  the transcripts' metered sum at that point (1,566.72 + 0.95 for the power run); the gap is Kiro Crew's own agent
+  turns.
 
 ## Verified in use (round 3: Kiro CLI 3.7.1, Kiro Crew 0.13.1 — 2026-11-30)
 
@@ -213,3 +214,18 @@ Observed in sessions 23–25 (`docs/kiro-evidence/23-…`, `24-…`, `25-bugfix-
 - **Crew with approvals.** With the owner answering the dashboard's approval bell, the Recall Warden's cron drill ran end
   to end: exports, two `supplier-worker` sub-agents in parallel, a `learn_add` memory save and the record line the
   dashboard reads from Crew's cron history.
+
+## Verified in use (round 4: the redesign, sessions 26–28 — 2026-11-30)
+
+Observed in `docs/kiro-evidence/26-visual-redesign.md`:
+
+- **Spec mode, again without a write tool.** In session 26 the main agent had no write tool; its spec-writing
+  sub-agents wrote the five spec files. The main agent still renumbered `requirements.md` once through a Python heredoc,
+  against the prompt's write-tools-only rule, while its own report said all writing went through the sub-agents.
+- **A narrow agent needs someone else's eyes.** The `costume-designer` restyled every page with the write tools only
+  (14 `Write File`, 54 `Replace in File`, 0 shell writes), but its shell allow-list also refused three read-only commands
+  that were not on the list (a `cat`, a `find | xargs wc`, a `grep` whose pattern held `>`), and it cannot start a server
+  or run Playwright. Every visual finding in its three review rounds came from screenshots of production builds, and a
+  separate default-agent session wrote the 75 new Playwright checks, one of which found a real defect.
+- **The a11y hook earns its keep on a restyle.** `a11y-on-component` fired 95 times in session 27, once per saved
+  component.

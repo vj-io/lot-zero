@@ -2,7 +2,7 @@
 
 The finished texts live outside the repository, in `/Users/mac/Documents/Projects/kiro/submission/`:
 
-- **X post (Social Blitz):** `x-post.md` — a single post (272 of 280 characters by X's count, the video link counted as
+- **X post (Social Blitz):** `x-post.md` — a single post (276 of 280 characters by X's count, the video link counted as
   23) that starts with `#KiroweenHackathon26`, and an optional four-post thread. Post it from your own X account.
 - **dev.to article (Bonus Blog):** `devto-post.md` — front matter with `published: false`, the line saying it was written
   as part of the Kiroween 2026 hackathon, and image slots. Publish it on dev.to, then put its URL in the Devpost form.
@@ -42,6 +42,8 @@ The finished texts live outside the repository, in `/Users/mac/Documents/Project
   on the old code), then ten fixes, among them Recall Radar's "category leads" and hold requests drafted per store.
 - Kiro Web ran four cloud sessions, three of them in parallel; three ended in merged pull requests, and one checked
   the live app end to end in a headless browser.
+- Kiro rebuilt the whole UI from a spec ("Stitched Lab"): 20 requirements, its design agent restyled every page through
+  three review rounds, and Kiro added 75 browser checks (187 in all, no serious accessibility issues in either theme).
 - Your own Kiro moments: ⟨the auditor's finding · the hook that refused a task · a spec that changed your mind⟩.
 
 Judges score the social post on original thought versus AI writing: write it yourself, in your own voice, with one real

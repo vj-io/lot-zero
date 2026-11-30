@@ -28,7 +28,8 @@ The full session table, with outcomes and the counted numbers, is in [`docs/KIRO
 sessions"); the per-transcript tool calls, hook fires and surfaces are in [`kiro-evidence/SUMMARY.md`](kiro-evidence/SUMMARY.md).
 
 The first implementation (before these sessions) was written with Claude Code from the same `.kiro/` specs and
-steering — see `docs/PRIOR_WORK_DISCLOSURE.md`. Credits: 1,566.72 <!-- from SUMMARY.md --> summed from the transcripts'
+steering — see `docs/PRIOR_WORK_DISCLOSURE.md`. Credits: 1,729.12 <!-- from SUMMARY.md --> summed from the transcripts'
 own metering (plus 0.95 for the power-verification run). The account dashboard showed 1,582.01 of the 4,000 `kiroween26`
-credits at the end of 30 Nov 2026, after the last session (`kiro-evidence/credits-2026-11-30-final.png`);
+credits in a screenshot taken on 30 Nov 2026 after session 25, before the redesign sessions 26–28
+(`kiro-evidence/credits-2026-11-30-final.png`);
 Kiro Crew's own agent turns and background sessions add to the dashboard but leave no Kiro CLI transcript here.
