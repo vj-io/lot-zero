@@ -196,8 +196,8 @@ Observed in sessions 13–22 (`docs/kiro-evidence/13-…` to `20-…`, `22-crew-
 - **Powers in Kiro Web.** Kiro activated the Playwright power on its own (`power::playwright::overview`) to drive the
   sandbox's headless Chrome (sessions 20 and 21).
 - **Usage.** Kiro Crew shows credits per agent turn in its own UI; those turns leave no Kiro CLI transcript, so the
-  account dashboard (1,365.5 / 4,000 in a screenshot on 30 Nov, taken before sessions 24 and 25) was then about 10
-  credits above the transcripts' metered sum for sessions 01–22.
+  account dashboard read 1,582.01 / 4,000 at the end of 30 Nov (after session 25), about 15 credits above the
+  transcripts' metered sum (1,566.72 + 0.95 for the power run); the gap is Kiro Crew's own agent turns.
 
 ## Verified in use (round 3: Kiro CLI 3.7.1, Kiro Crew 0.13.1 — 2026-11-30)
 

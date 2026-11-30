@@ -15,8 +15,8 @@
 
 - **Kiro** (CLI 3.7.1, Kiro Web, Crew 0.13.1) — on 30 Nov 2026, on the hackathon's `kiroween26` credits: 28 Kiro
   sessions in 40 runs <!-- from SUMMARY.md --> (24 on the Kiro CLI, 4 Kiro Web cloud sessions), 1,566.72 credits by the
-  transcripts' own metering <!-- from SUMMARY.md -->. The account dashboard showed 1,365.5 of 4,000 used in a screenshot
-  on 30 Nov taken before sessions 24 and 25 (`docs/kiro-evidence/credits-2026-11-30-round2.png`); Kiro Crew's own agent
+  transcripts' own metering <!-- from SUMMARY.md -->. The account dashboard showed 1,582.01 of 4,000 used at the end
+  of 30 Nov, after the last session (`docs/kiro-evidence/credits-2026-11-30-final.png`); Kiro Crew's own agent
   turns and background sessions add to the dashboard but leave no transcript here.
   - **Round 1 (sessions 01–12):** two audits by the `fda-auditor` custom agent through `lotzero-mcp`, five specs written
     by Kiro's spec-workflow sub-agents, the `edi-necromancer` and `costume-designer` agents, the LOT ZERO Kiro Power and the
