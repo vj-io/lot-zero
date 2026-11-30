@@ -95,11 +95,11 @@ Kiro Crew's own agent turns and the Kiro IDE leave no transcript here, so they a
 
 ## Kiro's share
 
-Counted on commit `0de3c04` (merge commits add no lines of their own). A commit is Kiro's when its message carries a `Built-with: Kiro CLI …` or `Built-with: Kiro Web …` trailer.
+Counted on commit `dc2b020` (merge commits add no lines of their own). A commit is Kiro's when its message carries a `Built-with: Kiro CLI …` or `Built-with: Kiro Web …` trailer.
 
 | What | Kiro | All | Kiro's share |
 |---|---:|---:|---:|
-| Commits | 25 | 99 | 25% |
-| Code lines added (`.ts .tsx .mjs .js .cjs .css`) | 16,638 | 34,270 | 49% |
+| Commits | 32 | 109 | 29% |
+| Code lines added (`.ts .tsx .mjs .js .cjs .css`) | 18,205 | 35,968 | 51% |
 | Property tests added (`fc.assert(` calls in `*.test.ts` files) | 107 | 123 | 87% |
 | SHALL lines in requirements.md (Kiro: the 10 specs with a spec-mode marker or created in a Kiro commit) | 578 | 681 | 85% |
