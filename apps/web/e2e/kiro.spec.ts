@@ -77,6 +77,18 @@ test.describe('375 px', () => {
     await page.goto('/kiro');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    // Font metrics differ between machines, so the page fitting the viewport here is not enough: nothing inside main
+    // may extend past main's content box (the 16 px gutter is the margin that CI's wider fonts used up).
+    const spill = await page.evaluate(() => {
+      const main = document.querySelector('main');
+      if (!main) return ['no main'];
+      const cs = getComputedStyle(main);
+      const right = main.getBoundingClientRect().right - parseFloat(cs.paddingRight);
+      return [...main.querySelectorAll('*')]
+        .filter((el) => el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().right > right + 0.5)
+        .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 40)}`);
+    });
+    expect(spill).toEqual([]);
   });
 });
 

@@ -127,7 +127,7 @@ export default function KiroPage() {
         <h3 className="mt-6 font-semibold">Tools</h3>
         <dl className="mt-2 space-y-2 text-sm">
           {TOOLS.map(([name, what]) => (
-            <div key={name} className="grid gap-x-4 sm:grid-cols-[11rem_1fr]">
+            <div key={name} className="grid grid-cols-1 gap-x-4 sm:grid-cols-[11rem_1fr]">
               <dt>
                 <code>{name}</code>
               </dt>
@@ -171,7 +171,7 @@ export default function KiroPage() {
                 </li>
               ))}
             </ul>
-            <dl className="mt-6 grid gap-6 sm:grid-cols-2">
+            <dl className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
               <div className="panel p-4">
                 <dt className="text-sm text-muted">Kiro sessions with a transcript</dt>
                 <dd className="mono mt-1 text-3xl" data-testid="kiro-sessions">
