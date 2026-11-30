@@ -36,6 +36,68 @@
           "apps/web/lib/ui/**"
         ],
         "effect": "deny"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "cd *",
+          "ls",
+          "ls *",
+          "cat *",
+          "head *",
+          "tail *",
+          "grep *",
+          "wc *",
+          "git status",
+          "git status *",
+          "git diff",
+          "git diff *",
+          "pnpm --filter @lotzero/web typecheck*",
+          "pnpm --filter @lotzero/web lint*",
+          "pnpm --filter @lotzero/web build*",
+          "pnpm --filter @lotzero/web exec playwright test*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "*>*",
+          "*$(*",
+          "*`*",
+          "*<(*",
+          "*--output*",
+          "*--update*",
+          "* -u *",
+          "* -u",
+          "git diff*--ext-diff*"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "*"
+        ],
+        "exclude": [
+          "cd *",
+          "ls",
+          "ls *",
+          "cat *",
+          "head *",
+          "tail *",
+          "grep *",
+          "wc *",
+          "git status",
+          "git status *",
+          "git diff",
+          "git diff *",
+          "pnpm --filter @lotzero/web typecheck*",
+          "pnpm --filter @lotzero/web lint*",
+          "pnpm --filter @lotzero/web build*",
+          "pnpm --filter @lotzero/web exec playwright test*"
+        ],
+        "effect": "deny"
       }
     ]
   }

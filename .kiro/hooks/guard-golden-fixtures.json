@@ -3,9 +3,21 @@
   "hooks": [
     {
       "name": "guard-golden-fixtures",
-      "description": "Block any agent write under fixtures/golden. Exit code 2 blocks the PreToolUse event.",
+      "description": "Block any agent write under fixtures/golden (FX-R1, FX-9). Exit code 2 blocks the PreToolUse event.",
       "trigger": "PreToolUse",
       "matcher": "write",
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/guard-golden.mjs"
+      },
+      "timeout": 10,
+      "enabled": true
+    },
+    {
+      "name": "guard-golden-fixtures-shell",
+      "description": "Block shell commands that touch fixtures/golden unless the whole command is read-only (FX-R1, FX-9). Exit code 2 blocks the PreToolUse event.",
+      "trigger": "PreToolUse",
+      "matcher": "shell",
       "action": {
         "type": "command",
         "command": "node scripts/hooks/guard-golden.mjs"
