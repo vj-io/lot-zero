@@ -35,6 +35,66 @@
           "docs/PBT_FINDINGS.md"
         ],
         "effect": "deny"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "cd *",
+          "ls",
+          "ls *",
+          "cat *",
+          "head *",
+          "tail *",
+          "grep *",
+          "wc *",
+          "git status",
+          "git status *",
+          "git diff",
+          "git diff *",
+          "date +%F",
+          "pnpm vitest run packages/x12*",
+          "pnpm exec tsc -p tsconfig.json*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "*>*",
+          "*$(*",
+          "*`*",
+          "*<(*",
+          "*--output*",
+          "*--update*",
+          "* -u *",
+          "* -u",
+          "git diff*--ext-diff*"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "*"
+        ],
+        "exclude": [
+          "cd *",
+          "ls",
+          "ls *",
+          "cat *",
+          "head *",
+          "tail *",
+          "grep *",
+          "wc *",
+          "git status",
+          "git status *",
+          "git diff",
+          "git diff *",
+          "date +%F",
+          "pnpm vitest run packages/x12*",
+          "pnpm exec tsc -p tsconfig.json*"
+        ],
+        "effect": "deny"
       }
     ]
   }
