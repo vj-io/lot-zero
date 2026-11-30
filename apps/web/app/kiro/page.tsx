@@ -32,7 +32,7 @@ const SURFACES: { name: string; what: string; links: [string, string][] }[] = [
   },
   {
     name: 'Kiro Web',
-    what: 'cloud sessions started from the CLI: a spec reconcile and a live check of this app, each merged as a pull request',
+    what: 'cloud sessions started from the CLI: a spec reconcile, a live check of this app and the Recall Warden’s history page, each merged as a pull request',
     links: [
       ['Spec reconcile', `${EVIDENCE}/19-spec-reconcile.md`],
       ['Live check', `${EVIDENCE}/20-web-live-check.md`],
@@ -153,7 +153,7 @@ export default function KiroPage() {
         {ev.ok ? (
           <>
             <p className="mt-4 max-w-[66ch] text-muted">
-              Counted from the raw Kiro CLI transcripts, the spec folders, the build ledger and the git history when this page was built. Source files: <code className="text-text">docs/kiro-evidence/SUMMARY.md</code> (written by <code className="text-text">scripts/kiro-evidence.mjs</code>) and <code className="text-text">docs/KIRO_LEDGER.md</code>. The first implementation was written with Claude Code; Kiro’s part is counted below.
+              Counted from the raw Kiro CLI and Kiro Web transcripts, the spec folders, the build ledger and the git history when this page was built. Source files: <code className="text-text">docs/kiro-evidence/SUMMARY.md</code> (written by <code className="text-text">scripts/kiro-evidence.mjs</code>) and <code className="text-text">docs/KIRO_LEDGER.md</code>. The first implementation was written with Claude Code; Kiro’s part is counted below.
             </p>
             <h3 className="mt-6 font-semibold">Kiro surfaces used</h3>
             <ul className="mt-2 space-y-2 text-sm" data-testid="kiro-surfaces">
