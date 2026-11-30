@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,8 +8,9 @@ import { HEADER, append, row, parseArgs } from './append-ledger.mjs';
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'append-ledger.mjs');
 const tmpLedger = () => path.join(mkdtempSync(path.join(tmpdir(), 'ledger-')), 'KIRO_LEDGER.md');
-const run = (args, ledger, stdin = '') =>
-  spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', input: stdin, env: { ...process.env, LEDGER_PATH: ledger } });
+const emptySpecs = () => mkdtempSync(path.join(tmpdir(), 'specs-'));
+const run = (args, ledger, stdin = '', specs = emptySpecs()) =>
+  spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', input: stdin, env: { ...process.env, LEDGER_PATH: ledger, SPECS_DIR: specs } });
 
 describe('append-ledger row', () => {
   it('builds an ISO UTC row with unique requirement IDs', () => {
@@ -56,10 +57,25 @@ describe('append-ledger CLI', () => {
     expect(r.status).toBe(1);
     expect(existsSync(f)).toBe(false);
   });
-  it('requires a task', () => {
+  it('with no task anywhere and no newly done spec tasks, writes nothing', () => {
     const f = tmpLedger();
-    expect(run(['--spec', 'x'], f).status).toBe(1);
+    expect(run(['--spec', 'x'], f).status).toBe(0);
     expect(existsSync(f)).toBe(false);
+  });
+  it('PostTaskExec with an empty payload: records newly checked tasks of Kiro-run specs, once', () => {
+    const specs = emptySpecs();
+    mkdirSync(path.join(specs, 'chat-intake'));
+    writeFileSync(path.join(specs, 'chat-intake', '.config.kiro'), '{}');
+    writeFileSync(path.join(specs, 'chat-intake', 'tasks.md'), '- [x] 1. Adapter (CHAT-R1)\n- [ ] 2. Route (CHAT-R2)\n');
+    mkdirSync(path.join(specs, 'handwritten'));
+    writeFileSync(path.join(specs, 'handwritten', 'tasks.md'), '- [x] not a Kiro-run spec (TE-R1)\n');
+    const f = tmpLedger();
+    expect(run([], f, '', specs).status).toBe(0);
+    expect(run([], f, '', specs).status).toBe(0); // second fire adds nothing new
+    const text = readFileSync(f, 'utf8');
+    expect(text.match(/\| chat-intake \| 1\. Adapter \(CHAT-R1\) \| CHAT-R1 \|/g)).toHaveLength(1);
+    expect(text).not.toContain('Route (CHAT-R2)');
+    expect(text).not.toContain('handwritten');
   });
 });
 

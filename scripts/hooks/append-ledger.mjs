@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Appends one row to docs/KIRO_LEDGER.md. Inputs: --spec --task --tests [--notes], or the same keys as JSON on stdin.
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -9,7 +9,7 @@ export const DEFAULT_LEDGER = path.resolve(HERE, '../../docs/KIRO_LEDGER.md');
 export const HEADER = '| Date | Spec | Task | Requirement IDs | Tests added | Notes |\n|---|---|---|---|---|---|\n';
 // Requirement IDs of every spec in .kiro/specs (TE-, FX-, BFA-, FXT-, CHAT-, ...), optional R and sub-clause.
 const REQ = /\b[A-Z]{2,5}-R?\d+(\.\d+)?\b/g;
-export const PAYLOAD_SAMPLES = path.resolve(HERE, '../../docs/kiro-evidence/hook-payloads.jsonl');
+export const DEFAULT_SPECS = path.resolve(HERE, '../../.kiro/specs');
 
 /**
  * Kiro's PostTaskExec stdin payload is not documented; pull the task and spec from whatever keys it uses.
@@ -70,28 +70,40 @@ function readStdin() {
   }
 }
 
+/**
+ * Kiro's PostTaskExec hook passes no task on stdin (observed with kiro-cli 3.7.1), so the reliable source is the spec
+ * itself: every `- [x]` task in .kiro/specs/<spec>/tasks.md that the ledger does not list yet gets one row.
+ */
+export function newlyDoneTasks(specsDir, ledgerText) {
+  const rows = [];
+  if (!existsSync(specsDir)) return rows;
+  for (const spec of readdirSync(specsDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()) {
+    const file = path.join(specsDir, spec, 'tasks.md');
+    if (!existsSync(file) || !existsSync(path.join(specsDir, spec, '.config.kiro'))) continue; // Kiro-run specs only
+    for (const m of readFileSync(file, 'utf8').matchAll(/^\s*- \[x\]\s+(.+)$/gim)) {
+      const task = m[1].trim().replace(/\s+/g, ' ').slice(0, 160);
+      const cell = task.replace(/\|/g, '\\|');
+      if (!ledgerText.includes(`| ${spec} | ${cell} |`)) rows.push({ spec, task, tests: '0', notes: 'PostTaskExec (from tasks.md)' });
+    }
+  }
+  return rows;
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const args = parseArgs(process.argv);
-  const raw = args.task === undefined ? readStdin() : '';
-  const payload = parseStdin(raw);
-  if (raw.trim()) {
-    // Keep a bounded sample of the real payloads so the format is evidence, not a guess.
-    try {
-      const n = existsSync(PAYLOAD_SAMPLES) ? readFileSync(PAYLOAD_SAMPLES, 'utf8').split('\n').length : 0;
-      if (n < 25) appendFileSync(PAYLOAD_SAMPLES, JSON.stringify({ at: new Date().toISOString(), payload: raw.slice(0, 2000) }) + '\n');
-    } catch {}
-  }
-  const input = { ...payload, ...fromKiroPayload(payload), ...args };
-  if (input.task !== undefined && typeof input.task !== 'string') input.task = JSON.stringify(input.task).slice(0, 200);
-  if (!input.spec) input.spec = '';
-  if (!input.tests) input.tests = '0';
-  if (!input.task) {
-    process.stderr.write('usage: append-ledger.mjs --spec S --task T --tests N [--notes N]\n');
-    process.exitCode = 1;
-  } else if (!/^\d+$/.test(String(input.tests ?? 0))) {
-    process.stderr.write(`--tests must be a non-negative integer, got "${input.tests}"\n`);
-    process.exitCode = 1;
+  const ledger = process.env.LEDGER_PATH || DEFAULT_LEDGER;
+  if (args.task !== undefined) {
+    if (!/^\d+$/.test(String(args.tests ?? 0))) {
+      process.stderr.write(`--tests must be a non-negative integer, got "${args.tests}"\n`);
+      process.exitCode = 1;
+    } else append(ledger, row({ spec: args.spec ?? '', task: args.task, tests: args.tests ?? '0', notes: args.notes ?? '' }));
   } else {
-    append(process.env.LEDGER_PATH || DEFAULT_LEDGER, row(input));
+    const payload = parseStdin(readStdin());
+    const found = { ...payload, ...fromKiroPayload(payload) };
+    if (typeof found.task === 'string' && found.task) append(ledger, row({ spec: found.spec ?? '', task: found.task, tests: String(found.tests ?? '0') }));
+    else {
+      const text = existsSync(ledger) ? readFileSync(ledger, 'utf8') : '';
+      for (const r of newlyDoneTasks(process.env.SPECS_DIR || DEFAULT_SPECS, text)) append(ledger, row(r));
+    }
   }
 }
