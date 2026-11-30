@@ -29,6 +29,12 @@ describe('POST /api/ingest/chat/demo', () => {
     expect(j.outputLots.map((l: { tlc: { value: string } }) => l.tlc.value)).toEqual(['TLC-CSK-1129', 'TLC-SRM-1129']);
     expect(listInbox(Date.now())).toEqual([]);
   });
+  it('BFR-R4 / CHAT-R8.1, product rule 2: the demo response never carries records (no events, lots or locations)', async () => {
+    const j = await (await call({ text: SAMPLE_BATCH_CARD })).json();
+    for (const k of ['events', 'lots', 'locations', 'delta']) expect(j).not.toHaveProperty(k);
+    expect(j.status).toBe('needs_confirmation');
+    expect(listInbox(Date.now())).toEqual([]);
+  });
   it('CHAT-R8.3: 400 for empty and for 2,001-character text', async () => {
     for (const text of ['', 'x'.repeat(2001)]) {
       const res = await call({ text });

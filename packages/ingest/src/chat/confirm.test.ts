@@ -39,7 +39,7 @@ describe('batchCardToEvents (sample card)', () => {
     expect(more).toEqual([]);
     const csk = ds.products.find((p) => p.sku === 'CSK');
     const srm = ds.products.find((p) => p.sku === 'SRM');
-    expect(e).toMatchObject({ cteType: 'transform', epcisType: 'TransformationEvent', eventTime: '2026-11-29T00:00:00-08:00', locationId: 'loc-hollow-creek-plant-1', sourceFormat: 'whatsapp', confidence: 0.95, rawRef: 'chat:job_1', kdes: { tlc_source: 'Hollow Creek Plant 1' } });
+    expect(e).toMatchObject({ cteType: 'transform', epcisType: 'TransformationEvent', eventTime: '2026-11-29T00:00:00-08:00', locationId: 'loc-hollow-creek-plant-1', sourceFormat: 'whatsapp', confidence: 0.95, rawRef: 'chat:job_1', kdes: { tlc_source: ds.locations.find((l) => l.id === 'loc-hollow-creek-plant-1')?.gln } });
     expect(e?.id).toMatch(/^evt-chat-[0-9a-f]{16}$/);
     const lb = (q: number, u: string, p?: typeof csk) => {
       const x = toPounds(q, u, p);
@@ -55,6 +55,22 @@ describe('batchCardToEvents (sample card)', () => {
       ['TLC-SRM-1129', 'SRM', false, 'loc-hollow-creek-plant-1'],
     ]);
     expect(r.value.warnings).toEqual([]);
+  });
+
+  it('BFR-R2 / CHAT-R9.7: TLC Source is the plant GLN, and its id when the location has no GLN', () => {
+    const plant = ds.locations.find((l) => l.id === 'loc-hollow-creek-plant-1');
+    expect(plant?.gln).toMatch(/^\d{13}$/);
+    const r = batchCardToEvents(sample(), ctx());
+    if (!r.ok) throw new Error(r.error.message);
+    expect(r.value.delta.events[0]?.kdes.tlc_source).toBe(plant?.gln);
+    const noGln = { ...ds, locations: ds.locations.map((l) => (l.id === plant?.id ? { ...l, gln: undefined } : l)) };
+    const r2 = batchCardToEvents(sample(), ctx({ dataset: noGln }));
+    if (!r2.ok) throw new Error(r2.error.message);
+    expect(r2.value.delta.events[0]?.kdes.tlc_source).toBe('loc-hollow-creek-plant-1');
+    // every other field of the event is unchanged, including the id (content excludes kdes)
+    const { kdes: _a, ...rest1 } = r.value.delta.events[0] ?? { kdes: {} };
+    const { kdes: _b, ...rest2 } = r2.value.delta.events[0] ?? { kdes: {} };
+    expect(rest2).toEqual(rest1);
   });
 
   it('CHAT-R9.12: forward from TLC-ROM-8031 reaches both outputs and the mass balance is not flagged', () => {

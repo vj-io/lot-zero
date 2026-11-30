@@ -1,23 +1,16 @@
 // Hold Lists (RA-R1, RA-R2): one list per affected DC and store, naming the traced lots the site received.
 // Scope comes only from the trace result (TE-R2); the dataset is read to count receipts and resolve names.
+// Quantities are counted per shipment (BFR-R1): every receive, plus every ship that no receive matches.
 import { roundLb } from '@lotzero/core';
-import type { CanonicalEvent, Dataset, EventLot, HoldLine, HoldList, HoldTotals, TraceResult } from '@lotzero/core';
+import type { CanonicalEvent, Dataset, HoldLine, HoldList, HoldTotals, TraceResult } from '@lotzero/core';
 import { lookup } from './lookup';
+import { countedLines, type CountedLine } from './receipts';
 import { cmp } from './rows';
 
 export const HOLD_HEADING = 'Hold and segregate — do not sell, ship or use';
 export const NO_RECEIPT_NOTE = 'No receipt or inbound shipment of a traced lot was recorded at this location.';
 
 const TYPE_RANK: Record<'dc' | 'store', number> = { dc: 0, store: 1 };
-
-interface Entry {
-  event: CanonicalEvent;
-  line: EventLot;
-}
-interface Candidates {
-  receive: Entry[];
-  ship: Entry[];
-}
 
 const byTimeThenId = (a: CanonicalEvent, b: CanonicalEvent): number => Date.parse(a.eventTime) - Date.parse(b.eventTime) || cmp(a.id, b.id);
 
@@ -36,20 +29,12 @@ export function holdLists(trace: Pick<TraceResult, 'lots' | 'locations'>, ds: Da
     if (t.type !== 'dc' && t.type !== 'store') continue;
     if (!hold.has(t.locationId)) hold.set(t.locationId, { name: t.name, type: t.type });
   }
-  // 3. candidate receipts, one pass over the events
-  const acc = new Map<string, Map<string, Candidates>>();
-  for (const e of ds.events) {
-    const via = e.cteType === 'receive' ? 'receive' : e.cteType === 'ship' ? 'ship' : undefined;
-    const target = via === 'receive' ? e.locationId : via === 'ship' ? e.toLocationId : undefined;
-    if (via === undefined || target === undefined || !hold.has(target)) continue;
-    for (const line of e.lots) {
-      if (!listable.has(line.tlc)) continue;
-      const perLoc = acc.get(target) ?? new Map<string, Candidates>();
-      acc.set(target, perLoc);
-      const c = perLoc.get(line.tlc) ?? { receive: [], ship: [] };
-      perLoc.set(line.tlc, c);
-      c[via].push({ event: e, line });
-    }
+  // 3. counted lines: every receive, plus every ship no receive matches (BFR-R1 · RA-R2.2)
+  const acc = new Map<string, Map<string, CountedLine[]>>();
+  for (const c of countedLines(ds.events, (id) => hold.has(id), (t) => listable.has(t))) {
+    const perLoc = acc.get(c.target) ?? new Map<string, CountedLine[]>();
+    acc.set(c.target, perLoc);
+    perLoc.set(c.line.tlc, [...(perLoc.get(c.line.tlc) ?? []), c]);
   }
 
   const shipFromName = (id: string | undefined): string => (id === undefined ? '' : (lk.location(id)?.name ?? id));
@@ -57,14 +42,13 @@ export function holdLists(trace: Pick<TraceResult, 'lots' | 'locations'>, ds: Da
   const out: HoldList[] = [];
   for (const [locationId, h] of hold) {
     const lines: HoldLine[] = [];
-    for (const [tlc, c] of acc.get(locationId) ?? []) {
-      // 4. Counted Events: receives when there are any, else ships
-      const via = c.receive.length > 0 ? 'receive' : 'ship';
-      const counted = via === 'receive' ? c.receive : c.ship;
+    for (const [tlc, counted] of acc.get(locationId) ?? []) {
       // 5. one Hold Line per Unit of Measure
-      const byUom = new Map<string, Entry[]>();
+      const byUom = new Map<string, CountedLine[]>();
       for (const en of counted) byUom.set(en.line.uom, [...(byUom.get(en.line.uom) ?? []), en]);
       for (const [uom, entries] of byUom) {
+        const vias = new Set(entries.map((en) => en.via));
+        const via = vias.size > 1 ? 'receive_and_ship' : vias.has('ship') ? 'ship' : 'receive';
         const events = [...new Map(entries.map((en) => [en.event.id, en.event])).values()].sort(byTimeThenId);
         const first = events[0];
         if (first === undefined) continue;

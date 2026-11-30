@@ -57,7 +57,8 @@ function tlcSource(lk: Lookup, e: CanonicalEvent): Cells {
 }
 
 const refDoc = (e: CanonicalEvent): Cells => ({ 'ref.type': e.kdes.ref_doc_type ?? '', 'ref.number': e.kdes.ref_doc_number ?? '' });
-const dated = (kde: string | undefined, e: CanonicalEvent): string => toFdaDate(kde ?? eventDay(e.eventTime));
+/** A missing or blank date KDE falls back to the event day, as in dataGaps (BFR-R3 · FXT-R4.1). */
+const dated = (kde: string | undefined, e: CanonicalEvent): string => toFdaDate(kde?.trim() ? kde : eventDay(e.eventTime));
 
 /** Distinct output TLCs of an event in e.lots order, joined by `; ` (FXT-R3.8). */
 const outputTlcs = (e: CanonicalEvent): string => [...new Set(e.lots.filter((l) => l.role === 'output').map((l) => l.tlc))].join('; ');

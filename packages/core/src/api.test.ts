@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Ack997Download, DataGap, HoldList, HoldListsResponse, MapNode, MassBalanceRow, TraceLocation } from './api';
+import { Ack997Download, DataGap, HoldLine, HoldList, HoldListsResponse, MapNode, MassBalanceRow, TraceLocation } from './api';
 
 const location = {
   locationId: 'loc-p',
@@ -114,5 +114,13 @@ describe('Ack997Download (ACK-R2.4)', () => {
     expect(Ack997Download.safeParse({ ...ok, status: 'X' }).success).toBe(false);
     expect(Ack997Download.safeParse({ ...ok, text: 'GS*FA~' }).success).toBe(false);
     expect(Ack997Download.safeParse({ ...ok, fileName: '../x.edi' }).success).toBe(false);
+  });
+});
+
+describe('HoldLine.via (BFR-R1 · RA-R2.1)', () => {
+  const base = { tlc: 'T', product: 'P', quantity: 1, uom: 'CA', lb: null, receivedAt: '2026-11-23T08:00:00-08:00', shipFrom: '', refDocType: '', refDocNumber: '', eventIds: ['e1'] };
+  it('BFR-R1: accepts receive, ship and receive_and_ship; rejects other values', () => {
+    for (const via of ['receive', 'ship', 'receive_and_ship']) expect(HoldLine.safeParse({ ...base, via }).success).toBe(true);
+    expect(HoldLine.safeParse({ ...base, via: 'both' }).success).toBe(false);
   });
 });

@@ -40,7 +40,9 @@ describe('confirm properties', () => {
         }
         const loc = ds.locations.find((x) => x.name === c.locationName);
         expect(e?.locationId).toBe(loc?.id);
-        expect(e?.kdes.tlc_source).toBe(loc?.name);
+        // BFR-R2 / CHAT-R9.7: the GLN, else the id, so lookup().source resolves it
+        expect(e?.kdes.tlc_source).toBe(loc?.gln || loc?.id);
+        expect(e?.kdes.tlc_source).not.toBe('');
         expect(e?.sourceFormat).toBe('whatsapp');
         expect(e?.rawRef).toBe(`chat:${c.jobId}`);
 

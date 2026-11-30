@@ -16,9 +16,11 @@ import {
   ROW_KEY_COLUMNS,
   TEMPLATE_COLUMN_IDS,
   TEMPLATE_SHEET_NAMES,
+  toFdaDate,
   type ColumnId,
   type TemplateSheet,
 } from './index';
+import { sixCteDataset, sixCteTrace } from './test-fixtures';
 
 const DAYS = ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07', '2026-11-08'];
 const arbCase = fc.record({
@@ -167,5 +169,52 @@ describe('FDA template sheets on generated supply chains', () => {
       }),
       { numRuns: 100 },
     );
+  });
+});
+
+describe('BFR-R3: template date cells (FXT-R4.1, FXT-R4.2, FXT-R4.3)', () => {
+  it('BFR-R3 / FXT-R4.1: the date cell is the KDE when non-blank, else the event day', () => {
+    // Feature: bugfix-reaudit-2026-11-30, Property 3 and 7: blank date KDEs agree with dataGaps; other dates unchanged
+    const arbKde = fc.oneof(
+      fc.constant(undefined),
+      fc.constantFrom('', ' ', '\t', '   '),
+      fc.constantFrom(...DAYS),
+      fc.constantFrom(' 2026-11-01', 'next Tuesday', '11/02/2026'),
+    );
+    const arbTime = fc.constantFrom(...DAYS).map((d) => `${d}T06:10:00-08:00`);
+    let blanks = 0;
+    fc.assert(
+      fc.property(fc.tuple(arbKde, arbKde, arbKde), fc.tuple(arbTime, arbTime, arbTime), (kdes, times) => {
+        const ds = sixCteDataset();
+        const plan = [
+          ['e1', 'harvest_date', 'Harvesting'],
+          ['e2', 'cooling_date', 'Cooling'],
+          ['e3', 'pack_date', 'Initial Packing'],
+        ] as const;
+        plan.forEach(([id, k], i) => {
+          const e = ds.events.find((x) => x.id === id);
+          if (!e) throw new Error(id);
+          e.eventTime = times[i] ?? e.eventTime;
+          const v = kdes[i];
+          if (v === undefined) delete e.kdes[k];
+          else e.kdes[k] = v;
+        });
+        const sheets = buildTemplateSheets(sixCteTrace, ds);
+        plan.forEach(([id, k, name]) => {
+          const e = ds.events.find((x) => x.id === id);
+          const kde = e?.kdes[k];
+          if (kde !== undefined && kde.trim() === '') blanks++;
+          const want = toFdaDate(kde?.trim() ? kde : eventDay(e?.eventTime ?? ''));
+          const col = TEMPLATE_COLUMN_IDS[name].indexOf('date');
+          for (const r of sheets.find((s) => s.name === name)?.rows ?? []) expect(r[col]).toBe(want);
+        });
+        // other CTE dates are the event day (FXT-R4.3)
+        for (const name of ['Shipping', 'Receiving', 'Transformation'] as const) {
+          const col = TEMPLATE_COLUMN_IDS[name].indexOf('date');
+          for (const r of sheets.find((s) => s.name === name)?.rows ?? []) expect(r[col]).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
+        }
+      }),
+    );
+    expect(blanks).toBeGreaterThan(0); // positive control
   });
 });

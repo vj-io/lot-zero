@@ -196,8 +196,8 @@ export const HoldLine = z.object({
   shipFrom: z.string(),
   refDocType: z.string(),
   refDocNumber: z.string(),
-  /** which event type the quantity came from */
-  via: z.enum(['receive', 'ship']),
+  /** which event types the quantity came from (BFR-R1: a mix when some shipments have no receipt) */
+  via: z.enum(['receive', 'ship', 'receive_and_ship']),
   eventIds: z.array(z.string()).min(1),
 });
 export type HoldLine = z.infer<typeof HoldLine>;

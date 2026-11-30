@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { roundLb } from '@lotzero/core';
 import { holdLists, NO_RECEIPT_NOTE } from './holds';
-import { arbHoldDataset, caseOf, refHolds } from './holds.testing';
+import { arbHoldDataset, caseOf, refHolds, refHoldsLegacy, refPairing } from './holds.testing';
 
 const NUM_RUNS = 100;
 const lt = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -127,5 +127,68 @@ describe('Hold Lists properties (RA-R9.1)', () => {
       }),
       { numRuns: NUM_RUNS },
     );
+  });
+
+  it('BFR-R1 / RA-R2.2: conservation per shipment — a Hold Line is its receipts plus its shipments with no receipt', () => {
+    // Feature: bugfix-reaudit-2026-11-30, Property 1: every receive and every unmatched ship is counted, once
+    let partialCases = 0;
+    let bounded = 0;
+    fc.assert(
+      fc.property(arbHoldDataset, (c) => {
+        const { ds, trace } = caseOf(c);
+        let partial = false;
+        for (const l of holdLists(trace, ds)) {
+          const tlcs = new Set(trace.lots.filter((x) => x.side !== 'back').map((x) => x.tlc));
+          for (const tlc of tlcs) {
+            const p = refPairing(ds, l.locationId, tlc);
+            if (p.partial) partial = true;
+            const units = new Set([...p.receives, ...p.unmatched].map((x) => x.line.uom));
+            for (const uom of units) {
+              const sum = (xs: typeof p.receives) => xs.filter((x) => x.line.uom === uom).reduce((s, x) => s + x.line.quantity, 0);
+              const got = l.lines.filter((x) => x.tlc === tlc && x.uom === uom).reduce((s, x) => s + x.quantity, 0);
+              expect(got).toBeCloseTo(sum(p.receives) + sum(p.unmatched), 9);
+            }
+            const allLines = [...p.receives, ...p.unmatched];
+            if (allLines.length > 0 && allLines.every((x) => x.line.uom === 'LB')) {
+              const ships = ds.events.filter((e) => e.cteType === 'ship' && e.toLocationId === l.locationId);
+              const shipped = ships.flatMap((e) => e.lots.filter((x) => x.tlc === tlc && x.uom === 'LB')).reduce((s, x) => s + x.quantity, 0);
+              const got = l.lines.filter((x) => x.tlc === tlc).reduce((s, x) => s + x.quantity, 0);
+              const received = p.receives.reduce((s, x) => s + x.line.quantity, 0);
+              expect(got).toBeGreaterThanOrEqual(received - 1e-9);
+              expect(got).toBeLessThanOrEqual(received + shipped + 1e-9);
+              bounded++;
+            }
+          }
+        }
+        if (partial) partialCases++;
+      }),
+      { numRuns: NUM_RUNS },
+    );
+    expect(partialCases).toBeGreaterThan(0); // positive control: partial receipts were generated
+    expect(bounded).toBeGreaterThan(0);
+  });
+
+  it('BFR-R1 / RA-R2.2 preservation: with no partial receipt the Hold Lists equal the pre-fix rule', () => {
+    // Feature: bugfix-reaudit-2026-11-30, Property 5: outside the bug condition the output is unchanged
+    let checked = 0;
+    let paired = 0;
+    fc.assert(
+      fc.property(arbHoldDataset, (c) => {
+        const { ds, trace } = caseOf(c);
+        const tlcs = trace.lots.filter((x) => x.side !== 'back').map((x) => x.tlc);
+        const locs = trace.locations.filter((x) => x.side !== 'back' && (x.type === 'dc' || x.type === 'store')).map((x) => x.locationId);
+        const pairings = locs.flatMap((l) => tlcs.map((t) => refPairing(ds, l, t)));
+        if (pairings.some((p) => p.partial)) return;
+        checked++;
+        if (pairings.some((p) => p.receives.length > 0)) paired++;
+        const lists = holdLists(trace, ds);
+        expect(lists.map((l) => ({ id: l.locationId, name: l.name, type: l.type, lines: l.lines }))).toEqual(
+          refHoldsLegacy(trace, ds).map((l) => ({ id: l.locationId, name: l.name, type: l.type, lines: l.lines })),
+        );
+      }),
+      { numRuns: NUM_RUNS },
+    );
+    expect(checked).toBeGreaterThan(0);
+    expect(paired).toBeGreaterThan(0); // positive control: matched ship + receive pairs were checked
   });
 });

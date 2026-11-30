@@ -238,7 +238,8 @@ export function extractionToEvents(fields: ConfirmedFields, ctx: ConfirmContext)
   if (val('harvestDate')) kdes.harvest_date = isoDate(val('harvestDate'));
   if (val('fieldName')) kdes.field_name = val('fieldName');
   const source = lot?.sourceLocationId ? ds.locations.find((l) => l.id === lot.sourceLocationId) : undefined;
-  if (source) kdes.tlc_source = source.name;
+  // GLN, else id, so lookup().source resolves it (BFR-R2 · FAX-R2.1, FX-R1.2)
+  if (source) kdes.tlc_source = source.gln || source.id;
   const refKdes: Record<string, string> = val('refDocNumber') ? { ref_doc_type: val('refDocType') || 'BOL', ref_doc_number: val('refDocNumber') } : {};
 
   const confidence = overallConfidence(fields);

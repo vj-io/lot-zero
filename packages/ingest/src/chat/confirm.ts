@@ -135,7 +135,7 @@ export function batchCardToEvents(
     eventTime: when.value,
     locationId: location.id,
     lots: eventLots,
-    kdes: { tlc_source: location.name, ...(refNumber ? { ref_doc_type: refType, ref_doc_number: refNumber } : {}) },
+    kdes: { tlc_source: location.gln || location.id, ...(refNumber ? { ref_doc_type: refType, ref_doc_number: refNumber } : {}) },
     sourceFormat: 'whatsapp',
     confidence,
     rawRef: `chat:${jobId}`,

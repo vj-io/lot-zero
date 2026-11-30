@@ -45,5 +45,8 @@ describe('GET /api/ingest/chat/inbox', () => {
     const body = (await res.json()) as { entries: { messageId: string; senderRef: string }[] };
     expect(body.entries.map((e) => e.messageId)).toEqual(['new', 'old']);
     expect(body.entries.every((e) => /^[0-9a-f]{16}$/.test(e.senderRef))).toBe(true);
+    // BFR-R4 / CHAT-R7.5: the inbox lists pending entries only; no event or lot is returned
+    expect(Object.keys(body)).toEqual(['entries']);
+    for (const e of body.entries) for (const k of ['events', 'lots', 'delta']) expect(e).not.toHaveProperty(k);
   });
 });

@@ -77,13 +77,15 @@ describe('holdLists on sixCteDataset with a DC and three stores (RA-R9.3)', () =
     ]);
   });
 
-  it('RA-R2.2 / RA-R2.6: a mixed-unit list has one line per unit and per-unit totals; the ship to it is not counted', () => {
+  it('RA-R2.2 / RA-R2.6 / BFR-R1: a mixed-unit list has one line per unit and per-unit totals; the unreceived ship from Cedar is counted', () => {
+    // BFR-R1: e11 (Cedar -> Birch, no reference number) matches neither receive (from Mirefield Plant, ASN-2), so it is a
+    // shipment with no receipt and is counted beside them. Before the fix the per-(location, TLC) rule dropped it.
     const birch = lists[2];
     expect(birch?.lines.map((l) => [l.uom, l.quantity, l.lb, l.via, l.eventIds])).toEqual([
-      ['CA', 40, 360, 'receive', ['e9']],
+      ['CA', 41, 369, 'receive_and_ship', ['e9', 'e11']],
       ['LB', 5, 5, 'receive', ['e10']],
     ]);
-    expect(birch?.totals).toEqual({ lots: 1, quantityByUom: [{ uom: 'CA', quantity: 40 }, { uom: 'LB', quantity: 5 }], lb: 365, lbComplete: true });
+    expect(birch?.totals).toEqual({ lots: 1, quantityByUom: [{ uom: 'CA', quantity: 41 }, { uom: 'LB', quantity: 5 }], lb: 374, lbComplete: true });
   });
 
   it('RA-R1.6: a location affected only because a traced lot left it gets an empty list with the note', () => {
@@ -143,5 +145,69 @@ describe('holdLists on seed 412, TLC-ROM-0412 (RA-R9.3, FX-R6)', () => {
     const stores = lists.filter((l) => l.type === 'store');
     expect(stores.filter((l) => l.lines.length > 0).length).toBe(s.value.lotLevel.stores);
     expect(roundLb(stores.reduce((sum, l) => sum + l.totals.lb, 0))).toBe(s.value.lotLevel.lbs);
+  });
+});
+
+describe('BFR-R1: per-shipment counting (RA-R2.2, FX-R6)', () => {
+  // DC `dc` ships FIN-1 to store `s9` twice (ASN-1 10 CA, ASN-2 6 CA); the store records only the receipt of ASN-1.
+  function partial(): Dataset {
+    const ds = sixCteDataset();
+    const t = (h: string) => `2026-11-23T${h}:00:00-08:00`;
+    return {
+      ...ds,
+      locations: [...ds.locations.map((l) => (l.id === 'plant' ? { ...l, type: 'dc' as const } : l)), store('s9', 'Elm Store')],
+      products: [{ sku: 'CSK', name: 'Caesar Kit 12 oz', kind: 'finished' }],
+      events: [
+        ...ds.events,
+        ev('p1', 'ship', t('08'), 'plant', [line('FIN-1', 10, 'CA', 100)], { ref_doc_type: 'ASN', ref_doc_number: 'ASN-1' }, { fromLocationId: 'plant', toLocationId: 's9' }),
+        ev('p2', 'ship', t('09'), 'plant', [line('FIN-1', 6, 'CA', 60)], { ref_doc_type: 'ASN', ref_doc_number: 'ASN-2' }, { fromLocationId: 'plant', toLocationId: 's9' }),
+        ev('p3', 'receive', t('10'), 's9', [line('FIN-1', 10, 'CA', 100)], { ref_doc_type: 'ASN', ref_doc_number: 'ASN-1' }, { fromLocationId: 'plant', toLocationId: 's9' }),
+      ] satisfies CanonicalEvent[],
+    };
+  }
+
+  it('BFR-R1 / RA-R2.2: two shipments of one lot to one store and one receipt count both shipments once', () => {
+    const elm = holdsOf(partial()).find((l) => l.locationId === 's9');
+    expect(elm?.lines).toEqual([
+      {
+        tlc: 'FIN-1',
+        product: 'Caesar Kit 12 oz',
+        quantity: 16,
+        uom: 'CA',
+        lb: 160,
+        receivedAt: '2026-11-23T09:00:00-08:00',
+        shipFrom: 'Mirefield Plant',
+        refDocType: 'ASN',
+        refDocNumber: 'ASN-2; ASN-1',
+        via: 'receive_and_ship',
+        eventIds: ['p2', 'p3'],
+      },
+    ]);
+  });
+
+  it('BFR-R1 / FX-R6: scopeShrink lot-level pounds equal the summed store Hold List pounds', () => {
+    const ds = partial();
+    const s = scopeShrink(buildGraph(ds), 'PK-1');
+    if (!s.ok) throw new Error(s.error.message);
+    expect(s.value.lotLevel.lbs).toBe(160);
+    const stores = holdsOf(ds).filter((l) => l.type === 'store');
+    expect(roundLb(stores.reduce((sum, l) => sum + l.totals.lb, 0))).toBe(s.value.lotLevel.lbs);
+  });
+
+  it('BFR-R1 / RA-R2.4: an unmatched ship without pounds makes the line lb null', () => {
+    const ds = partial();
+    const events = ds.events.map((e) => (e.id === 'p2' ? { ...e, lots: [{ tlc: 'FIN-1', role: 'subject' as const, quantity: 6, uom: 'CA' }] } : e));
+    const elm = holdsOf({ ...ds, events }).find((l) => l.locationId === 's9');
+    expect(elm?.lines.map((l) => [l.quantity, l.lb])).toEqual([[16, null]]);
+  });
+
+  it('BFR-R1 / RA-R2.2: an unmatched ship in another unit gets its own line and via', () => {
+    const ds = partial();
+    const events = ds.events.map((e) => (e.id === 'p2' ? { ...e, lots: [line('FIN-1', 60, 'LB', 60)] } : e));
+    const elm = holdsOf({ ...ds, events }).find((l) => l.locationId === 's9');
+    expect(elm?.lines.map((l) => [l.uom, l.quantity, l.via, l.eventIds])).toEqual([
+      ['LB', 60, 'ship', ['p2']],
+      ['CA', 10, 'receive', ['p3']],
+    ]);
   });
 });

@@ -3,9 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { AnthropicProvider, extractionToEvents, FaxExtraction, overallConfidence, parseModelJson, SampleProvider, sniffMediaType, type ConfirmedFields } from './fax';
 import { sha256Hex } from './common';
 import { testDataset } from './testing/dataset';
+import { getSeedDataset } from '@lotzero/seed';
 
 const png = new Uint8Array(readFileSync(new URL('../../../samples/fax_coa_synthetic.png', import.meta.url)));
 const ds = testDataset();
+// BFR-R2 / FAX-R2.1: TLC Source is stored as the source location's GLN (else its id), read from the dataset
+const marrow = ds.locations.find((l) => l.name === 'Marrow Field');
+const marrowGln = marrow?.gln || marrow?.id;
 
 async function sampleFields(): Promise<ConfirmedFields> {
   const r = await new SampleProvider().extract({ bytes: png, mediaType: 'image/png' });
@@ -81,10 +85,29 @@ describe('extractionToEvents', () => {
     const [cool, ship] = r.value.delta.events;
     expect(cool).toMatchObject({ cteType: 'cool', locationId: 'loc-coldharbour-cooling', eventTime: '2026-11-23T21:05:00-08:00', sourceFormat: 'fax' });
     expect(cool?.lots[0]).toMatchObject({ tlc: 'TLC-ROM-0412', quantity: 4200, quantityLb: 4200 });
-    expect(cool?.kdes).toMatchObject({ cooling_date: '2026-11-23', harvest_date: '2026-11-23', field_name: 'Marrow Field, Block 7', tlc_source: 'Marrow Field' });
+    expect(cool?.kdes).toMatchObject({ cooling_date: '2026-11-23', harvest_date: '2026-11-23', field_name: 'Marrow Field, Block 7', tlc_source: marrowGln });
     expect(ship).toMatchObject({ cteType: 'ship', fromLocationId: 'loc-coldharbour-cooling', toLocationId: 'loc-hollow-creek-plant-1', eventTime: '2026-11-24T00:00:00-08:00' });
     expect(ship?.kdes).toMatchObject({ ref_doc_type: 'BOL', ref_doc_number: 'BOL-CH-22O417' });
     expect(r.value.delta.lots).toEqual([]);
+  });
+  it('BFR-R2 / FAX-R2.1: every event of the page stores TLC Source as the Marrow Field GLN, never its name', async () => {
+    const r = extractionToEvents(await sampleFields(), ctx);
+    if (!r.ok) throw new Error(r.error.message);
+    expect(marrowGln).toBeDefined();
+    expect(marrowGln).not.toBe('Marrow Field');
+    const sources = r.value.delta.events.map((e) => e.kdes.tlc_source).filter((v) => v !== undefined);
+    expect(sources.length).toBeGreaterThan(0);
+    for (const v of sources) expect(v).toBe(marrowGln);
+  });
+  it('BFR-R2 / FAX-R2.1, FX-R1.2: on the seed dataset TLC Source is the Marrow Field GLN', async () => {
+    const seed = getSeedDataset();
+    const gln = seed.locations.find((l) => l.name === 'Marrow Field')?.gln;
+    expect(gln).toMatch(/^\d{13}$/);
+    const r = extractionToEvents(await sampleFields(), { ...ctx, dataset: seed });
+    if (!r.ok) throw new Error(r.error.message);
+    const sources = r.value.delta.events.map((e) => e.kdes.tlc_source).filter((v) => v !== undefined);
+    expect(sources.length).toBeGreaterThan(0);
+    for (const v of sources) expect(v).toBe(gln);
   });
   it('FAX-R2: confirming the same page in two jobs yields the same event ids (idempotent merge)', async () => {
     const a = extractionToEvents(await sampleFields(), ctx);

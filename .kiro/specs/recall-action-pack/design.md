@@ -89,7 +89,7 @@ sequenceDiagram
 | Decision | Alternatives | Why |
 |----------|--------------|-----|
 | `holdLists(trace, ds)` takes the engine's `TraceResult` (only `lots` and `locations`) and never walks the graph itself. | Take the graph and call `forward`. | Product rule 1: the engine decides scope. Taking the trace result makes "no location the trace did not mark" true by construction, and the property tests still check it. |
-| Counted Events decided per (location, lot), then split by Unit of Measure. | Decide receive vs ship per (location, lot, unit). | Matches `scopeShrink` (FX-R6) and Assumption 2. Per-unit choice could mix a receive in `CA` with a ship in `LB` for the same delivery and double count. |
+| Counted lines decided per shipment (BFR-R1, `countedLines` in `receipts.ts`): every receive, plus every ship that no receive matches on (TLC, ship-from, trimmed reference document number), paired one-to-one in time order; then split by Unit of Measure. | Decide receive vs ship per (location, lot), or per (location, lot, unit). | Shared with `scopeShrink` (FX-R6) and Assumption 2. Per (location, lot) dropped a second, unreceived shipment of the same lot (BFR-R1). Units are not in the match key, so a receive in `CA` and a ship in `LB` for the same delivery still count once. |
 | Pounds summed from `quantityLb`; unknown when any counted line lacks it. | Convert `quantity` with `toPounds` and the product master. | One conversion path (ingest, `core/units.ts`). RA-R2.4 forbids estimated pounds. |
 | Pure `holdRows` (strings) between `holdLists` and `toHoldListsCsv`. | Format inside the CSV writer. | Mirrors `buildRows` / `toCsv`. The round-trip property compares parsed records with `holdRows` output without re-deriving formatting. |
 | Reuse the CSV line function by exporting `csvLine` from `csv.ts` (not from `index.ts`). | Copy the quoting code. | One RFC 4180 framing for both CSVs. `toCsv` output stays byte-identical (golden test). |
@@ -126,7 +126,7 @@ Algorithm (all comparisons with `cmp` from `rows.ts`, times with `Date.parse`):
    - `e.cteType === 'ship'` and `e.toLocationId` defined → target `e.toLocationId`, via `ship`;
    - otherwise skip. Skip unless the target is in `H`.
    The line is appended to `acc[target][l.tlc][via]` as `{ event: e, line: l }`.
-4. **Counted Events** per (location, TLC): the `receive` entries when there is at least one, else the `ship` entries (Assumption 2, RA-R2.2).
+4. **Counted Events** per shipment (BFR-R1, `countedLines` in `receipts.ts`): every `receive` entry, plus every `ship` entry that no `receive` entry matches on (TLC, target, ship-from, trimmed `ref_doc_number`), paired one-to-one in time order. Ship-from is `e.fromLocationId ?? e.locationId` for a ship and `e.fromLocationId` for a receive; units are not part of the match (Assumption 2, RA-R2.2).
 5. **Hold Lines.** Group the counted entries by `l.uom`. Per group:
    - `quantity` = sum of `l.quantity` in step-3 order;
    - `lb` = `roundLb(Σ l.quantityLb)` when every line has `quantityLb`, else `null` (RA-R2.4);
@@ -371,8 +371,8 @@ export const HoldLine = z.object({
   shipFrom: z.string(),
   refDocType: z.string(),
   refDocNumber: z.string(),
-  /** which event type the quantity came from (Assumption 2) */
-  via: z.enum(['receive', 'ship']),
+  /** which event types the quantity came from (BFR-R1) */
+  via: z.enum(['receive', 'ship', 'receive_and_ship']),
   eventIds: z.array(z.string()).min(1),
 });
 

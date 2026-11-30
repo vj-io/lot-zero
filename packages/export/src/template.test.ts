@@ -152,3 +152,36 @@ describe('buildTemplateSheets on six CTEs (FXT-R3)', () => {
     for (const s of sheets) for (const r of s.rows) for (const c of r) expect(c).not.toContain('N/A');
   });
 });
+
+describe('BFR-R3: a blank date KDE falls back to the event day (FXT-R4.1, TE-R4)', () => {
+  const at = '2026-11-03T06:10:00-08:00';
+  const cases = [
+    ['Harvesting', 'e1', 'harvest_date'],
+    ['Cooling', 'e2', 'cooling_date'],
+    ['Initial Packing', 'e3', 'pack_date'],
+  ] as const;
+  for (const blank of ['', '  ']) {
+    for (const [name, id, kde] of cases) {
+      it(`BFR-R3 / FXT-R4.1: ${name} with ${kde} = ${JSON.stringify(blank)} writes the event day 11/03/2026`, () => {
+        const ds = dataset();
+        for (const e of ds.events) {
+          if (e.id !== id) continue;
+          e.eventTime = at;
+          e.kdes[kde] = blank;
+        }
+        const s = buildTemplateSheets(sixCteTrace, ds).find((x) => x.name === name);
+        const col = TEMPLATE_COLUMN_IDS[name].indexOf('date');
+        expect(col).toBeGreaterThanOrEqual(0);
+        expect(s?.rows.length).toBeGreaterThan(0);
+        for (const r of s?.rows ?? []) expect(r[col]).toBe('11/03/2026');
+      });
+    }
+  }
+
+  it('BFR-R3 preservation / FXT-R4.2: a non-blank KDE is still used as given', () => {
+    const ds = dataset();
+    for (const e of ds.events) if (e.id === 'e1') e.eventTime = at;
+    const s = buildTemplateSheets(sixCteTrace, ds).find((x) => x.name === 'Harvesting');
+    expect(s?.rows[0]?.[TEMPLATE_COLUMN_IDS.Harvesting.indexOf('date')]).toBe('11/20/2026');
+  });
+});

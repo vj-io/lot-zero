@@ -4,6 +4,7 @@ import { testDataset } from '../../../../../../packages/ingest/src/testing/datas
 
 vi.mock('@/lib/server/dataset', () => ({ loadDataset: () => ({ ds: testDataset() }) }));
 import { POST } from './route';
+import { POST as DEMO } from '../chat/demo/route';
 
 const f = (value: string, confidence = 0.95, edited = false) => ({ value, confidence, edited });
 const fields = () => ({
@@ -69,6 +70,22 @@ describe('POST /api/ingest/confirm kind: chat (CHAT-R9)', () => {
     expect(j.lots.filter((l: { isOrphan: boolean }) => !l.isOrphan).map((l: { tlc: string }) => l.tlc).sort()).toEqual(['TLC-CSK-1129', 'TLC-SRM-1129']);
     expect(j.warnings.join(' ')).toContain('TLC-ROM-8031'); // not in the test dataset: an orphan input
     expect(Object.keys(j).sort()).toEqual(['events', 'jobId', 'locations', 'lots', 'warnings']);
+  });
+  it('BFR-R4 / CHAT-R8.2, CHAT-R9.4, product rule 2: only confirm with explicit fields creates the event; the demo extraction alone does not', async () => {
+    const demo = await DEMO(new Request('http://x/api/ingest/chat/demo', { method: 'POST', headers: { 'x-forwarded-for': '9.9.9.7' }, body: JSON.stringify({ text: SAMPLE_BATCH_CARD }) }));
+    const pending = await demo.json();
+    expect(pending).not.toHaveProperty('events');
+    // the pending extraction posted as-is (no confirmed fields, no lots, no cteChoice) is refused
+    const asIs = await call({ ...pending, kind: 'chat', documentType: 'batch_card' });
+    expect(asIs.status).toBe(400);
+    expect(await asIs.json()).not.toHaveProperty('events');
+    // with the explicit confirmed fields and lots it gives one Transformation, TLC Source = GLN, else id (BFR-R2)
+    const res = await chat({ jobId: pending.jobId });
+    expect(res.status).toBe(200);
+    const j = await res.json();
+    expect(j.events).toHaveLength(1);
+    const plant = testDataset().locations.find((l) => l.id === 'loc-hollow-creek-plant-1');
+    expect(j.events[0].kdes.tlc_source).toBe(plant?.gln || plant?.id);
   });
   it('CHAT-R9.2: a document type other than batch_card is 400 MISSING_FIELD', async () => {
     const res = await chat({ documentType: 'coa' });

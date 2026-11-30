@@ -39,6 +39,33 @@ test('CHAT-R10.3, R10.5, R10.6: send, review, confirm, see it on the map', async
   await traceLoaded(page);
 });
 
+test('BFR-R4 / CHAT-R10.6, product rule 2: the session gains the chat event only after Confirm', async ({ page }) => {
+  // SESSION_KEY in lib/ui/session.ts
+  const sessionTlcs = () =>
+    page.evaluate(() => {
+      const raw = localStorage.getItem('lotzero.session.v1');
+      if (!raw) return [] as string[];
+      const s = JSON.parse(raw) as { events?: { lots?: { tlc: string }[] }[] };
+      return (s.events ?? []).flatMap((e) => (e.lots ?? []).map((l) => l.tlc));
+    });
+  const region = await open(page);
+  await send(region);
+  const review = region.getByTestId('chat-review');
+  await expect(review).toBeVisible();
+  for (const tlc of LOTS) expect(await sessionTlcs()).not.toContain(tlc);
+
+  const confirmed = page.waitForResponse((r) => r.url().endsWith('/api/ingest/confirm') && r.request().method() === 'POST');
+  await review.getByRole('button', { name: 'Confirm batch and add' }).click();
+  const body = (await (await confirmed).json()) as { events: { id: string }[] };
+  await expect(region.getByRole('status')).toBeVisible();
+  await expect.poll(sessionTlcs).toEqual(expect.arrayContaining(LOTS));
+  const ids = await page.evaluate(() => {
+    const raw = localStorage.getItem('lotzero.session.v1');
+    return raw ? ((JSON.parse(raw) as { events?: { id: string }[] }).events ?? []).map((e) => e.id) : [];
+  });
+  expect(ids).toEqual(body.events.map((e) => e.id));
+});
+
 test('CHAT-R10.4: an edited value is marked and a bad value shows an alert that keeps the edit', async ({ page }) => {
   const region = await open(page);
   await send(region);
