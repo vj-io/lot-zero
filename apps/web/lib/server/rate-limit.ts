@@ -5,12 +5,14 @@ const windows = new Map<string, { start: number; count: number }>(); // insertio
 const MAX_WINDOWS = 10_000;
 
 /**
- * The caller's IP: `x-real-ip` when a proxy sets it, else the last `x-forwarded-for` hop (the one the platform's
- * proxy appended; earlier hops are client-supplied and can be rotated freely), else 'local'.
+ * The caller's IP. Production runs on Render behind Cloudflare, which overwrites `cf-connecting-ip` with the real
+ * client address; `x-real-ip` is passed through from the client there (verified on the live service 2026-11-30:
+ * rotating it bypassed every limit), so it is never trusted. Fallback: the last `x-forwarded-for` hop (the one the
+ * platform's proxy appended; earlier hops are client-supplied), else 'local'.
  */
 export function clientIp(req: Request): string {
-  const real = req.headers.get('x-real-ip')?.trim();
-  if (real) return real;
+  const cf = req.headers.get('cf-connecting-ip')?.trim();
+  if (cf) return cf;
   return req.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() || 'local';
 }
 

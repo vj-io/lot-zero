@@ -4,10 +4,11 @@ import { clientIp } from './rate-limit';
 const req = (headers: Record<string, string>) => new Request('http://test/x', { headers });
 
 describe('rate limiter (review L1)', () => {
-  it('client IP: x-real-ip first, else the last x-forwarded-for hop (the one the proxy appended), else local', () => {
+  it('client IP: cf-connecting-ip first, never x-real-ip, else the last x-forwarded-for hop, else local', () => {
     expect(clientIp(req({ 'x-forwarded-for': '6.6.6.6, 10.0.0.1, 203.0.113.9' }))).toBe('203.0.113.9');
     expect(clientIp(req({ 'x-forwarded-for': '203.0.113.9' }))).toBe('203.0.113.9');
-    expect(clientIp(req({ 'x-real-ip': '198.51.100.4', 'x-forwarded-for': '6.6.6.6, 203.0.113.9' }))).toBe('198.51.100.4');
+    expect(clientIp(req({ 'cf-connecting-ip': '198.51.100.4', 'x-forwarded-for': '6.6.6.6, 203.0.113.9' }))).toBe('198.51.100.4');
+    expect(clientIp(req({ 'x-real-ip': '6.6.6.6', 'x-forwarded-for': '6.6.6.6, 203.0.113.9' }))).toBe('203.0.113.9');
     expect(clientIp(req({ 'x-forwarded-for': ' , ' }))).toBe('local');
     expect(clientIp(req({}))).toBe('local');
   });
@@ -23,7 +24,7 @@ describe('rate limiter (review L1)', () => {
     vi.resetModules();
     const { rateLimit } = await import('./rate-limit');
     const MAX_WINDOWS = 10_000; // the table size in rate-limit.ts
-    const hit = (ip: string) => rateLimit(req({ 'x-real-ip': ip }), 'evict', 1)?.status ?? 200;
+    const hit = (ip: string) => rateLimit(req({ 'cf-connecting-ip': ip }), 'evict', 1)?.status ?? 200;
     for (let i = 0; i < MAX_WINDOWS - 1; i++) hit(`10.1.${i >> 8}.${i & 255}`);
     expect(hit('victim')).toBe(200);
     expect(hit('victim')).toBe(429); // positive control: limited before the table fills
@@ -37,7 +38,7 @@ describe('rate limiter (review L1)', () => {
     const { rateLimit } = await import('./rate-limit');
     vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-11-30T10:00:00Z') });
     try {
-      const hit = (ip: string) => rateLimit(req({ 'x-real-ip': ip }), 'restart', 1)?.status ?? 200;
+      const hit = (ip: string) => rateLimit(req({ 'cf-connecting-ip': ip }), 'restart', 1)?.status ?? 200;
       hit('early'); // first window in the table
       for (let i = 0; i < 10_000 - 1; i++) hit(`10.2.${i >> 8}.${i & 255}`);
       vi.setSystemTime(Date.now() + 61_000);
