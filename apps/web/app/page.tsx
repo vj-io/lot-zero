@@ -15,6 +15,9 @@ export default function Home() {
           <h1 id="hero-title" className="brass mt-6 text-[2.75rem] font-semibold leading-[1.05] tracking-[0.01em] md:text-[4rem]">
             The FDA just called. You have 24 hours.
           </h1>
+          <p className="mt-6 max-w-[48ch] text-lg" data-testid="hero-lede">
+            LOT ZERO traces one contaminated lot from the farm to every store, using the ship notices, faxes, spreadsheets and chat messages you already have, and writes the FDA&apos;s 24-hour spreadsheet.
+          </p>
           <div className="mt-10 flex flex-col items-start gap-4">
             <Link href="/seance" className="btn btn-primary min-h-14 px-6 text-lg">
               <span className="themed-only flex flex-col items-start leading-tight">

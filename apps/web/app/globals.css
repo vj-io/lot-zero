@@ -78,6 +78,13 @@
 }
 
 @layer base {
+  /* the header is sticky from 1024 px (one row, 61 px); below that it wraps onto 2-3 rows and scrolls away.
+     In-page targets keep clear of it (BFD-R8). */
+  @media (min-width: 1024px) {
+    html {
+      scroll-padding-top: 5rem;
+    }
+  }
   html {
     background: var(--bg);
     color: var(--text);
@@ -120,6 +127,12 @@
   }
   :root:not([data-theme="lights"]) .lights-only {
     display: none !important;
+  }
+
+  /* the Lights On toggle's state word: generated content, so the button's text and its fixed name stay "Lights On" (BFD-R7) */
+  .lights-state::after {
+    content: ": " attr(data-state);
+    font-weight: 500;
   }
 
   /* ---- copperplate accents (haunted only) ---- */

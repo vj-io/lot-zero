@@ -1,14 +1,26 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import type { ExportFile } from './api';
 
 // The Doom Clock (UI-R4): one module-level store so the FDA request keeps counting while the user
 // visits Intake or Radar and comes back. All times are performance.now() readings in this tab.
+// BFD-R1: the store belongs to one key (lot code + session version). A different key resets it, and the
+// export files live here with the clock, so coming back to the same lot and session shows the downloads.
 
 export const DEADLINE_MS = 24 * 60 * 60 * 1000;
 
 export type ClockPhase = 'idle' | 'running' | 'frozen';
+/** One finished export file and the object URL its download link uses. */
+export interface ClockFile {
+  file: ExportFile;
+  url: string;
+}
 export interface ClockState {
+  /** the lot and session this clock belongs to; null before the first bind */
+  key: string | null;
+  /** the export files of the frozen request; their object URLs are revoked on replace, key change and reset */
+  files: ClockFile[];
   phase: ClockPhase;
   startedAt: number | null;
   frozenAt: number | null;
@@ -17,8 +29,8 @@ export interface ClockState {
   serverMs: number | undefined;
 }
 
-const IDLE: ClockState = { phase: 'idle', startedAt: null, frozenAt: null, now: 0, serverMs: undefined };
-let state: ClockState = IDLE;
+export const IDLE_CLOCK: ClockState = { key: null, files: [], phase: 'idle', startedAt: null, frozenAt: null, now: 0, serverMs: undefined };
+let state: ClockState = IDLE_CLOCK;
 let timer: ReturnType<typeof setInterval> | undefined;
 const listeners = new Set<() => void>();
 
@@ -32,13 +44,41 @@ function stopTimer() {
   timer = undefined;
 }
 
+function revokeAll(files: ClockFile[]) {
+  for (const f of files) URL.revokeObjectURL(f.url);
+}
+
+export function getClock(): ClockState {
+  return state;
+}
+
 /** The FDA request arrives: count down from 24:00:00. No-op while already running or frozen. */
 export function startClock(): void {
   if (state.phase !== 'idle') return;
   const t = performance.now();
-  set({ phase: 'running', startedAt: t, frozenAt: null, now: t, serverMs: undefined });
+  set({ ...state, phase: 'running', startedAt: t, frozenAt: null, now: t, serverMs: undefined });
   stopTimer();
   timer = setInterval(() => set({ ...state, now: performance.now() }), 250);
+}
+
+/**
+ * Tie the clock to a lot and session (BFD-R1 / UI-R4). A different key resets it to idle for that key;
+ * the clock then starts only once the trace has loaded, so a lot that does not exist never gets a clock.
+ * The same key again changes nothing: a running clock keeps counting and a frozen one keeps its files.
+ */
+export function bindClock(key: string, loaded: boolean): void {
+  if (state.key !== key) {
+    stopTimer();
+    revokeAll(state.files);
+    set({ ...IDLE_CLOCK, key });
+  }
+  if (loaded) startClock();
+}
+
+/** Keep the export files with the clock. The previous files' object URLs are revoked. */
+export function setClockFiles(files: ClockFile[]): void {
+  revokeAll(state.files);
+  set({ ...state, files });
 }
 
 /** Export finished: freeze and keep the measured elapsed time. */
@@ -51,7 +91,15 @@ export function freezeClock(serverMs: number | undefined): void {
 
 export function resetClock(): void {
   stopTimer();
-  set(IDLE);
+  revokeAll(state.files);
+  set(IDLE_CLOCK);
+}
+
+/** A new FDA request for the same lot and session: reset, then count again from 24:00:00. */
+export function restartClock(): void {
+  const key = state.key;
+  resetClock();
+  if (key !== null) bindClock(key, true);
 }
 
 export function elapsedMs(s: ClockState): number {
@@ -83,5 +131,5 @@ function subscribe(fn: () => void) {
 }
 
 export function useClock(): ClockState {
-  return useSyncExternalStore(subscribe, () => state, () => IDLE);
+  return useSyncExternalStore(subscribe, () => state, () => IDLE_CLOCK);
 }

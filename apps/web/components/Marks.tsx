@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react';
 import type { CanonicalEvent, EdgeProvenance, MapEdge, SourceFormat } from '@lotzero/core';
+import { GLOSSARY, type GlossaryKey } from '@/lib/ui/glossary';
 
 // Small shared marks: themed/plain terms, plate labels, status marks and source tags.
 
@@ -25,6 +27,11 @@ export function Plate({ children }: { children: string }) {
       {children}
     </p>
   );
+}
+
+/** A term with its plain-language explanation as a tooltip (BFD-R6 / UI-R3). */
+export function Abbr({ term, children }: { term: GlossaryKey; children?: ReactNode }) {
+  return <abbr title={GLOSSARY[term]}>{children ?? term}</abbr>;
 }
 
 export const DISCLAIMER = 'Demonstration software with synthetic data. Not legal or regulatory advice.';

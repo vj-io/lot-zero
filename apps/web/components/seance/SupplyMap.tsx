@@ -17,7 +17,7 @@ import {
 import '@xyflow/react/dist/base.css';
 import type { DisplayEdge, DisplayGraph, DisplayNode } from '@/lib/ui/graph';
 import { TIER_MS } from '@/lib/ui/hooks';
-import { locationPounds } from '@/lib/ui/format';
+import { locationPounds, outExceedsIn } from '@/lib/ui/format';
 import { edgeChips, FORMAT_LABEL, type EdgeTag } from '../Marks';
 
 // The Haunted Map (UI-R2): @xyflow/react with a fixed tiered layout. Nodes are buttons (one tab stop
@@ -134,10 +134,15 @@ function LocationNode({ data }: NodeProps<LocationNodeT>) {
           <StatusLine d={d} />
           {d.state !== 'neutral' && !isStore && n.quantityLb > 0 && (
             <span className={`mono text-[14px] text-muted ${spreadClass(ctx, d.rank, 'spread-cut')}`} style={NODE_DELAY}>
-              {locationPounds(n)}
+              {n.type === 'dc' ? `${locationPounds(n)} received here` : locationPounds(n)}
             </span>
           )}
         </span>
+        {d.state !== 'neutral' && !isStore && outExceedsIn(n) && (
+          <span className={`block text-[14px] text-muted ${spreadClass(ctx, d.rank, 'spread-cut')}`} style={NODE_DELAY}>
+            Kits include other ingredients
+          </span>
+        )}
       </button>
       {fresh && (
         <span className="tag tag-new absolute -top-3 right-2">New · {fresh.join('/')}</span>
@@ -226,6 +231,19 @@ function EdgeCard({ d, names, edgeTags }: { d: DisplayEdge; names: ReadonlyMap<s
   );
 }
 
+/** Fit padding as a share of the frame: a plain number would be read as pixels (@xyflow/system), which left nodes flush with the frame. */
+const FIT_PADDING = '4%';
+/** With a store group open the fit does not shrink below this: the user pans instead of reading 4 px labels (BFD-R8). */
+const MIN_READABLE_ZOOM = 0.6;
+const MIN_ZOOM = 0.2;
+
+/** React Flow's default descriptions offer to move and delete nodes and edges; neither works here. */
+const ARIA_LABELS = {
+  'node.a11yDescription.default': 'Press enter or space to select this location and show its details. Escape to cancel.',
+  'node.a11yDescription.keyboardDisabled': 'Locations are not moved or removed here. Use the button inside to show its details.',
+  'edge.a11yDescription.default': 'Press enter or space to select this route and show where its records came from. Escape to cancel.',
+};
+
 const nodeTypes = { location: LocationNode, storeGroup: StoreGroupNode };
 const edgeTypes = { flow: FlowEdge };
 
@@ -236,22 +254,27 @@ function edgeLabel(d: DisplayEdge, names: ReadonlyMap<string, string>): string {
   return `Shipments from ${names.get(d.source) ?? d.source} to ${names.get(d.target) ?? d.target}. ${status}${d.affectedTlcs.length ? `Traced lots: ${d.affectedTlcs.join(', ')}. ` : ''}Sources: ${formats || 'none recorded'}.`;
 }
 
-function FitOnChange({ fitKey, onFit }: { fitKey: string; onFit: (zoom: number) => void }) {
+function FitOnChange({ fitKey, minZoom, onFit }: { fitKey: string; minZoom: number; onFit: (zoom: number) => void }) {
   const { fitView, getZoom } = useReactFlow();
   useEffect(() => {
-    // fitView is queued until React Flow has processed the current nodes, so it sees their measured sizes
-    void fitView({ padding: 0.08, duration: 0 }).then(() => onFit(Math.round(getZoom() * 1000) / 1000));
-  }, [fitKey, fitView, getZoom, onFit]);
+    // fitView is queued until React Flow has processed the current nodes, so it sees their measured sizes;
+    // one animation frame lets React Flow's own resize observer update the frame size first
+    const id = requestAnimationFrame(() => void fitView({ padding: FIT_PADDING, minZoom, duration: 0 }).then(() => onFit(Math.round(getZoom() * 1000) / 1000)));
+    return () => cancelAnimationFrame(id);
+  }, [fitKey, minZoom, fitView, getZoom, onFit]);
   return null;
 }
 
 export interface SupplyMapProps extends MapContextValue {
   graph: DisplayGraph;
+  /** how many store groups are open: with any open, the fit keeps a readable zoom */
+  expandedCount: number;
   /** remounts the canvas so the spread replays for a new trace */
   spreadKey: string;
 }
 
-export default function SupplyMap({ graph, spreadKey, ...ctx }: SupplyMapProps) {
+export default function SupplyMap({ graph, spreadKey, expandedCount, ...ctx }: SupplyMapProps) {
+  const fitMinZoom = expandedCount > 0 ? MIN_READABLE_ZOOM : MIN_ZOOM;
   const names = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n.node?.name ?? `Stores served by ${n.group?.dcName ?? ''}`])), [graph.nodes]);
   const nodes = useMemo<(LocationNodeT | GroupNodeT)[]>(
     () => graph.nodes.map((d) => (d.kind === 'group' ? { id: d.id, type: 'storeGroup' as const, position: { x: d.x, y: d.y }, data: { d } } : { id: d.id, type: 'location' as const, position: { x: d.x, y: d.y }, data: { d } })),
@@ -299,7 +322,18 @@ export default function SupplyMap({ graph, spreadKey, ...ctx }: SupplyMapProps) 
   // A fit picks the zoom; the toggle is then resized for it, and the resize refits (fitZoom is in the key) so the
   // cards stay inside the panel. The size is clamped and only grows as the zoom falls, so this settles in a pass or two.
   const [fitZoom, setFitZoom] = useState(1);
-  const fitKey = `${graph.nodes.length}:${graph.edges.length}:${atZoom(fitZoom, TARGET_PX, TOGGLE_MAX_H)}`;
+  // the frame's own size is part of the key: a window resize changes it and the map refits (BFD-R8)
+  const [frame, setFrame] = useState('');
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => {
+      if (e) setFrame(`${Math.round(e.contentRect.width)}x${Math.round(e.contentRect.height)}`);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const fitKey = `${graph.nodes.length}:${graph.edges.length}:${atZoom(fitZoom, TARGET_PX, TOGGLE_MAX_H)}:${frame}`;
   return (
     <MapCtx.Provider value={ctx}>
       <BadgeCtx.Provider value={badges}>
@@ -314,8 +348,9 @@ export default function SupplyMap({ graph, spreadKey, ...ctx }: SupplyMapProps) 
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           fitView
-          fitViewOptions={{ padding: 0.08 }}
-          minZoom={0.2}
+          fitViewOptions={{ padding: FIT_PADDING, minZoom: fitMinZoom }}
+          ariaLabelConfig={ARIA_LABELS}
+          minZoom={MIN_ZOOM}
           maxZoom={1.6}
           nodesDraggable={false}
           nodesConnectable={false}
@@ -329,7 +364,7 @@ export default function SupplyMap({ graph, spreadKey, ...ctx }: SupplyMapProps) 
           onEdgeMouseLeave={() => setHover(null)}
         >
           <Controls showInteractive={false} position="bottom-right" orientation="horizontal" />
-          <FitOnChange fitKey={fitKey} onFit={setFitZoom} />
+          <FitOnChange fitKey={fitKey} minZoom={fitMinZoom} onFit={setFitZoom} />
         </ReactFlow>
       </ReactFlowProvider>
       </div>

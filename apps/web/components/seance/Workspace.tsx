@@ -4,12 +4,13 @@ import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { MapGraph, SessionData, TraceResult } from '@lotzero/core';
 import { getGaps, getHoldLists, getLots, getNetwork, getScope, getTrace, resetDemo } from '@/lib/ui/api';
-import { resetClock, startClock } from '@/lib/ui/clock';
+import { bindClock, restartClock } from '@/lib/ui/clock';
 import { buildDisplayGraph, groupId } from '@/lib/ui/graph';
 import { useApi, usePossession, useWide } from '@/lib/ui/hooks';
 import { getSession, resetSession, useSession } from '@/lib/ui/session';
 import { FORMAT_LABEL, LOW_CONFIDENCE, Plate, tagText, Term, type EdgeTag } from '../Marks';
 import { ExorcisePanel } from './ExorcisePanel';
+import { Guide } from './Guide';
 import { PullTable } from './PullTable';
 import { GhostCrewPanel } from '../crew/GhostCrewPanel';
 import { AffectedLots, AffectedTable, CountsStrip, DataGaps, edgeIdOfEvent, LotPicker, NodeDetail, ResetDemo, ScopeMeter, type LotOption } from './Panels';
@@ -91,9 +92,12 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
   const [fresh] = useState(() => freshSince(getSession()));
   const wide = useWide();
 
+  // BFD-R1 / BFD-R4: the clock belongs to one lot and session, and starts only once that trace has loaded
+  const clockKey = traceKey;
+  const traced = trace.status === 'ok';
   useEffect(() => {
-    startClock();
-  }, []);
+    bindClock(clockKey, traced);
+  }, [clockKey, traced]);
   useEffect(() => {
     writeSeen(session);
   }, [session]);
@@ -149,8 +153,7 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
     const res = await resetDemo();
     resetSession();
     writeSeen(null);
-    resetClock();
-    startClock();
+    restartClock();
     setExpanded(new Set());
     setSelectedId(null);
     pick(scenarioTlc);
@@ -166,6 +169,13 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
     return [...m.values()].sort((a, b) => a.tlc.localeCompare(b.tlc));
   }, [candidates, lotList, t]);
 
+  // product names for the SKU codes the scope text mentions, from the lot list
+  const skuNames = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const l of lotList ?? []) if (l.sku && !m.has(l.sku)) m.set(l.sku, l.productName);
+    return m;
+  }, [lotList]);
+
   const root = t?.lots.find((l) => l.side === 'root');
   const notFound = trace.status === 'error' && trace.error.code === 'NOT_FOUND';
 
@@ -177,7 +187,7 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
         </p>
       )}
       {notFound && (
-        <div role="alert" className="rounded-md border border-hairline bg-surface p-3">
+        <div role="alert" data-testid="trace-not-found" className="rounded-md border border-hairline bg-surface p-3">
           <p>
             No lot with the code <span className="mono">{tlc}</span> is in the demo records. Check the code, or choose a lot from the list.
           </p>
@@ -226,6 +236,7 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
           onSelect={select}
           onToggleGroup={toggleGroup}
           edgeTags={edgeTags}
+          expandedCount={expanded.size}
           newEdges={fresh.edges}
           newNodes={fresh.nodes}
         />
@@ -260,25 +271,44 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
     document.getElementById(`tab-${next}`)?.focus();
   };
 
+  const heading = (
+    <div>
+      <Plate>Plate II · The Possession</Plate>
+      <h1 className="display mt-1 text-3xl font-semibold md:text-4xl">
+        <Term themed="Possession" plain="Lot trace" />
+      </h1>
+      <p className="mt-1 text-lg">
+        <span className="mono">{tlc}</span>
+        {root && <span className="text-muted"> · {root.productName}</span>}
+      </p>
+    </div>
+  );
+
+  // BFD-R4: a lot that does not exist gets one clear state, no clock and none of the panels that need a trace
+  if (notFound) {
+    return (
+      <main id="main" className="mx-auto max-w-[1440px] px-4 pb-16 pt-6 md:px-6">
+        <div className="flex max-w-3xl flex-col gap-4">
+          {heading}
+          <LotPicker tlc={tlc} options={options} candidates={candidates} onPick={pick} />
+          {traceStatus}
+          <ResetDemo onReset={onReset} />
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main id="main" className="mx-auto max-w-[1440px] px-4 pb-16 pt-6 md:px-6">
       <div className="grid gap-6 lg:grid-cols-3 lg:grid-rows-[auto_1fr]">
         {/* clock: top-right from 1024 px, first above that column on narrower screens */}
         <div className="lg:col-start-3 lg:row-start-1">
-          <ExorcisePanel key={tlc} tlc={tlc} ready={trace.status === 'ok'} />
+          <ExorcisePanel key={tlc} tlc={tlc} clockKey={clockKey} ready={trace.status === 'ok'} />
         </div>
 
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-2 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-          <div>
-            <Plate>Plate II · The Possession</Plate>
-            <h1 className="display mt-1 text-3xl font-semibold md:text-4xl">
-              <Term themed="Possession" plain="Lot trace" />
-            </h1>
-            <p className="mt-1 text-lg">
-              <span className="mono">{tlc}</span>
-              {root && <span className="text-muted"> · {root.productName}</span>}
-            </p>
-          </div>
+          {heading}
+          <Guide />
           <LotPicker tlc={tlc} options={options} candidates={candidates} onPick={pick} />
           {traceStatus}
           <CountsStrip trace={trace} scope={scope} />
@@ -313,15 +343,15 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
               </div>
             </div>
           )}
-          <section aria-label="Who pulls what">
+          <section aria-labelledby="pull-title">
             <PullTable holds={holds} />
           </section>
           {/* Ghost Crew: agents that explain and audit the trace; the engine still decides what is affected */}
           <GhostCrewPanel key={tlc} tlc={tlc} session={session} />
         </div>
 
-        <div className="flex min-w-0 flex-col gap-4 md:grid md:grid-cols-2 md:items-start lg:col-start-3 lg:row-start-2 lg:flex">
-          <ScopeMeter scope={scope} />
+        <div className="flex min-w-0 flex-col gap-4 md:grid md:grid-cols-2 md:items-stretch lg:col-start-3 lg:row-start-2 lg:flex lg:items-stretch">
+          <ScopeMeter scope={scope} skuNames={skuNames} />
           <NodeDetail selectedId={selectedId} nodes={graphData?.nodes ?? []} edges={graphData?.edges ?? []} trace={t} sessionEvents={session?.events ?? []} onSelect={select} />
           {t && <AffectedLots trace={t} />}
           {t && <DataGaps trace={t} gaps={gaps} sessionEvents={session?.events ?? []} />}

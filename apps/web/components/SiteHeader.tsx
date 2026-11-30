@@ -15,7 +15,7 @@ const NAV = [
 export function SiteHeader() {
   const path = usePathname();
   return (
-    <header className="border-b border-hairline">
+    <header className="border-b border-hairline bg-bg lg:sticky lg:top-0 lg:z-40">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 md:px-6 lg:gap-x-6">
         <Link href="/" className="display flex min-h-11 items-center gap-2 text-lg tracking-[0.18em] text-text no-underline">
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22">
