@@ -25,7 +25,7 @@ async function checkExportCards(page: Page) {
   expect(rows).toBeGreaterThan(0);
   await expect(files.getByRole('listitem').filter({ hasText: 'FDA sortable spreadsheet · CSV' })).toContainText(`${rows.toLocaleString('en-US')} rows`);
   await expect(page.getByRole('timer')).toHaveAttribute('data-phase', 'frozen');
-  await expect(page.getByText(/(Exorcised|Exported) in \d/)).toBeVisible();
+  await expect(page.getByTestId('export-headline')).toHaveText(/files generated in \d/);
 }
 
 test.describe('UI-12 flow A', () => {

@@ -1,17 +1,22 @@
 import 'server-only';
 import { ScopeResult, type AgentName, type CrewEvent, type Dataset, type SessionData } from '@lotzero/core';
+import { holdLists } from '@lotzero/export';
 import { DataGapsResult, EpcisResult, FdaSheetResult, TraceSummary } from '@lotzero/mcp-server';
+import { formatLb, formatShrinkPct } from '@lotzero/trace/text';
 import type { z } from 'zod';
 import { loadDataset } from '@/lib/server/dataset';
 import {
   affectedSets,
+  coverViolation,
   factsBlock,
   factsUsed,
   HERALD_SYSTEM,
+  heraldCoverTemplate,
+  heraldDrafts,
   heraldFacts,
-  heraldTemplate,
+  heraldNoNotice,
   heraldViolation,
-  parseHeraldDraft,
+  parseCover,
   TRACER_SYSTEM,
   tracerFacts,
   tracerLists,
@@ -51,7 +56,8 @@ export interface RunDeps {
 }
 
 type Emit = (e: CrewEvent) => void;
-type Write = (agent: 'Tracer' | 'Herald', system: string, facts: unknown, template: () => string) => Promise<string>;
+/** `check` adds a rule of its own: a reason the model text must be replaced by the template (BFS-R10 cover note). */
+type Write = (agent: 'Tracer' | 'Herald', system: string, facts: unknown, template: () => string, check?: (text: string) => string | undefined) => Promise<string>;
 
 /** Minimal async queue so the parallel agents can interleave their events into one stream. */
 function channel<T>() {
@@ -83,6 +89,8 @@ function channel<T>() {
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** "16.36 ms", "1.2 s": an engine timing as measured, to two decimals. */
+const formatMs = (ms: number) => (ms < 1000 ? `${Math.round(ms * 100) / 100} ms` : `${(ms / 1000).toFixed(2)} s`);
 
 function parse<S extends z.ZodType>(schema: S, data: unknown, what: string): z.infer<S> {
   const r = schema.safeParse(data);
@@ -141,7 +149,7 @@ async function investigate(tlc: string, session: SessionData | undefined, deps: 
   const templated = new Map<AgentName, string>();
   const budget = deps.budget ?? (() => takeModelCall());
   let turns = 0;
-  const write: Write = async (agent, system, facts, template) => {
+  const write: Write = async (agent, system, facts, template, check) => {
     if (!deps.model) return template();
     if (turns >= maxTurns) throw new AgentFailure(`Model-turn cap reached (${maxTurns} per investigation)`);
     if (signal.aborted) throw new AgentFailure('Investigation cancelled');
@@ -157,7 +165,7 @@ async function investigate(tlc: string, session: SessionData | undefined, deps: 
       throw new AgentFailure(`${agent} model call failed: ${message(e)}`);
     }
     const fallback = template();
-    const problem = modelTextProblem(c.text, { facts, template: fallback, maxChars: MAX_TEXT_CHARS[agent] });
+    const problem = modelTextProblem(c.text, { facts, template: fallback, maxChars: MAX_TEXT_CHARS[agent] }) ?? check?.(c.text);
     if (!problem) {
       served.add(c.model);
       return c.text;
@@ -176,8 +184,9 @@ async function investigate(tlc: string, session: SessionData | undefined, deps: 
   try {
     const tracer = await runTracer(tlc, tools, emit, write);
     if (tracer.trace) {
-      const [, herald, auditor] = await Promise.all([runScribe(tlc, tools, emit), runHerald(tracer.trace, emit, write), runAuditor(tlc, tools, emit)]);
-      const texts = [tracer.state.narrative, herald.state.subject, herald.state.body, auditor.state.notes].filter((x): x is string => typeof x === 'string');
+      const [, herald, auditor] = await Promise.all([runScribe(tlc, tools, emit), runHerald(tracer.trace, ds, emit, write), runAuditor(tlc, tools, emit)]);
+      const drafts = herald.state.drafts ?? [];
+      const texts = [tracer.state.narrative, ...drafts.flatMap((d) => [d.subject, d.body]), auditor.state.notes].filter((x): x is string => typeof x === 'string');
       const ungrounded = ungroundedMentions(texts, stringsIn(tools.results), ds.locations.map((l) => l.name));
       const { affectedLots: tl, affectedLocations: tloc } = tracer.state;
       const { affectedLots: al, affectedLocations: aloc } = auditor.state;
@@ -200,7 +209,8 @@ async function runTracer(tlc: string, tools: ToolRecorder, emit: Emit, write: Wr
       TraceSummary,
       await tools.call('Tracer', 'trace_lot', { tlc, direction: 'both' }, (d) => {
         const s = d as TraceSummary;
-        return `${s.lots.length} lots, ${s.locations.length} locations, engine ${s.durationMs} ms`;
+        // BFS-R7 / 2.18: this is the Tracer's own fresh engine call over MCP (cold or warm), not the page's trace request
+        return `${s.lots.length} lots, ${s.locations.length} locations; the Tracer's own engine call took ${formatMs(s.durationMs)}, cold or warm`;
       }),
       'trace_lot result',
     );
@@ -228,17 +238,28 @@ async function runScribe(tlc: string, tools: ToolRecorder, emit: Emit) {
   });
 }
 
-async function runHerald(trace: TraceSummary, emit: Emit, write: Write) {
+/**
+ * BFS-R10: one draft hold request per Hold Location. The lists come from holdLists over the engine's trace (the same pure
+ * function the hold_lists tool wraps), called here by code; a model, if any, writes only the shared cover note.
+ */
+async function runHerald(trace: TraceSummary, ds: Dataset, emit: Emit, write: Write) {
   const state: Partial<HeraldOutput> = {};
   return runAgent('Herald', emit, state, async () => {
     const facts = heraldFacts(trace);
-    const template = heraldTemplate(facts);
-    const text = await write('Herald', HERALD_SYSTEM, facts, () => `Subject: ${template.subject}\n\n${template.body}`);
-    const draft = parseHeraldDraft(text, facts);
-    const violation = heraldViolation(draft.body);
+    const lists = holdLists(trace, ds);
+    const withLines = lists.filter((l) => l.lines.length > 0);
+    if (!withLines.length) {
+      Object.assign(state, { drafts: [], skippedLocations: lists.length, factsUsed: [] });
+      emit({ type: 'text', agent: 'Herald', delta: heraldNoNotice(facts) });
+      return;
+    }
+    const text = await write('Herald', HERALD_SYSTEM, facts, () => heraldCoverTemplate(facts), (t) => coverViolation(parseCover(t), facts));
+    const cover = parseCover(text);
+    const violation = heraldViolation(cover);
     if (violation) throw new AgentFailure(`Draft discarded: ${violation}`);
-    Object.assign(state, draft, { factsUsed: factsUsed(`${draft.subject}\n${draft.body}`, facts) });
-    emit({ type: 'text', agent: 'Herald', delta: `Subject: ${draft.subject}\n\n${draft.body}` });
+    const drafts = heraldDrafts(facts, lists, cover);
+    Object.assign(state, { drafts, skippedLocations: lists.length - drafts.length, factsUsed: factsUsed(drafts.map((d) => `${d.subject}\n${d.body}`).join('\n'), facts) });
+    drafts.forEach((d, i) => emit({ type: 'text', agent: 'Herald', delta: `${i ? '\n\n' : ''}Subject: ${d.subject}\n\n${d.body}` }));
   });
 }
 
@@ -247,11 +268,11 @@ async function runAuditor(tlc: string, tools: ToolRecorder, emit: Emit) {
   return runAgent('Auditor', emit, state, async () => {
     const t = parse(TraceSummary, await tools.call('Auditor', 'trace_lot', { tlc, direction: 'both' }, (d) => `${(d as TraceSummary).lots.length} lots (fresh trace)`), 'trace_lot result');
     Object.assign(state, affectedSets(t));
-    const s = parse(ScopeResult, await tools.call('Auditor', 'scope_shrink', { tlc }, (d) => `${(d as ScopeResult).shrinkPct.toFixed(1)}% smaller than a SKU recall`), 'scope_shrink result');
+    const s = parse(ScopeResult, await tools.call('Auditor', 'scope_shrink', { tlc }, (d) => `${formatShrinkPct((d as ScopeResult).shrinkPct)} smaller than a SKU recall`), 'scope_shrink result');
     const sets = affectedSets(t);
     state.notes =
       `Fresh trace: ${sets.affectedLots.length} affected lots at ${sets.affectedLocations.length} locations. ` +
-      `Lot-level recall: ${s.lotLevel.lbs} lb at ${s.lotLevel.stores} stores; SKU-level recall (±${s.windowDays} days): ${s.skuLevel.lbs} lb at ${s.skuLevel.stores} stores, ` +
-      `so the lot-level recall is ${s.shrinkPct.toFixed(1)}% fewer pounds.`;
+      `Lot-level recall: ${formatLb(s.lotLevel.lbs)} at ${s.lotLevel.stores} stores; SKU-level recall (±${s.windowDays} days): ${formatLb(s.skuLevel.lbs)} at ${s.skuLevel.stores} stores, ` +
+      `so the lot-level recall is ${formatShrinkPct(s.shrinkPct)} fewer pounds.`;
   });
 }

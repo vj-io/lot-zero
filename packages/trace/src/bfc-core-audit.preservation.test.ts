@@ -39,7 +39,10 @@ describe('BFC-R12 preservation: seed mass balance and data gaps (TE-R3.2)', () =
     expect(digest(massBalance(g, ds.lots.map((l) => l.tlc)))).toBe('19bb5f77bffe089e');
   });
   it('BFC-R12: the seed data gaps equal the unfixed values (TE-R3.2)', () => {
-    expect(digest(dataGaps(ds))).toBe('d5a4236644563085');
+    // BFS-R6 rewrote the gap sentences (no record ids, separators); every other field is pinned as on the unfixed code
+    // (structural digest computed on HEAD's engine; its full digest there was d5a4236644563085)
+    expect(digest(dataGaps(ds).map(({ message: _m, ...rest }) => rest))).toBe('2aeb21583a84f5e6');
+    expect(dataGaps(ds)).toHaveLength(54);
   });
   it('BFC-R12: a transform with inputs flags exactly when output exceeds input by more than the tolerance (TE-R3.2)', () => {
     const tf = (inLb: number, outLb: number): Dataset => ({
@@ -72,10 +75,12 @@ describe('BFC-R7 preservation: gaps for existing partners and unknown TLCs (GC-R
   it('BFC-R7: each seed partner keeps its gaps, a clean partner none (GC-R2.1)', () => {
     const per = ds.partners.map((p) => {
       const r = dataGaps(ds, p.id) as unknown;
-      return [p.id, Array.isArray(r) ? r : (r as { ok: boolean; value: unknown }).value];
+      const list = (Array.isArray(r) ? r : (r as { ok: boolean; value: unknown }).value) as { message: string }[];
+      // BFS-R6: messages reworded; every other field pinned (structural digest computed on HEAD's engine)
+      return [p.id, list.map(({ message: _m, ...rest }) => rest)];
     });
     expect(per.length).toBeGreaterThan(0);
-    expect(digest(per)).toBe('52ad07a05d98b741');
+    expect(digest(per)).toBe('ab92b81869e1e5fe');
   });
   it('BFC-R7: trace on an unknown TLC stays NOT_FOUND (TE-R4.2)', () => {
     expect(trace(g, 'TLC-NOPE-0000', 'both')).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });

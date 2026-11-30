@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: 'About' };
 const STEPS = [
   {
     title: 'Read the formats the supply chain still runs on',
-    body: 'An X12 856 advance ship notice is parsed segment by segment. A CSV export has its headers mapped to Key Data Elements, and a person confirms the mapping. A faxed certificate is read by a vision model, or by the bundled sample extraction when no model is configured, and a person confirms every field before it counts.',
+    body: 'An X12 856 advance ship notice is parsed segment by segment. A CSV export has its headers mapped to Key Data Elements, and a person confirms the mapping. A faxed certificate is read by a vision model, or by the bundled sample extraction when no model is configured, and a person confirms every field before it counts. A chat message with a photo of a batch card is read the same way and confirmed field by field.',
   },
   {
     title: 'Stitch them into one EPCIS graph',

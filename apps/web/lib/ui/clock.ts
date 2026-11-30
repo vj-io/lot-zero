@@ -27,9 +27,11 @@ export interface ClockState {
   now: number;
   /** slowest X-Generation-Ms of the export files, as reported by the server */
   serverMs: number | undefined;
+  /** from the Generate click to the last file arriving, measured in this browser (BFS-R4) */
+  exportMs: number | undefined;
 }
 
-export const IDLE_CLOCK: ClockState = { key: null, files: [], phase: 'idle', startedAt: null, frozenAt: null, now: 0, serverMs: undefined };
+export const IDLE_CLOCK: ClockState = { key: null, files: [], phase: 'idle', startedAt: null, frozenAt: null, now: 0, serverMs: undefined, exportMs: undefined };
 let state: ClockState = IDLE_CLOCK;
 let timer: ReturnType<typeof setInterval> | undefined;
 const listeners = new Set<() => void>();
@@ -56,7 +58,7 @@ export function getClock(): ClockState {
 export function startClock(): void {
   if (state.phase !== 'idle') return;
   const t = performance.now();
-  set({ ...state, phase: 'running', startedAt: t, frozenAt: null, now: t, serverMs: undefined });
+  set({ ...state, phase: 'running', startedAt: t, frozenAt: null, now: t, serverMs: undefined, exportMs: undefined });
   stopTimer();
   timer = setInterval(() => set({ ...state, now: performance.now() }), 250);
 }
@@ -81,12 +83,28 @@ export function setClockFiles(files: ClockFile[]): void {
   set({ ...state, files });
 }
 
-/** Export finished: freeze and keep the measured elapsed time. */
-export function freezeClock(serverMs: number | undefined): void {
+/** Export finished: freeze and keep the measured elapsed time, the server's generation time and the click-to-last-file time. */
+export function freezeClock(serverMs: number | undefined, exportMs?: number): void {
   if (state.phase !== 'running') return;
   stopTimer();
   const t = performance.now();
-  set({ ...state, phase: 'frozen', frozenAt: t, now: t, serverMs });
+  set({ ...state, phase: 'frozen', frozenAt: t, now: t, serverMs, exportMs });
+}
+
+const COUNT_WORD = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+
+/** "Six files generated", "One file generated" (BFS-R4). */
+export function filesGenerated(files: number): string {
+  return `${COUNT_WORD[files] ?? String(files)} ${files === 1 ? 'file' : 'files'} generated`;
+}
+
+/**
+ * BFS-R4: the export headline is the server's generation time of the files ("Six files generated in 216 ms"), never the
+ * time since the page loaded. With no server time reported, it names the files and invents no number.
+ */
+export function exportHeadline(files: number, serverMs: number | undefined): string {
+  const what = filesGenerated(files);
+  return serverMs === undefined ? what : `${what} in ${formatDuration(serverMs)}`;
 }
 
 export function resetClock(): void {

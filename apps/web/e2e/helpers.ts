@@ -44,6 +44,8 @@ export async function apiCounts(request: APIRequestContext, tlc = SCENARIO, sess
 }
 
 export async function shownCounts(page: Page) {
+  // BFS-R8: the scope (pounds) is requested once the trace has answered, so it can arrive a moment after the counts
+  await expect(page.getByTestId('count-pounds')).toHaveText(/lb$|^unavailable$|^—$/, { timeout: 30_000 });
   return {
     lots: (await page.getByTestId('count-lots').textContent())?.trim(),
     locations: (await page.getByTestId('count-locations').textContent())?.trim(),
@@ -79,4 +81,36 @@ export async function pageSession(page: Page): Promise<unknown> {
     const raw = localStorage.getItem('lotzero.session.v1');
     return raw ? (JSON.parse(raw) as unknown) : undefined;
   });
+}
+
+/** BFS-R1, BFS-R2: open the intake page and add the CSV store receiving log sample with its proposed mapping. */
+export async function addCsvSample(page: Page): Promise<void> {
+  await page.goto('/seance/intake');
+  await page.getByRole('button', { name: 'CSV store receiving log' }).click();
+  const csv = page.getByRole('region', { name: /CSV file/ });
+  const confirm = csv.getByRole('button', { name: /Confirm mapping/ });
+  await expect(confirm).toBeEnabled({ timeout: 30_000 });
+  await confirm.click();
+  await expect(csv.getByRole('status')).toContainText('Added to this browser');
+}
+
+/** BFS-R2, BFS-R3: add the X12 856, the faxed cooling record and the CSV samples, as a QA manager would from the intake page. */
+export async function addAllSamples(page: Page): Promise<void> {
+  await page.goto('/seance/intake');
+  await page.getByRole('button', { name: 'X12 856 advance ship notice' }).click();
+  const x12 = page.getByRole('region', { name: /X12 file/ });
+  await x12.getByRole('button', { name: /^Add \d+ events? to the trace$/ }).click({ timeout: 30_000 });
+  await expect(x12.getByRole('status')).toContainText('Added to this browser');
+  await page.getByRole('button', { name: 'Faxed cooling record' }).click();
+  const fax = page.getByRole('region', { name: /Fax or scan/ });
+  const confirmFax = fax.getByRole('button', { name: 'Confirm fields and add' });
+  await expect(confirmFax).toBeVisible({ timeout: 30_000 });
+  await confirmFax.click();
+  await expect(fax.getByRole('status')).toContainText('Added to this browser');
+  await page.getByRole('button', { name: 'CSV store receiving log' }).click();
+  const csv = page.getByRole('region', { name: /CSV file/ });
+  const confirm = csv.getByRole('button', { name: /Confirm mapping/ });
+  await expect(confirm).toBeEnabled({ timeout: 30_000 });
+  await confirm.click();
+  await expect(csv.getByRole('status')).toContainText('Added to this browser');
 }

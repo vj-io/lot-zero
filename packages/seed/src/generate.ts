@@ -293,6 +293,15 @@ class Generator {
     return rt;
   }
 
+  /**
+   * Field of a harvest. The block is always drawn, so the RNG stream (and every other generated value) is unchanged;
+   * Patient Zero is pinned to Block 7, the field the landing page and the faxed cooling record name (BFS-R3).
+   */
+  private fieldName(tlc: string): string {
+    const block = this.rng.int(1, 12);
+    return tlc === SCENARIO_TLC ? 'Block 7' : `Block ${block}`;
+  }
+
   harvest(tlc: string, sku: Sku, farm: string, lb: number, t: number): void {
     this.addLot(tlc, sku, t, farm);
     this.emit(
@@ -303,7 +312,7 @@ class Generator {
         lots: [this.lot(tlc, sku, 'subject', lb, 'LB')],
         kdes: {
           harvest_date: dateOf(Math.floor(t / DAY)),
-          field_name: `Block ${this.rng.int(1, 12)}`,
+          field_name: this.fieldName(tlc),
           ref_doc_type: 'Harvest Log',
           ref_doc_number: this.ref(`HL-${FARM_CODE[farm]}-${ymd(t)}-`, 2, 1),
         },

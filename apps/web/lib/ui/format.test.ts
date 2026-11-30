@@ -31,3 +31,19 @@ describe('outExceedsIn (BFD-R6 / UI-R2)', () => {
     expect(outExceedsIn({ inputLb: 4200 })).toBe(false);
   });
 });
+
+import { scopeProductPhrase } from './format';
+
+describe('scopeProductPhrase (BFS-R6)', () => {
+  const names = new Map([['CSK', 'Caesar Kit 12 oz'], ['GDK', 'Garden Kit 10 oz'], ['SRM', 'Shredded Romaine 2 lb']]);
+  it('BFS-R6 / 2.17: names the products when every code is known', () => {
+    expect(scopeProductPhrase(['CSK', 'GDK', 'SRM'], names)).toBe('every Caesar Kit 12 oz, Garden Kit 10 oz and Shredded Romaine 2 lb lot');
+    expect(scopeProductPhrase(['CSK'], names)).toBe('every Caesar Kit 12 oz lot');
+  });
+  it('BFS-R6 / 2.17: never shows a code-name fallback; plain wording until the names are known', () => {
+    expect(scopeProductPhrase(['CSK', 'GDK', 'SRM'], new Map())).toBe('every lot of the same products');
+    expect(scopeProductPhrase(['CSK', 'XYZ'], names)).toBe('every lot of the same products');
+    expect(scopeProductPhrase([], names)).toBe('every lot of the same products');
+    expect(scopeProductPhrase(['CSK', 'GDK'], new Map([['CSK', 'Caesar Kit 12 oz']]))).not.toMatch(/\b[A-Z]{3} products\b/);
+  });
+});

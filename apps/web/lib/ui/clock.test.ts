@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExportFile } from './api';
-import { bindClock, freezeClock, getClock, resetClock, setClockFiles } from './clock';
+import { bindClock, exportHeadline, freezeClock, getClock, resetClock, setClockFiles } from './clock';
 
 // BFD-R1 / UI-R4: the Doom Clock store is keyed to the lot code and the session version.
 
@@ -71,5 +71,29 @@ describe('clock store keyed to lot and session (BFD-R1 / UI-R4)', () => {
     resetClock();
     expect(revoke).toHaveBeenCalledWith('blob:3');
     expect(getClock().files).toEqual([]);
+  });
+});
+
+describe('BFS-R4 export headline measures the server, not the reader', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    resetClock();
+  });
+  afterEach(() => {
+    resetClock();
+    vi.useRealTimers();
+  });
+
+  it('BFS-R4 / 2.10: freezeClock keeps both the server generation time and the click-to-last-file time', () => {
+    bindClock('TLC-A|s1', true);
+    freezeClock(216, 1840);
+    expect(getClock()).toMatchObject({ phase: 'frozen', serverMs: 216, exportMs: 1840 });
+  });
+
+  it('BFS-R4 / 2.9: the headline is "Six files generated in X" from the server time, with no number when none was reported', () => {
+    expect(exportHeadline(6, 216)).toBe('Six files generated in 216 ms');
+    expect(exportHeadline(6, 1840)).toBe('Six files generated in 1.84 s');
+    expect(exportHeadline(6, undefined)).toBe('Six files generated');
+    expect(exportHeadline(1, 5)).toBe('One file generated in 5 ms');
   });
 });

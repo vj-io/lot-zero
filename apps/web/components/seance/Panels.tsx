@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Fragment, useEffect, useMemo, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import type { CanonicalEvent, DataGap, GapsResponse, MapEdge, MapNode, ScopeResult, TraceLocation, TraceResult } from '@lotzero/core';
 import type { Load } from '@/lib/ui/hooks';
-import { formatDay, formatInt, formatLb, locationPounds, outExceedsIn, plural } from '@/lib/ui/format';
+import { formatDay, formatInt, formatLb, formatShrinkPct, locationPounds, outExceedsIn, plural, scopeProductPhrase } from '@/lib/ui/format';
 import { Abbr, AffectedMark, FORMAT_LABEL, LOW_CONFIDENCE, provenanceText, SourceMark, SourceTag, tagText, Term, UncertainMark } from '../Marks';
 
 // Workspace panels: counts strip, scope meter, table twin, detail panel, affected list + data
@@ -30,8 +30,9 @@ export function CountsStrip({ trace, scope }: { trace: Load<TraceResult>; scope:
     { label: 'Affected locations', value: t ? formatInt(t.locations.filter((l) => isAffected(l.side)).length) : none, testId: 'count-locations' },
     { label: 'Stores', value: t ? formatInt(t.locations.filter((l) => isAffected(l.side) && l.type === 'store').length) : none, testId: 'count-stores' },
     {
-      label: 'Pounds in lot-level scope',
-      value: scope.status === 'ok' ? formatLb(scope.data.lotLevel.lbs) : scope.status === 'error' ? 'unavailable' : '…',
+      // scopeShrink counts the pounds at stores only; Who pulls what also lists DCs (BFS-R2)
+      label: 'Pounds at stores in lot-level scope',
+      value: scope.status === 'ok' ? formatLb(scope.data.lotLevel.lbs) : scope.status === 'error' ? 'unavailable' : none,
       testId: 'count-pounds',
     },
   ];
@@ -73,17 +74,14 @@ export function ScopeMeter({ scope, skuNames }: { scope: Load<ScopeResult> & { r
 
 function ScopeBars({ s, skuNames }: { s: ScopeResult; skuNames: ReadonlyMap<string, string> }) {
   const lotPct = s.skuLevel.lbs > 0 ? Math.min(100, (s.lotLevel.lbs / s.skuLevel.lbs) * 100) : 0;
-  // product names in plain words, from the lot list; a code with no known product stays as its code
-  const names = s.skus.map((c) => skuNames.get(c) ?? `${c} products`);
-  const skus = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}` : (names[0] ?? '');
   return (
     <>
       <p className="mt-1 text-sm text-muted">
-        Compared with recalling every {skus ? `${skus} lot` : 'lot of the same products'} shipped in the same {s.windowDays} days, whichever lot it belongs to.
+        Compared with recalling {scopeProductPhrase(s.skus, skuNames)} shipped in the same {s.windowDays} days, whichever lot it belongs to.
       </p>
       <p className="mt-3">
         <span className="mono text-3xl font-medium" data-testid="scope-pct">
-          {Math.round(s.shrinkPct)}%
+          {formatShrinkPct(s.shrinkPct)}
         </span>{' '}
         <span className="text-sm">less food recalled</span>
       </p>
@@ -115,7 +113,7 @@ function ScopeBars({ s, skuNames }: { s: ScopeResult; skuNames: ReadonlyMap<stri
       </div>
       <p className="sr-only">
         A lot-level recall covers {formatLb(s.lotLevel.lbs)} at {plural(s.lotLevel.stores, 'store')}. A recall of every lot of the same products shipped within {plural(s.windowDays, 'day')} covers {formatLb(s.skuLevel.lbs)} at{' '}
-        {plural(s.skuLevel.stores, 'store')}. That is {Math.round(s.shrinkPct)} percent less.
+        {plural(s.skuLevel.stores, 'store')}. That is {formatShrinkPct(s.shrinkPct).replace('%', ' percent')} less.
       </p>
     </>
   );
@@ -321,7 +319,7 @@ export function NodeDetail({ selectedId, nodes, edges, trace, sessionEvents, onS
   if (!selectedId) {
     return (
       <section aria-labelledby="detail-title" className="panel p-4 md:p-5">
-        <h2 id="detail-title" className="panel-title">
+        <h2 id="detail-title" className="panel-title scroll-mt-4">
           Location detail
         </h2>
         <p className="mt-2 text-sm text-muted">Choose a location on the map or in the table to see its lots, pounds and where each record came from.</p>
@@ -335,7 +333,7 @@ export function NodeDetail({ selectedId, nodes, edges, trace, sessionEvents, onS
     const hit = stores.filter((s) => s.affected && isAffected(s.side));
     return (
       <section aria-labelledby="detail-title" className="panel p-4 md:p-5">
-        <h2 id="detail-title" className="panel-title">
+        <h2 id="detail-title" className="panel-title scroll-mt-4">
           Stores served by {names.get(dcId) ?? 'no distribution centre'}
         </h2>
         <p className="mt-1 text-sm">
@@ -367,7 +365,7 @@ export function NodeDetail({ selectedId, nodes, edges, trace, sessionEvents, onS
   const sortEdges = (list: MapEdge[]) => [...list].sort((a, b) => Number(b.affected) - Number(a.affected) || b.eventCount - a.eventCount);
   return (
     <section aria-labelledby="detail-title" className="panel p-4 md:p-5">
-      <h2 id="detail-title" className="panel-title">
+      <h2 id="detail-title" className="panel-title scroll-mt-4">
         {node.name}
       </h2>
       <p className="mt-1 text-sm text-muted">
@@ -511,6 +509,9 @@ interface GapItem {
   message: string;
 }
 
+/** A sentence that another sentence follows ends with a period (BFS-R6 / 2.15). */
+const endSentence = (s: string): string => (/[.!?]$/.test(s.trim()) ? s : `${s.trim()}.`);
+
 function GapGroups({ items }: { items: GapItem[] }) {
   return (
     <div className="mt-2 space-y-3">
@@ -525,7 +526,7 @@ function GapGroups({ items }: { items: GapItem[] }) {
             <ul className="mt-1 space-y-1 text-sm">
               {group.map((g) => (
                 <li key={g.key} className="rounded-sm border border-dashed border-uncertain px-2 py-1">
-                  {g.message}
+                  {k === 'missing_cte' && /no cool record/.test(g.message) ? endSentence(g.message) : g.message}
                   {k === 'missing_cte' && /no cool record/.test(g.message) && (
                     <>
                       {' '}
@@ -533,6 +534,12 @@ function GapGroups({ items }: { items: GapItem[] }) {
                         Add the cooling record
                       </Link>
                     </>
+                  )}
+                  {/* BFS-R6 / 2.14: the record id is a detail line, not part of the sentence */}
+                  {g.eventId && (
+                    <span className="mono block text-xs text-muted" data-gap-detail="">
+                      Record {g.eventId}
+                    </span>
                   )}
                 </li>
               ))}

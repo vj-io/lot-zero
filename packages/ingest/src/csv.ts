@@ -196,7 +196,8 @@ export function applyMapping(rows: Record<string, string>[], mapping: Mapping, o
       epcisType: EPCIS_TYPE_FOR_CTE[cte],
       eventTime: when.value,
       locationId: at.value.id,
-      ...(cte === 'receive' ? { fromLocationId: other.value.id } : { toLocationId: other.value.id }),
+      // both ends of the hop, as the seed and X12 paths record them: a receive happens at the receiving location, a ship at the shipping one (BFS-R1)
+      ...(cte === 'receive' ? { fromLocationId: other.value.id, toLocationId: at.value.id } : { fromLocationId: at.value.id, toLocationId: other.value.id }),
       lots: [lot],
       kdes,
       sourceFormat: 'csv',

@@ -15,7 +15,7 @@ import {
   type NodeProps,
 } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
-import type { DisplayEdge, DisplayGraph, DisplayNode } from '@/lib/ui/graph';
+import { groupView, STORE_ROW_H, type DisplayEdge, type DisplayGraph, type DisplayNode } from '@/lib/ui/graph';
 import { TIER_MS } from '@/lib/ui/hooks';
 import { locationPounds, outExceedsIn } from '@/lib/ui/format';
 import { edgeChips, FORMAT_LABEL, type EdgeTag } from '../Marks';
@@ -258,14 +258,33 @@ function edgeLabel(d: DisplayEdge, names: ReadonlyMap<string, string>): string {
   return `Shipments from ${names.get(d.source) ?? d.source} to ${names.get(d.target) ?? d.target}. ${status}${d.affectedTlcs.length ? `Traced lots: ${d.affectedTlcs.join(', ')}. ` : ''}Sources: ${formats || 'none recorded'}.`;
 }
 
-function FitOnChange({ fitKey, minZoom, onFit }: { fitKey: string; minZoom: number; onFit: (zoom: number) => void }) {
-  const { fitView, getZoom } = useReactFlow();
+/** A store group the user just opened: the next fit centres on it instead of fitting every node (BFS-R5). */
+export interface MapFocus {
+  dcId: string;
+  /** bumps on every opening, so the same group refits after Collapse then Show */
+  nonce: number;
+}
+
+/** The layout size of a location card in node units: its CSS width and the store row height. */
+const NODE_SIZE = { w: 186, h: STORE_ROW_H };
+
+function FitOnChange({ fitKey, minZoom, onFit, graph, focus, frame }: { fitKey: string; minZoom: number; onFit: (zoom: number) => void; graph: DisplayGraph; focus: MapFocus | null; frame: string }) {
+  const { fitView, getZoom, setCenter } = useReactFlow();
   useEffect(() => {
     // fitView is queued until React Flow has processed the current nodes, so it sees their measured sizes;
     // one animation frame lets React Flow's own resize observer update the frame size first
-    const id = requestAnimationFrame(() => void fitView({ padding: FIT_PADDING, minZoom, duration: 0 }).then(() => onFit(Math.round(getZoom() * 1000) / 1000)));
+    const id = requestAnimationFrame(() => {
+      const [w = 0, h = 0] = frame.split('x').map(Number);
+      const view = focus ? groupView(graph, focus.dcId, { w, h }, minZoom, NODE_SIZE) : null;
+      if (view) {
+        // BFS-R5 / 2.12: the opened group and its Collapse control in view, at a readable zoom; pan for the far stores
+        void Promise.resolve(setCenter(view.centerX, view.centerY, { zoom: view.zoom, duration: 0 })).then(() => onFit(Math.round(getZoom() * 1000) / 1000));
+      } else {
+        void fitView({ padding: FIT_PADDING, minZoom, duration: 0 }).then(() => onFit(Math.round(getZoom() * 1000) / 1000));
+      }
+    });
     return () => cancelAnimationFrame(id);
-  }, [fitKey, minZoom, fitView, getZoom, onFit]);
+  }, [fitKey, focus, graph, frame, minZoom, fitView, getZoom, setCenter, onFit]);
   return null;
 }
 
@@ -275,9 +294,11 @@ export interface SupplyMapProps extends MapContextValue {
   expandedCount: number;
   /** remounts the canvas so the spread replays for a new trace */
   spreadKey: string;
+  /** the store group just opened, if any (BFS-R5) */
+  focus?: MapFocus | null;
 }
 
-export default function SupplyMap({ graph, spreadKey, expandedCount, ...ctx }: SupplyMapProps) {
+export default function SupplyMap({ graph, spreadKey, expandedCount, focus = null, ...ctx }: SupplyMapProps) {
   const fitMinZoom = expandedCount > 0 ? MIN_READABLE_ZOOM : MIN_ZOOM;
   const names = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n.node?.name ?? `Stores served by ${n.group?.dcName ?? ''}`])), [graph.nodes]);
   const nodes = useMemo<(LocationNodeT | GroupNodeT)[]>(
@@ -368,7 +389,7 @@ export default function SupplyMap({ graph, spreadKey, expandedCount, ...ctx }: S
           onEdgeMouseLeave={() => setHover(null)}
         >
           <Controls showInteractive={false} position="top-left" orientation="horizontal" />
-          <FitOnChange fitKey={fitKey} minZoom={fitMinZoom} onFit={setFitZoom} />
+          <FitOnChange fitKey={fitKey} minZoom={fitMinZoom} onFit={setFitZoom} graph={graph} focus={focus} frame={frame} />
         </ReactFlow>
       </ReactFlowProvider>
       </div>
