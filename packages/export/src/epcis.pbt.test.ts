@@ -42,7 +42,8 @@ const arbCanonicalEvent: fc.Arbitrary<CanonicalEvent> = fc
     fromLocationId: opt(arbId),
     toLocationId: opt(arbId),
     lots: fc.array(arbLot, { minLength: 1, maxLength: 5 }),
-    kdes: fc.dictionary(fc.string({ maxLength: 20 }), fc.string({ maxLength: 40 }), { maxKeys: 4 }),
+    // keys from the core KDE key domain (start a-z; JSON-LD keywords such as @context are refused there)
+    kdes: fc.dictionary(fc.stringMatching(/^[a-z][A-Za-z0-9_:.-]{0,19}$/), fc.string({ maxLength: 40 }), { maxKeys: 4 }),
     sourceFormat: fc.constantFrom(...SOURCE_FORMATS),
     confidence: fc.double({ min: 0, max: 1, noNaN: true }),
     rawRef: opt(fc.string({ maxLength: 60 })),

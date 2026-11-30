@@ -19,21 +19,43 @@ export function sha256Hex(bytes: Uint8Array | string): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
+/** Map from key to the first item (in order) that has it, like `Array.find` over the keys. */
+function firstByKey<T>(items: T[], keys: (t: T) => string[]): Map<string, T> {
+  const m = new Map<string, T>();
+  for (const t of items) for (const k of keys(t)) if (!m.has(k)) m.set(k, t);
+  return m;
+}
+
+/** Indexes the dataset's locations once; the returned function resolves a printed name by name or id. Never creates one. */
+export function locationResolver(ds: Dataset): (name: string) => Location | undefined {
+  const byKey = firstByKey(ds.locations, (l) => [normName(l.name), normName(l.id), normName(l.id.replace(/^loc-/, ''))]);
+  return (name) => {
+    const n = normName(name);
+    return n ? byKey.get(n) : undefined;
+  };
+}
+
 /** Resolve a printed location name to a dataset location. Never creates one. */
 export function resolveLocation(ds: Dataset, name: string): Location | undefined {
-  const n = normName(name);
-  if (!n) return undefined;
-  return ds.locations.find((l) => normName(l.name) === n || normName(l.id) === n || normName(l.id.replace(/^loc-/, '')) === n);
+  return locationResolver(ds)(name);
+}
+
+/** Indexes lots and products once; the returned function finds a lot's product by its SKU, else by printed product name. */
+export function productFinder(ds: Dataset): (tlc: string, productName?: string) => Product | undefined {
+  const lots = firstByKey(ds.lots, (l) => [l.tlc]);
+  const bySku = firstByKey(ds.products, (p) => [p.sku]);
+  const byName = firstByKey(ds.products, (p) => [normName(p.name)]);
+  return (tlc, productName) => {
+    const sku = lots.get(tlc)?.sku;
+    const p = sku ? bySku.get(sku) : undefined;
+    if (p) return p;
+    const n = productName ? normName(productName) : '';
+    return n ? byName.get(n) : undefined;
+  };
 }
 
 export function findProduct(ds: Dataset, tlc: string, productName?: string): Product | undefined {
-  const lot = ds.lots.find((l) => l.tlc === tlc);
-  if (lot?.sku) {
-    const p = ds.products.find((x) => x.sku === lot.sku);
-    if (p) return p;
-  }
-  const n = productName ? normName(productName) : '';
-  return n ? ds.products.find((x) => normName(x.name) === n) : undefined;
+  return productFinder(ds)(tlc, productName);
 }
 
 /**

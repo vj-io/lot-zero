@@ -3,6 +3,7 @@ import { SessionData } from '@lotzero/core';
 import { extractionToEvents, FAX_FIELD_KEYS } from '@lotzero/ingest';
 import { loadDataset } from '@/lib/server/dataset';
 import { jsonError, readJson } from '@/lib/server/http';
+import { rateLimit } from '@/lib/server/rate-limit';
 
 export const runtime = 'nodejs';
 
@@ -22,6 +23,8 @@ const Body = z.object({
  * the client, so discarding one is a client-side action with no server call (FAX-R2.2).
  */
 export async function POST(req: Request): Promise<Response> {
+  const limited = rateLimit(req, 'ingest-confirm', 30);
+  if (limited) return limited;
   const body = await readJson(req, Body);
   if (!body.ok) return body.error;
   const { jobId, documentType, cteChoice, fields, session } = body.value;

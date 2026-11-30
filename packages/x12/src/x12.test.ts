@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { Location, Product } from '@lotzero/core';
-import { asnToEvents, detectDelimiters, parseX12, serialize856, tokenize, type Asn856, type X12Document } from './index';
+import { MAX_SESSION_EVENTS, type Location, type Product } from '@lotzero/core';
+import { asnToEvents, detectDelimiters, MAX_SEGMENTS, parseX12, serialize856, tokenize, type Asn856, type X12Document } from './index';
 
 const SAMPLE = readFileSync(fileURLToPath(new URL('../../../samples/asn_856_synthetic.edi', import.meta.url)), 'utf8');
 
@@ -207,6 +207,56 @@ describe('EDI-R3 robustness', () => {
     const st2 = 'ST*856*0002~\nBSN*00*X*20261126~\nSE*3*0002~\n';
     const two = SAMPLE.replace('GE*1*412~', st2 + 'GE*2*412~');
     expect(codes(asn(two).warnings)).toContain('EXTRA_TRANSACTION_SET');
+  });
+});
+
+/** The sample's envelope and shipment loop (ISA .. N4 of the ship-to) around `body`, with a correct SE01. */
+function wrap856(body: string[]): string {
+  const head = SAMPLE.trim().split('\n').slice(0, 14);
+  return [...head, ...body, `SE*${head.length - 2 + body.length + 1}*0001~`, 'GE*1*412~', 'IEA*1*000000412~'].join('\n');
+}
+const timed = <T,>(f: () => T): [T, number] => {
+  const t0 = performance.now();
+  const v = f();
+  return [v, performance.now() - t0];
+};
+
+describe('EDI-R1.3 / EDI-R3.1 large interchanges (review 2026-11-30 H1, M1)', () => {
+  it('EDI-R1.3: a 20,000-HL parent chain resolves in linear time (was quadratic: 16,000 HL took 10 s and 1.3 GB)', () => {
+    const body = Array.from({ length: 20_000 }, (_, i) => `HL*${i + 2}*${i + 1}*P~`);
+    const [r, ms] = timed(() => parseX12(wrap856(body)));
+    expect(r.ok).toBe(true);
+    expect(ms).toBeLessThan(1000);
+  });
+
+  it('EDI-R1.3: memoised resolution keeps nearest-order, extra-shipment and cycle semantics on deep chains', () => {
+    const packs = (from: number, n: number) => Array.from({ length: n }, (_, i) => `HL*${from + i}*${from + i - 1}*P~`);
+    // item under 500 packs under an order: still attaches to that order
+    const deep = asn(wrap856(['HL*2*1*O~', 'PRF*PO-DEEP~', ...packs(3, 500), 'HL*503*502*I~', 'SN1**1*LB~', 'REF*LT*TLC-DEEP-1~']));
+    expect(deep.asn.orders.map((o) => [o.poNumber, o.items.map((i) => i.lot)])).toEqual([['PO-DEEP', ['TLC-DEEP-1']]]);
+    // everything under a second shipment loop is ignored, however deep
+    const extra = asn(wrap856(['HL*2**S~', ...packs(3, 300), 'HL*303*302*I~', 'SN1**1*LB~', 'REF*LT*TLC-IGNORED~']));
+    expect(extra.asn.orders).toEqual([]);
+    expect(extra.warnings.some((w) => w.message.includes('only the first is mapped'))).toBe(true);
+    // a 1,000-HL cycle (HL 2 names HL 1001, the bottom of its own chain) is reported, not looped on
+    const cyc = parseX12(wrap856(packs(2, 1000)).replace('HL*2*1*P~', 'HL*2*1001*P~'));
+    expect(cyc).toMatchObject({ ok: false, error: { code: 'HL_PARENT_MISSING', message: expect.stringContaining('cycle') } });
+  });
+
+  it(`EDI-R3.1: more than MAX_SESSION_EVENTS (${MAX_SESSION_EVENTS}) item loops -> TOO_LARGE at the first one over`, () => {
+    const items = (n: number) => Array.from({ length: n }, (_, i) => [`HL*${i + 2}*1*I~`, 'SN1**1*LB~', `REF*LT*TLC-CAP-${i}~`]).flat();
+    const atCap = parseX12(wrap856(items(MAX_SESSION_EVENTS)));
+    expect(atCap.ok && atCap.value.kind === '856' && atCap.value.asn.orders[0]?.items.length).toBe(MAX_SESSION_EVENTS);
+    const text = wrap856(items(MAX_SESSION_EVENTS + 1));
+    const over = parseX12(text);
+    const firstOver = tokenize(text, { element: '*', component: '>', segment: '~' }).find((s) => s.raw === `HL*${MAX_SESSION_EVENTS + 2}*1*I`);
+    expect(over).toMatchObject({ ok: false, error: { code: 'TOO_LARGE', segmentId: 'HL', segmentIndex: firstOver?.index } });
+  });
+
+  it(`EDI-R3.1: more than MAX_SEGMENTS (${MAX_SEGMENTS}) segments -> TOO_LARGE before any segment is mapped`, () => {
+    const [r, ms] = timed(() => parseX12(wrap856(Array.from({ length: MAX_SEGMENTS }, () => 'ZZZ*1~'))));
+    expect(r).toMatchObject({ ok: false, error: { code: 'TOO_LARGE', message: expect.stringContaining('50,000 segments') } });
+    expect(ms).toBeLessThan(1000);
   });
 });
 

@@ -1,10 +1,14 @@
 import { SessionData, type Lot } from '@lotzero/core';
-import { asnToEvents, findProduct, parseX12 } from '@lotzero/x12';
+import { asnToEvents, findProduct, parseX12, type X12Warning } from '@lotzero/x12';
 import { loadDataset } from '@/lib/server/dataset';
 import { jsonError, readUpload } from '@/lib/server/http';
 import { rateLimit } from '@/lib/server/rate-limit';
 
 export const runtime = 'nodejs';
+
+/** Only the first MAX_WARNINGS warnings are returned; `warningCount` is the total (one per unknown segment adds up fast). */
+const MAX_WARNINGS = 100;
+const capped = (warnings: X12Warning[]) => ({ warnings: warnings.slice(0, MAX_WARNINGS), warningCount: warnings.length });
 
 /** UTF-8, falling back to latin1 for files that are not valid UTF-8. */
 function decode(bytes: Uint8Array): string {
@@ -43,7 +47,7 @@ export async function POST(req: Request): Promise<Response> {
   if (doc.value.kind === '850') {
     const { po } = doc.value;
     const referenceDocuments = [{ type: 'PO', number: po.poNumber, date: po.date, lines: po.lines }];
-    return Response.json({ jobId, kind: '850', events: [], lots: [], locations: [], referenceDocuments, warnings: doc.value.warnings, duplicate: false });
+    return Response.json({ jobId, kind: '850', events: [], lots: [], locations: [], referenceDocuments, ...capped(doc.value.warnings), duplicate: false });
   }
 
   const { ds } = loadDataset(session);
@@ -53,9 +57,10 @@ export async function POST(req: Request): Promise<Response> {
 
   // lots the dataset has never seen become orphans (TE-R4.1)
   const known = new Set(ds.lots.map((l) => l.tlc));
+  const inEvents = new Set(mapped.events.flatMap((e) => e.lots.map((l) => l.tlc)));
   const lots: Lot[] = [];
   for (const item of asn.orders.flatMap((o) => o.items)) {
-    if (!item.lot || known.has(item.lot) || !mapped.events.some((e) => e.lots.some((l) => l.tlc === item.lot))) continue;
+    if (!item.lot || known.has(item.lot) || !inEvents.has(item.lot)) continue;
     known.add(item.lot);
     const product = findProduct(item, ds.products);
     lots.push({
@@ -70,5 +75,5 @@ export async function POST(req: Request): Promise<Response> {
 
   const existing = new Set(ds.events.map((e) => e.id));
   const duplicate = mapped.events.length > 0 && mapped.events.every((e) => existing.has(e.id));
-  return Response.json({ jobId, kind: '856', events: mapped.events, lots, locations: mapped.newLocations, warnings: [...doc.value.warnings, ...mapped.warnings], duplicate });
+  return Response.json({ jobId, kind: '856', events: mapped.events, lots, locations: mapped.newLocations, ...capped([...doc.value.warnings, ...mapped.warnings]), duplicate });
 }

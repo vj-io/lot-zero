@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { MAX_SESSION_EVENTS, mergeDataset, type SessionData } from '@lotzero/core';
 import { testDataset } from '../../../../../../packages/ingest/src/testing/dataset';
 
-// @lotzero/seed is built by another worker; routes are exercised against a hand-built dataset.
-vi.mock('@/lib/server/dataset', () => ({ loadDataset: () => ({ ds: testDataset() }) }));
+// @lotzero/seed is built by another worker; routes are exercised against a hand-built dataset (+ the session, as in prod).
+vi.mock('@/lib/server/dataset', () => ({ loadDataset: (session?: SessionData) => ({ ds: mergeDataset(testDataset(), session) }) }));
 import { POST } from './route';
 
 const csv = readFileSync(new URL('../../../../../../samples/receiving_log_synthetic.csv', import.meta.url), 'utf8');
@@ -63,5 +64,36 @@ describe('POST /api/ingest/csv', () => {
     let last = 0;
     for (let i = 0; i < 31; i++) last = (await call({ csv: 'a,b\n1,2', fileName: 'r.csv' }, '9.9.9.9')).status;
     expect(last).toBe(429);
+  });
+
+  // review 2026-11-30 H2 / M2
+  it('FAX-R5: a 4,000-column CSV is a 400 BAD_CSV with a plain message, quickly', async () => {
+    const t0 = performance.now();
+    const res = await call({ csv: Array(4000).fill('a').join(',') + '\n' + 'x\n'.repeat(10_000), fileName: 'w.csv' }, '1.1.2.1');
+    expect(performance.now() - t0).toBeLessThan(1000);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatchObject({ code: 'BAD_CSV', message: expect.stringContaining('4,000 columns') });
+  });
+  it(`FAX-R5: more than ${MAX_SESSION_EVENTS} rows is a 400 BAD_CSV on preview and on confirm`, async () => {
+    const big = 'lot,qty,unit,date,store,supplier\n' + 'L1,1,LB,2026-11-27,Lantern Market #07,Coldharbour Cooling\n'.repeat(MAX_SESSION_EVENTS + 1);
+    for (const [confirm, ip] of [[false, '1.1.2.2'], [true, '1.1.2.3']] as const) {
+      const res = await call({ csv: big, fileName: 'big.csv', confirm }, ip);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toMatchObject({ code: 'BAD_CSV', message: expect.stringContaining('2,001 data rows') });
+    }
+  });
+  it(`FAX-R3: confirming ${MAX_SESSION_EVENTS} rows against a session with 500 locations takes under a second`, async () => {
+    const id = 'sess_123e4567-e89b-12d3-a456-426614174000';
+    const locations = Array.from({ length: 500 }, (_, i) => ({ id: `loc-p-${i}`, tenantId: id, name: `Probe Location ${i} ${'x'.repeat(150)}`, type: 'store' as const }));
+    const session = { id, createdAt: '2026-11-28T10:00:00-08:00', locations, lots: [], events: [] };
+    const rows = Array.from({ length: MAX_SESSION_EVENTS }, (_, i) => `TLC-BIG-${i},1,LB,2026-11-27,Probe Location 499 ${'x'.repeat(150)},Coldharbour Cooling\n`).join('');
+    const t0 = performance.now();
+    const res = await call({ csv: 'lot,qty,unit,date,store,supplier\n' + rows, fileName: 'big.csv', confirm: true, session }, '1.1.2.4');
+    const j = await res.json();
+    expect(performance.now() - t0).toBeLessThan(1000);
+    expect(res.status).toBe(200);
+    expect(j.rowErrors).toEqual([]);
+    expect(j.events).toHaveLength(MAX_SESSION_EVENTS);
+    expect(j.events[0]).toMatchObject({ locationId: 'loc-p-499', fromLocationId: 'loc-coldharbour-cooling', tenantId: id });
   });
 });

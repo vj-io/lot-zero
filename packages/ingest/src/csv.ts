@@ -3,6 +3,7 @@ import {
   CanonicalEvent,
   EPCIS_TYPE_FOR_CTE,
   err,
+  MAX_SESSION_EVENTS,
   ok,
   toPounds,
   type Dataset,
@@ -11,7 +12,7 @@ import {
   type Lot,
   type Result,
 } from '@lotzero/core';
-import { findProduct, parseQty, resolveLocation, sha256Hex, toIso } from './common';
+import { locationResolver, parseQty, productFinder, sha256Hex, toIso } from './common';
 
 export const CANONICAL_FIELDS = ['tlc', 'productName', 'quantity', 'uom', 'eventDate', 'eventTime', 'location', 'fromLocation', 'toLocation', 'refDocType', 'refDocNumber'] as const;
 export type CanonicalField = (typeof CANONICAL_FIELDS)[number];
@@ -24,11 +25,18 @@ export interface ParsedCsv {
   rows: Record<string, string>[];
 }
 
-/** BOM, CRLF, quoted commas and ragged rows are tolerated; never throws. */
+/** Receiving logs run to a few dozen columns; columns x rows is the cost of building row objects. */
+export const MAX_CSV_COLUMNS = 200;
+const fmt = (n: number) => n.toLocaleString('en-US');
+
+/** BOM, CRLF, quoted commas and ragged rows are tolerated; never throws. At most MAX_CSV_COLUMNS columns and MAX_SESSION_EVENTS rows. */
 export function parseCsv(text: string): Result<ParsedCsv, string> {
   const parsed = Papa.parse<string[]>(text.replace(/^﻿/, ''), { header: false, skipEmptyLines: 'greedy' });
   const [head, ...body] = parsed.data;
   if (!head || head.every((h) => h.trim() === '')) return err('The CSV has no header row');
+  if (head.length > MAX_CSV_COLUMNS) return err(`The CSV has ${fmt(head.length)} columns; at most ${MAX_CSV_COLUMNS} are supported`);
+  if (body.length > MAX_SESSION_EVENTS)
+    return err(`The CSV has ${fmt(body.length)} data rows; at most ${fmt(MAX_SESSION_EVENTS)} fit in a session, so split the file`);
   const headers = head.map((h) => h.trim());
   const rows = body.map((cells) => Object.fromEntries(headers.map((h, i) => [h, (cells[i] ?? '').trim()])));
   return ok({ headers, rows });
@@ -92,6 +100,10 @@ export interface ApplyOptions {
 /** Per-row results; a bad row never rejects the good ones (FAX-R3.4). Re-ingest yields the same ids. */
 export function applyMapping(rows: Record<string, string>[], mapping: Mapping, opts: ApplyOptions): RowResult[] {
   const { cte, dataset: ds, tenantId, fileName } = opts;
+  // built once per call, not per row (review 2026-11-30 M2)
+  const resolveLocation = locationResolver(ds);
+  const findProduct = productFinder(ds);
+  const knownLots = new Set(ds.lots.map((l) => l.tlc));
   const seenLots = new Set<string>();
   return rows.map((r, i): RowResult => {
     const row = i + 1;
@@ -106,7 +118,7 @@ export function applyMapping(rows: Record<string, string>[], mapping: Mapping, o
     if (!when.ok) return bad('BAD_VALUE', `Row ${row}: ${when.error}`, 'eventDate');
 
     const place = (f: 'location' | 'fromLocation' | 'toLocation'): Result<Location, RowError> => {
-      const loc = resolveLocation(ds, get(f));
+      const loc = resolveLocation(get(f));
       return loc ? ok(loc) : err({ row, field: f, code: 'UNKNOWN_LOCATION', message: `Row ${row}: ${f} "${get(f)}" is not a known location` });
     };
     const at = place('location');
@@ -114,7 +126,7 @@ export function applyMapping(rows: Record<string, string>[], mapping: Mapping, o
     const other = place(cte === 'receive' ? 'fromLocation' : 'toLocation');
     if (!other.ok) return other;
 
-    const product = findProduct(ds, tlc, get('productName'));
+    const product = findProduct(tlc, get('productName'));
     const uom = get('uom').toUpperCase();
     const lb = toPounds(qty, uom, product);
     if (!lb.ok && lb.error.code === 'UNKNOWN_UOM') return bad('UNKNOWN_UOM', `Row ${row}: ${lb.error.message}`, 'uom');
@@ -140,7 +152,7 @@ export function applyMapping(rows: Record<string, string>[], mapping: Mapping, o
     if (!event.success) return bad('INVALID_EVENT', `Row ${row}: ${event.error.issues[0]?.message ?? 'invalid event'}`);
 
     const newLots: Lot[] = [];
-    if (!ds.lots.some((l) => l.tlc === tlc) && !seenLots.has(tlc)) {
+    if (!knownLots.has(tlc) && !seenLots.has(tlc)) {
       seenLots.add(tlc);
       newLots.push({ tenantId, tlc, productName: get('productName') || tlc, ...(product ? { sku: product.sku } : {}), isOrphan: true });
     }

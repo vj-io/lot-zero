@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CanonicalEvent } from '@lotzero/core';
 import { EPCIS_CONTEXT, fromEpcis, locationUrn, lotUrn, tlcFromUrn, toEpcis } from './index';
 import { ev, lb, sixCteDataset } from './test-fixtures';
 
@@ -89,6 +90,15 @@ describe('toEpcis mapping per CTE (FX-6)', () => {
   it('FX-R4.2: every fixture event comes back unchanged', () => {
     const back = fromEpcis(JSON.parse(JSON.stringify(doc)));
     expect(back).toEqual({ ok: true, value: ds.events });
+  });
+
+  it('FX-R4: KDE keys that are JSON-LD keywords never reach the export: refused by the event schema and by fromEpcis (review 2026-11-30 L4)', () => {
+    const e = ds.events[0] as CanonicalEvent;
+    for (const key of ['@context', '@type', '@id', 'Ref_doc', '1st', '', 'a b']) expect(CanonicalEvent.safeParse({ ...e, kdes: { [key]: 'x' } }).success, key).toBe(false);
+    expect(CanonicalEvent.safeParse({ ...e, kdes: { 'supplier:TLC-CAR-0001': 'Fernhollow Root Co.', ref_doc_type: 'BOL' } }).success).toBe(true);
+    const tampered = JSON.parse(JSON.stringify(doc));
+    tampered.epcisBody.eventList[0]['lotzero:kdes'] = { '@context': 'https://example.invalid/ctx' };
+    expect(fromEpcis(tampered).ok).toBe(false);
   });
 });
 

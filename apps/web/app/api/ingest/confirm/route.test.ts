@@ -39,4 +39,11 @@ describe('POST /api/ingest/confirm', () => {
   it('FAX-R2: a malformed body is 400 VALIDATION_FAILED', async () => {
     expect((await call({ ...base, kind: 'csv', fields: {} })).status).toBe(400);
   });
+  it('FAX-R5.2: rate limit 30/min per IP (review 2026-11-30 L1)', async () => {
+    const req = () => POST(new Request('http://x/api/ingest/confirm', { method: 'POST', headers: { 'x-forwarded-for': '9.9.9.8' }, body: JSON.stringify({ ...base, fields: fields() }) }));
+    for (let i = 0; i < 30; i++) expect((await req()).status).toBe(200);
+    const res = await req();
+    expect(res.status).toBe(429);
+    expect((await res.json()).error.code).toBe('RATE_LIMITED');
+  });
 });

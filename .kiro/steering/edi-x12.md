@@ -49,7 +49,7 @@ No CTE. Stored as reference documents (`PO1` lines) so later shipments can be li
 
 ## Errors
 
-`ParseError { code, segmentIndex, segmentId?, message }`. Codes: `ISA_TOO_SHORT`, `BAD_DELIMITERS`, `UNBALANCED_ENVELOPE`, `UNKNOWN_TRANSACTION_SET`, `HL_PARENT_MISSING`, `MISSING_REQUIRED_SEGMENT`.
+`ParseError { code, segmentIndex, segmentId?, message }`. Codes: `ISA_TOO_SHORT`, `BAD_DELIMITERS`, `UNBALANCED_ENVELOPE`, `UNKNOWN_TRANSACTION_SET`, `HL_PARENT_MISSING`, `MISSING_REQUIRED_SEGMENT`, `TOO_LARGE` (more than 2,000 item HLs or 50,000 segments — a demo-session bound, also the defence against hostile files).
 
 ## Units
 

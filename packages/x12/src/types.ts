@@ -6,7 +6,9 @@ export type ParseErrorCode =
   | 'UNBALANCED_ENVELOPE'
   | 'UNKNOWN_TRANSACTION_SET'
   | 'HL_PARENT_MISSING'
-  | 'MISSING_REQUIRED_SEGMENT';
+  | 'MISSING_REQUIRED_SEGMENT'
+  /** over the segment or item cap (index.ts MAX_SEGMENTS, MAX_SESSION_EVENTS items) */
+  | 'TOO_LARGE';
 
 export interface ParseError {
   code: ParseErrorCode;

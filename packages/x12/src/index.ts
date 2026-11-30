@@ -16,11 +16,19 @@ export { parse850 } from './po850';
 export { serialize856 } from './serialize';
 export { asnToEvents, findProduct, x12DateTime, type AsnContext, type AsnEvents } from './canonical';
 
+/** Interchange segment cap: a 2,000-item 856 runs to roughly 15,000 segments. Bounds parse memory and warnings. */
+export const MAX_SEGMENTS = 50_000;
+
 /** Parse an X12 856 or 850 interchange. Never throws: returns the document or a ParseError with a segment index. */
 export function parseX12(input: string): Result<X12Document, ParseError> {
   const text = input.replace(/^[\s﻿]+/, '');
   const d = detectDelimiters(text);
   if (!d.ok) return d;
+  // count terminators before tokenize allocates a Segment per piece
+  let terminators = 0;
+  for (let i = text.indexOf(d.value.segment); i !== -1; i = text.indexOf(d.value.segment, i + 1))
+    if (++terminators > MAX_SEGMENTS)
+      return err({ code: 'TOO_LARGE', segmentIndex: MAX_SEGMENTS, message: `The interchange has more than ${MAX_SEGMENTS.toLocaleString('en-US')} segments; split it into smaller files` });
   const env = parseEnvelope(tokenize(text, d.value));
   if (!env.ok) return env;
   const { isa, transactions, stray } = env.value;

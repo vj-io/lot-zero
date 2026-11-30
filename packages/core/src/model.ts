@@ -123,8 +123,9 @@ export const CanonicalEvent = z.object({
   fromLocationId: Id.optional(),
   toLocationId: Id.optional(),
   lots: z.array(EventLot).min(1).max(500),
-  /** ref_doc_type, ref_doc_number, tlc_source, harvest_date, field_name, ... */
-  kdes: z.record(z.string().max(80), z.string().max(500)),
+  /** ref_doc_type, ref_doc_number, tlc_source, harvest_date, field_name, supplier:<TLC>, ... Keys start with a-z, so
+   *  JSON-LD keywords (@context, @type) never reach the EPCIS export; upper case allowed after it for supplier:<TLC>. */
+  kdes: z.record(z.string().max(80).regex(/^[a-z][A-Za-z0-9_:.-]*$/, 'KDE key must start with a-z and use only letters, digits, _ : . -'), z.string().max(500)),
   sourceFormat: SourceFormat,
   /** 1.0 for structured sources */
   confidence: z.number().min(0).max(1),

@@ -1,4 +1,4 @@
-import { err, ok, type Result } from '@lotzero/core';
+import { err, MAX_SESSION_EVENTS, ok, type Result } from '@lotzero/core';
 import { opt, pairs, parseQty } from './common';
 import type { Asn856, AsnItem, Interchange, ParseError, Party, Segment, Transaction, X12Warning } from './types';
 
@@ -9,7 +9,12 @@ interface HlNode {
   seg: Segment;
   segs: Segment[];
   ignored: boolean;
-  ancestors: HlNode[];
+  /** resolved parent node */
+  up?: HlNode;
+  /** nearest ancestor with level O */
+  order?: HlNode;
+  /** parent resolution: 0 not visited, 1 on the current walk, 2 done */
+  state: 0 | 1 | 2;
 }
 
 /** Parse the body of an 856 transaction set. The HL tree is built from parent ids, not segment order. */
@@ -29,13 +34,16 @@ export function parse856(tx: Transaction, interchange: Interchange): Result<{ as
   let bsn: Segment | undefined;
   let ctt: Segment | undefined;
   let cur: HlNode | undefined;
+  let items = 0;
   for (const s of tx.body) {
     if (s.id === 'HL') {
       const id = opt(s.el[0]);
       const level = opt(s.el[2]);
       if (!id || !level) return fail(s, 'MISSING_REQUIRED_SEGMENT', 'HL needs an id (HL01) and a level code (HL03)');
       if (nodes.has(id)) return fail(s, 'HL_PARENT_MISSING', `HL id ${id} is defined twice, so parent references are ambiguous`);
-      cur = { id, parent: opt(s.el[1]), level, seg: s, segs: [], ignored: false, ancestors: [] };
+      if (level === 'I' && ++items > MAX_SESSION_EVENTS)
+        return fail(s, 'TOO_LARGE', `More than ${MAX_SESSION_EVENTS.toLocaleString('en-US')} item (HL level I) loops; a session holds at most that many events, so split the shipment into smaller files`);
+      cur = { id, parent: opt(s.el[1]), level, seg: s, segs: [], ignored: false, state: 0 };
       nodes.set(id, cur);
       order.push(cur);
     } else if (s.id === 'BSN' && !bsn && !cur) bsn = s;
@@ -47,21 +55,25 @@ export function parse856(tx: Transaction, interchange: Interchange): Result<{ as
   }
   if (!bsn) return fail(undefined, 'MISSING_REQUIRED_SEGMENT', 'BSN segment is required');
 
-  // pass 2: resolve parents, reject missing parents and cycles, ignore extra shipment loops
-  let firstS: HlNode | undefined;
+  // pass 2: resolve parents once each (memoised walk, linear in HL count), reject missing parents and
+  // cycles, ignore extra shipment loops and everything under them
+  const firstS = order.find((n) => n.level === 'S');
   for (const n of order) {
-    let at: HlNode = n;
-    while (at.parent !== undefined) {
-      const p = nodes.get(at.parent);
-      if (!p) return fail(at.seg, 'HL_PARENT_MISSING', `HL ${at.id} names parent ${at.parent}, which does not exist`);
-      if (n.ancestors.length >= nodes.size) return fail(n.seg, 'HL_PARENT_MISSING', `HL ${n.id} is part of a parent cycle`);
-      n.ancestors.push(p);
-      at = p;
+    const walk: HlNode[] = [];
+    for (let at: HlNode | undefined = n; at && at.state !== 2; at = at.up) {
+      if (at.state === 1) return fail(n.seg, 'HL_PARENT_MISSING', `HL ${n.id} is part of a parent cycle`);
+      at.state = 1;
+      walk.push(at);
+      if (at.parent === undefined) break;
+      at.up = nodes.get(at.parent);
+      if (!at.up) return fail(at.seg, 'HL_PARENT_MISSING', `HL ${at.id} names parent ${at.parent}, which does not exist`);
     }
-    if (n.level === 'S' && !firstS) firstS = n;
-    else if (n.level === 'S') n.ignored = true;
+    for (const x of walk.reverse()) {
+      x.ignored = (x.level === 'S' && x !== firstS) || (x.up?.ignored ?? false);
+      x.order = x.up && (x.up.level === 'O' ? x.up : x.up.order);
+      x.state = 2;
+    }
   }
-  for (const n of order) if (n.ancestors.some((a) => a.ignored)) n.ignored = true;
   if (!firstS) return fail(undefined, 'MISSING_REQUIRED_SEGMENT', 'An HL loop with level S (shipment) is required');
   if (order.some((n) => n.level === 'S' && n.ignored))
     warnings.push({ code: 'UNKNOWN_SEGMENT', message: 'More than one shipment (HL level S) loop; only the first is mapped' });
@@ -115,8 +127,7 @@ export function parse856(tx: Transaction, interchange: Interchange): Result<{ as
     else if (n.level === 'I') {
       const item = readItem(n, skip, (s, m) => fail(s, 'MISSING_REQUIRED_SEGMENT', m));
       if (!item.ok) return item;
-      const parent = n.ancestors.find((a) => a.level === 'O');
-      let o = parent && orderOf.get(parent);
+      let o = n.order && orderOf.get(n.order);
       if (!o) {
         if (!loose) {
           loose = { items: [] };

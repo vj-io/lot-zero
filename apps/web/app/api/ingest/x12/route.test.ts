@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { MAX_SESSION_EVENTS } from '@lotzero/core';
 import { POST } from './route';
 
 const SAMPLE = readFileSync(fileURLToPath(new URL('../../../../../../samples/asn_856_synthetic.edi', import.meta.url)), 'utf8');
@@ -68,6 +69,36 @@ describe('EDI-R6 POST /api/ingest/x12', () => {
     const body = await (await post(po)).json();
     expect(body).toMatchObject({ kind: '850', events: [], lots: [], locations: [], duplicate: false, referenceDocuments: [{ type: 'PO', number: 'PO-NG-551207' }] });
     expect(body.warnings).toEqual([]);
+  });
+
+  // review 2026-11-30 M1: unbounded warnings and item count
+  const wrap856 = (body: string[]) => {
+    const head = SAMPLE.trim().split('\n').slice(0, 14); // ISA .. N4 of the ship-to
+    return [...head, ...body, `SE*${head.length - 2 + body.length + 1}*0001~`, 'GE*1*412~', 'IEA*1*000000412~'].join('\n');
+  };
+  const items = (n: number) => Array.from({ length: n }, (_, i) => [`HL*${i + 2}*1*I~`, 'SN1**1*LB~', `REF*LT*TLC-RT-${i}~`]).flat();
+
+  it('EDI-R6: at most 100 warnings are returned, with warningCount holding the total', async () => {
+    const body = await (await post(wrap856([...Array.from({ length: 150 }, (_, i) => `ZZZ*${i}~`), ...items(1)]))).json();
+    expect(body.events).toHaveLength(1);
+    expect(body.warnings).toHaveLength(100);
+    expect(body.warnings[0]).toMatchObject({ code: 'UNKNOWN_SEGMENT' });
+    expect(body.warningCount).toBe(150);
+    expect((await (await post(SAMPLE)).json()).warningCount).toBe(0);
+  });
+
+  it(`EDI-R6: ${MAX_SESSION_EVENTS} items map in under a second; one more is a 422 TOO_LARGE`, async () => {
+    const t0 = performance.now();
+    const res = await post(wrap856(items(MAX_SESSION_EVENTS)));
+    const ms = performance.now() - t0;
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.events).toHaveLength(MAX_SESSION_EVENTS);
+    expect(body.lots).toHaveLength(MAX_SESSION_EVENTS);
+    expect(ms).toBeLessThan(1000);
+    const over = await post(wrap856(items(MAX_SESSION_EVENTS + 1)));
+    expect(over.status).toBe(422);
+    expect(await over.json()).toMatchObject({ error: { code: 'PARSE_ERROR', details: { code: 'TOO_LARGE', segmentId: 'HL' } } });
   });
 
   it('EDI-R1.1: latin1 bytes are accepted', async () => {

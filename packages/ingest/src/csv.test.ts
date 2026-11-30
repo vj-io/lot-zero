@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { applyMapping, missingRequired, parseCsv, proposeMapping } from './csv';
+import { MAX_SESSION_EVENTS } from '@lotzero/core';
+import { applyMapping, MAX_CSV_COLUMNS, missingRequired, parseCsv, proposeMapping } from './csv';
 import { testDataset } from './testing/dataset';
 
 const sample = readFileSync(new URL('../../../samples/receiving_log_synthetic.csv', import.meta.url), 'utf8');
@@ -90,5 +91,38 @@ describe('applyMapping on the sample', () => {
     const shipMap = { ...mapping, toLocation: 'Store', location: 'Supplier / From' };
     const r = applyMapping(parsed.rows.slice(0, 1), shipMap, { ...opts, cte: 'ship' });
     expect(r[0]?.ok && r[0].value.event).toMatchObject({ cteType: 'ship', locationId: 'loc-northgate-dc', toLocationId: 'loc-lantern-market-07' });
+  });
+});
+
+// review 2026-11-30 H2 (parse cost was columns x rows) and M2 (per-row location/lot rescans)
+const timed = <T,>(f: () => T): [T, number] => {
+  const t0 = performance.now();
+  const v = f();
+  return [v, performance.now() - t0];
+};
+
+describe('CSV size limits', () => {
+  it(`FAX-R5: a 4,000-column CSV is rejected quickly with a plain error (cap ${MAX_CSV_COLUMNS}; 4,000 x 10,000 took 4.3 s)`, () => {
+    const [r, ms] = timed(() => parseCsv(Array(4000).fill('a').join(',') + '\n' + 'x\n'.repeat(10_000)));
+    expect(r).toEqual({ ok: false, error: `The CSV has 4,000 columns; at most ${MAX_CSV_COLUMNS} are supported` });
+    expect(ms).toBeLessThan(1000);
+    expect(parseCsv(Array(MAX_CSV_COLUMNS).fill('a').join(',') + '\nx').ok).toBe(true);
+  });
+
+  it(`FAX-R5: more than MAX_SESSION_EVENTS (${MAX_SESSION_EVENTS}) data rows is rejected; exactly that many parse`, () => {
+    const csv = (n: number) => 'lot,qty\n' + 'A,1\n'.repeat(n);
+    expect(parseCsv(csv(MAX_SESSION_EVENTS + 1))).toEqual({ ok: false, error: 'The CSV has 2,001 data rows; at most 2,000 fit in a session, so split the file' });
+    const ok = parseCsv(csv(MAX_SESSION_EVENTS) + '\n\n');
+    expect(ok.ok && ok.value.rows).toHaveLength(MAX_SESSION_EVENTS);
+  });
+
+  it('FAX-R3: applyMapping over 2,000 rows and 547 locations stays under a second (was 2.7 s)', () => {
+    const big = testDataset();
+    big.locations.push(...Array.from({ length: 500 }, (_, i) => ({ id: `loc-p-${i}`, tenantId: 'demo', name: `Probe Location ${i} ${'x'.repeat(150)}`, type: 'store' as const })));
+    const rows = Array.from({ length: MAX_SESSION_EVENTS }, (_, i) => ({ lot: `TLC-BIG-${i}`, qty: '1', unit: 'LB', date: '2026-11-27', store: `Probe Location 499 ${'x'.repeat(150)}`, supplier: 'Coldharbour Cooling' }));
+    const map = proposeMapping(['lot', 'qty', 'unit', 'date', 'store', 'supplier']).mapping;
+    const [r, ms] = timed(() => applyMapping(rows, map, { ...opts, dataset: big }));
+    expect(r.every((x) => x.ok && x.value.event.locationId === 'loc-p-499' && x.value.newLots.length === 1)).toBe(true);
+    expect(ms).toBeLessThan(1000);
   });
 });
