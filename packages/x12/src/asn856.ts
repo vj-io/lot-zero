@@ -24,9 +24,9 @@ export function parse856(tx: Transaction, interchange: Interchange): Result<{ as
   type Note = Pick<ParseError, 'element' | 'missingSegmentId'>;
   const fail = (s: Segment | undefined, code: ParseError['code'], message: string, note: Note = {}) =>
     err<ParseError>({ code, segmentIndex: (s ?? tx.st).index, segmentId: (s ?? tx.st).id, message, ...note });
-  const skip = (s: Segment) => {
+  const skip = (s: Segment, warn?: Pick<X12Warning, 'code' | 'message'>) => {
     unknown.push({ index: s.index, raw: s.raw });
-    warnings.push({ code: 'UNKNOWN_SEGMENT', segmentIndex: s.index, message: `Unrecognised ${s.id} segment preserved, not mapped` });
+    warnings.push({ code: 'UNKNOWN_SEGMENT', message: `Unrecognised ${s.id} segment preserved, not mapped`, ...warn, segmentIndex: s.index });
   };
 
   // pass 1: group segments under their HL
@@ -79,6 +79,24 @@ export function parse856(tx: Transaction, interchange: Interchange): Result<{ as
   if (order.some((n) => n.level === 'S' && n.ignored))
     warnings.push({ code: 'UNKNOWN_SEGMENT', message: 'More than one shipment (HL level S) loop; only the first is mapped' });
 
+  // lot inheritance (BFC-R3): an item with no REF*LT of its own takes the one of its nearest ancestor loop (P, then O, then S)
+  const isLot = (s: Segment) => s.id === 'REF' && s.el[0] === 'LT' && opt(s.el[1]) !== undefined;
+  const inherited = new Map<HlNode, Segment>();
+  const used = new Set<number>();
+  for (const n of order) {
+    if (n.ignored || n.level !== 'I' || n.segs.some(isLot)) continue;
+    for (let a = n.up; a; a = a.up) {
+      const s = a.segs.find(isLot);
+      if (!s) continue;
+      inherited.set(n, s);
+      used.add(s.index);
+      break;
+    }
+  }
+  const skipUnused = (s: Segment) => {
+    if (!used.has(s.index)) skip(s);
+  };
+
   // shipment loop
   const shipment: Asn856['shipment'] = { shipFrom: { name: '' }, shipTo: { name: '' } };
   let from: Party | undefined;
@@ -101,7 +119,7 @@ export function parse856(tx: Transaction, interchange: Interchange): Result<{ as
       last.postal = opt(s.el[2]);
     } else {
       if (s.id === 'N1') last = undefined;
-      skip(s);
+      skipUnused(s);
     }
   }
   if (!from) return fail(firstS.seg, 'MISSING_REQUIRED_SEGMENT', 'N1*SF (ship-from) is required in the shipment loop', { missingSegmentId: 'N1' });
@@ -118,7 +136,7 @@ export function parse856(tx: Transaction, interchange: Interchange): Result<{ as
     const o: Asn856['orders'][number] = { items: [] };
     for (const s of n.segs) {
       if (s.id === 'PRF' && o.poNumber === undefined && opt(s.el[0])) o.poNumber = opt(s.el[0]);
-      else skip(s);
+      else skipUnused(s);
     }
     orders.push(o);
     orderOf.set(n, o);
@@ -126,7 +144,7 @@ export function parse856(tx: Transaction, interchange: Interchange): Result<{ as
   for (const n of order) {
     if (n.ignored) for (const s of [n.seg, ...n.segs]) skip(s);
     else if (n.level === 'I') {
-      const item = readItem(n, skip, (s, m, note) => fail(s, 'MISSING_REQUIRED_SEGMENT', m, note));
+      const item = readItem(n, inherited.get(n), skip, (s, m, note) => fail(s, 'MISSING_REQUIRED_SEGMENT', m, note));
       if (!item.ok) return item;
       let o = n.order && orderOf.get(n.order);
       if (!o) {
@@ -137,7 +155,7 @@ export function parse856(tx: Transaction, interchange: Interchange): Result<{ as
         o = loose; // item with no order ancestor
       }
       o.items.push(item.value);
-    } else if (n.level !== 'S' && n.level !== 'O') for (const s of n.segs) skip(s); // P (pack) and other levels: preserved, not mapped
+    } else if (n.level !== 'S' && n.level !== 'O') for (const s of n.segs) skipUnused(s); // P (pack) and other levels: preserved, not mapped
   }
 
   if (ctt && Number(ctt.el[0]) !== order.length)
@@ -145,6 +163,7 @@ export function parse856(tx: Transaction, interchange: Interchange): Result<{ as
 
   const asn: Asn856 = {
     interchange,
+    ...(opt(tx.st.el[1]) ? { stControlNumber: opt(tx.st.el[1]) } : {}),
     shipmentNumber: bsn.el[1] ?? '',
     date: bsn.el[2] ?? '',
     time: bsn.el[3] ?? '',
@@ -155,7 +174,7 @@ export function parse856(tx: Transaction, interchange: Interchange): Result<{ as
   return ok({ asn, warnings });
 }
 
-function readItem(n: HlNode, skip: (s: Segment) => void, fail: (s: Segment, m: string, note: Pick<ParseError, 'element' | 'missingSegmentId'>) => Result<never, ParseError>): Result<AsnItem, ParseError> {
+function readItem(n: HlNode, inheritedLot: Segment | undefined, skip: (s: Segment, warn?: Pick<X12Warning, 'code' | 'message'>) => void, fail: (s: Segment, m: string, note: Pick<ParseError, 'element' | 'missingSegmentId'>) => Result<never, ParseError>): Result<AsnItem, ParseError> {
   let lin: Segment | undefined;
   let sn1: Segment | undefined;
   let pid: Segment | undefined;
@@ -165,6 +184,11 @@ function readItem(n: HlNode, skip: (s: Segment) => void, fail: (s: Segment, m: s
     else if (s.id === 'SN1' && !sn1) sn1 = s;
     else if (s.id === 'PID' && !pid && opt(s.el[4])) pid = s;
     else if (s.id === 'REF' && s.el[0] === 'LT' && !lot && opt(s.el[1])) lot = s;
+    else if (s.id === 'REF' && s.el[0] === 'LT' && lot && opt(s.el[1]))
+      skip(s, {
+        code: 'EXTRA_LOT_NOT_MAPPED',
+        message: `Item HL ${n.id} has more than one REF*LT; lot ${opt(s.el[1])} is not mapped because the segment carries no per-lot quantity (first lot ${opt(lot.el[1])} was mapped)`,
+      });
     else skip(s);
   }
   if (!sn1) return fail(n.seg, `Item HL ${n.id} has no SN1 (quantity)`, { missingSegmentId: 'SN1' });
@@ -179,7 +203,7 @@ function readItem(n: HlNode, skip: (s: Segment) => void, fail: (s: Segment, m: s
     quantity,
     uom,
     description: opt(pid?.el[4]),
-    lot: opt(lot?.el[1]),
+    lot: opt(lot?.el[1]) ?? opt(inheritedLot?.el[1]),
     srcIndex: (lot ?? n.seg).index,
   });
 }

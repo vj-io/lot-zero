@@ -69,6 +69,8 @@ export const MassBalanceRow = z.object({
   status: z.literal('unknown').optional(),
   /** present only with `status: 'unknown'`: TLCs of the lines without pounds, sorted */
   unknownLbTlcs: z.array(z.string()).optional(),
+  /** present only with `status: 'unknown'` when the cause is not a line without pounds, e.g. 'no input lots recorded' (BFC-R12) */
+  unknownReason: z.string().optional(),
 });
 export type MassBalanceRow = z.infer<typeof MassBalanceRow>;
 

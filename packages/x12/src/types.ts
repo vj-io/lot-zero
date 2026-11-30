@@ -33,7 +33,11 @@ export type X12WarningCode =
   | 'NO_GLN'
   | 'BAD_DATE'
   | 'UNIT_NOT_CONVERTIBLE'
-  | 'UNKNOWN_PRODUCT';
+  | 'UNKNOWN_PRODUCT'
+  /** an item has a second or later REF*LT that carries no quantity of its own, so no event is made for it (BFC-R3) */
+  | 'EXTRA_LOT_NOT_MAPPED'
+  /** SN102 is 0, so no event is made for the item (BFC-R9) */
+  | 'ZERO_QUANTITY';
 
 export interface X12Warning {
   code: X12WarningCode;
@@ -98,6 +102,8 @@ export interface Asn856 {
   interchange: Interchange;
   /** BSN02 */
   shipmentNumber: string;
+  /** ST02 of the transaction set; provenance for event ids (BFC-R2) */
+  stControlNumber?: string;
   /** BSN03, CCYYMMDD */
   date: string;
   /** BSN04, HHMM or '' */

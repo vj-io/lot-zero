@@ -3,6 +3,7 @@
 import { err, ok, roundLb, SOURCE_FORMATS, TIER } from '@lotzero/core';
 import type {
   CanonicalEvent,
+  CteType,
   Dataset,
   EdgeProvenance,
   Lot,
@@ -20,7 +21,7 @@ import type {
   TraceSide,
 } from '@lotzero/core';
 
-export { dataGaps, REQUIRED_KDES } from './gaps';
+export { dataGaps, dataGapsForPartner, REQUIRED_KDES } from './gaps';
 
 export interface LotGraph {
   /** the input dataset, plus orphan lots created for TLCs that events reference without a lot record */
@@ -170,8 +171,9 @@ const lbOf = (e: CanonicalEvent, tlc: string) => e.lots.reduce((s, l) => (l.tlc 
 
 /**
  * Every location touched by the given lots (an event's locationId, fromLocationId or toLocationId, like the
- * SQL `locations_for_lots`). quantityLb counts each lot once per location — the largest quantityLb among that
- * lot's events whose locationId is the location (harvest 4,200 + ship 4,200 at a farm → 4,200) — summed over lots.
+ * SQL `locations_for_lots`). quantityLb counts each lot once per location: the largest, over CTE types, of the sum of
+ * its pounds in that CTE type's events whose locationId is the location (harvest 4,200 + ship 4,200 at a farm → 4,200; two
+ * receipts of 54 lb at a store → 108; BFC-R8) — summed over lots.
  * `sides` gives each lot's trace side; a location takes the strongest side of the lots touching it
  * (root > forward > back). Lots missing from `sides` count as forward.
  * At a transform location quantityLb therefore adds traced inputs and traced outputs; such a location also
@@ -179,7 +181,7 @@ const lbOf = (e: CanonicalEvent, tlc: string) => e.lots.reduce((s, l) => (l.tlc 
  * each (lot, event) once (BFA-R5, TE-R2.2). Other locations have neither key.
  */
 export function locationsFor(g: LotGraph, tlcs: Iterable<string>, sides?: ReadonlyMap<string, TraceSide>): TraceLocation[] {
-  const acc = new Map<string, { lbByLot: Map<string, number>; tlcs: Set<string>; side: TraceSide; inLb: number; outLb: number; hasTransform: boolean }>();
+  const acc = new Map<string, { lbByLot: Map<string, Map<CteType, number>>; tlcs: Set<string>; side: TraceSide; inLb: number; outLb: number; hasTransform: boolean }>();
   for (const t of new Set(tlcs)) {
     const lotSide = sides?.get(t) ?? 'forward';
     // eventsByTlc lists each event once per TLC, and the location set visits each location once per event
@@ -191,7 +193,9 @@ export function locationsFor(g: LotGraph, tlcs: Iterable<string>, sides?: Readon
         a.tlcs.add(t);
         if (SIDE_RANK[lotSide] > SIDE_RANK[a.side]) a.side = lotSide;
         if (loc !== e.locationId) continue;
-        a.lbByLot.set(t, Math.max(a.lbByLot.get(t) ?? 0, lbOf(e, t)));
+        let perCte = a.lbByLot.get(t);
+        if (!perCte) a.lbByLot.set(t, (perCte = new Map()));
+        perCte.set(e.cteType, (perCte.get(e.cteType) ?? 0) + lbOf(e, t));
         if (e.cteType !== 'transform') continue;
         a.hasTransform = true;
         for (const l of e.lots) {
@@ -211,7 +215,7 @@ export function locationsFor(g: LotGraph, tlcs: Iterable<string>, sides?: Readon
       locationId: id,
       name: l.name,
       type: l.type,
-      quantityLb: roundLb([...a.lbByLot.values()].reduce((s, lb) => s + lb, 0)),
+      quantityLb: roundLb([...a.lbByLot.values()].reduce((s, perCte) => s + Math.max(0, ...perCte.values()), 0)),
       ...(a.hasTransform ? { inputLb: roundLb(a.inLb), outputLb: roundLb(a.outLb) } : {}),
       tlcs: [...a.tlcs].sort(),
       side: a.side,
@@ -221,7 +225,8 @@ export function locationsFor(g: LotGraph, tlcs: Iterable<string>, sides?: Readon
 }
 
 /**
- * Input vs output pounds of one transform event (TE-R3). When any line has no pounds the
+ * Input vs output pounds of one transform event (TE-R3). A transform with no input line cannot be balanced and is `unknown` with
+ * `unknownReason: 'no input lots recorded'` (BFC-R12). When any line has no pounds the
  * check cannot be run: the row is not flagged and carries `status: 'unknown'` with the
  * TLCs that lack pounds (BFA-R3). Otherwise the row has exactly the computed fields.
  */
@@ -241,6 +246,9 @@ export function massBalanceRow(e: CanonicalEvent, tolerance = DEFAULT_TOLERANCE)
     inputLb: roundLb(inputLb),
     outputLb: roundLb(outputLb),
   };
+  // no input line at all (e.g. a fax batch card): there is nothing to balance against, so the row is not a gain (BFC-R12 · TE-R3.2)
+  if (!e.lots.some((l) => l.role === 'input'))
+    return { ...row, flagged: false, status: 'unknown', unknownLbTlcs: [...unknown].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)), unknownReason: 'no input lots recorded' };
   if (unknown.size === 0) return { ...row, flagged: outputLb > inputLb * (1 + tolerance) };
   const unknownLbTlcs = [...unknown].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   return { ...row, flagged: false, status: 'unknown', unknownLbTlcs };

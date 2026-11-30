@@ -164,27 +164,30 @@ describe('BFA preservation: trace lots and location pounds (TE-R2.2)', () => {
         const traced = new Set([...reach(ds, root, 'back'), ...reach(ds, root, 'forward')]);
         expect(new Set(r.value.lots.map((l) => l.tlc))).toEqual(traced);
 
-        // oracle: today's locationsFor — each lot once per location (its largest pounds among events at that
-        // location), summed over lots; a location is touched by locationId, fromLocationId or toLocationId
-        const lbByLoc = new Map<string, Map<string, number>>();
+        // oracle: each lot once per location — the largest, over CTE types, of the sum of its pounds in that CTE type's
+        // events at the location (BFC-R8; was: the largest single event) — summed over lots; a location is touched by
+        // locationId, fromLocationId or toLocationId
+        const lbByLoc = new Map<string, Map<string, Map<string, number>>>();
         const tlcsByLoc = new Map<string, Set<string>>();
         for (const e of ds.events) {
           for (const tlc of new Set(e.lots.map((l) => l.tlc))) {
             if (!traced.has(tlc)) continue;
-            for (const loc of [e.locationId, e.fromLocationId, e.toLocationId]) {
+            for (const loc of new Set([e.locationId, e.fromLocationId, e.toLocationId])) {
               if (!loc) continue;
               const ts = tlcsByLoc.get(loc) ?? new Set<string>();
               ts.add(tlc);
               tlcsByLoc.set(loc, ts);
-              const m = lbByLoc.get(loc) ?? new Map<string, number>();
+              const m = lbByLoc.get(loc) ?? new Map<string, Map<string, number>>();
               lbByLoc.set(loc, m);
               if (loc !== e.locationId) continue;
               const lb = e.lots.reduce((s, l) => (l.tlc === tlc ? s + (l.quantityLb ?? 0) : s), 0);
-              m.set(tlc, Math.max(m.get(tlc) ?? 0, lb));
+              const perCte = m.get(tlc) ?? new Map<string, number>();
+              m.set(tlc, perCte);
+              perCte.set(e.cteType, (perCte.get(e.cteType) ?? 0) + lb);
             }
           }
         }
-        const expected = [...tlcsByLoc.keys()].sort().map((id) => ({ locationId: id, quantityLb: roundLb([...(lbByLoc.get(id)?.values() ?? [])].reduce((s, x) => s + x, 0)), tlcs: [...(tlcsByLoc.get(id) ?? [])].sort() }));
+        const expected = [...tlcsByLoc.keys()].sort().map((id) => ({ locationId: id, quantityLb: roundLb([...(lbByLoc.get(id)?.values() ?? [])].reduce((s, perCte) => s + Math.max(0, ...perCte.values()), 0)), tlcs: [...(tlcsByLoc.get(id) ?? [])].sort() }));
         const actual = [...r.value.locations].sort((a, b) => (a.locationId < b.locationId ? -1 : 1));
         expect(actual.map((l) => ({ locationId: l.locationId, tlcs: l.tlcs }))).toEqual(expected.map((x) => ({ locationId: x.locationId, tlcs: x.tlcs })));
         // the oracle adds lots in dataset order, the engine in trace order: float sums may land either side of

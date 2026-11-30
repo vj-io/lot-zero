@@ -17,7 +17,7 @@ import {
   type Dataset,
   type Result,
 } from '@lotzero/core';
-import { buildGraph, dataGaps, trace, type LotGraph } from '@lotzero/trace';
+import { buildGraph, dataGaps, dataGapsForPartner, trace, type LotGraph } from '@lotzero/trace';
 import {
   buildRows,
   buildTemplateSheets,
@@ -292,7 +292,7 @@ export function createLotzeroServer(opts: LotzeroServerOpts): McpServer {
         } satisfies IngestEdiResult);
       }
       const ds = opts.getDataset();
-      const mapped = asnToEvents(doc.value.asn, { tenantId: PREVIEW_TENANT, fileName: 'mcp-input.edi', locations: ds.locations, products: ds.products });
+      const mapped = asnToEvents(doc.value.asn, { tenantId: PREVIEW_TENANT, fileName: 'mcp-input.edi', locations: ds.locations, products: ds.products, lots: ds.lots });
       return ok({
         kind: '856',
         events: mapped.events,
@@ -329,8 +329,14 @@ export function createLotzeroServer(opts: LotzeroServerOpts): McpServer {
       annotations: readOnly,
     },
     ({ partnerId }) => {
-      const gaps = dataGaps(opts.getDataset(), partnerId);
-      return ok({ count: gaps.length, gaps } satisfies DataGapsResult);
+      if (partnerId === undefined) {
+        const gaps = dataGaps(opts.getDataset());
+        return ok({ count: gaps.length, gaps } satisfies DataGapsResult);
+      }
+      // an unknown partner is an error, not "no gaps" (BFC-R7 · GC-R2.1)
+      const r = dataGapsForPartner(opts.getDataset(), partnerId);
+      if (!r.ok) return fail(r.error.message, { code: r.error.code });
+      return ok({ count: r.value.length, gaps: r.value } satisfies DataGapsResult);
     },
   );
 

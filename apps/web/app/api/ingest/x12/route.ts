@@ -67,7 +67,7 @@ export async function POST(req: Request): Promise<Response> {
   const { ds } = loadDataset(session);
   const { asn } = doc.value;
   const tenantId = session?.id ?? 'sess_anonymous';
-  const mapped = asnToEvents(asn, { tenantId, fileName: up.value.name, locations: ds.locations, products: ds.products });
+  const mapped = asnToEvents(asn, { tenantId, fileName: up.value.name, locations: ds.locations, products: ds.products, lots: ds.lots });
 
   // lots the dataset has never seen become orphans (TE-R4.1)
   const known = new Set(ds.lots.map((l) => l.tlc));

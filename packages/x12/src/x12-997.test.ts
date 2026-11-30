@@ -162,7 +162,8 @@ describe('ACK-R3 accepted with errors, partial and multiple', () => {
   });
 
   it('ACK-R3.2: caller warnings (e.g. from asnToEvents) make the set E; unindexed ones count against the mapped set', () => {
-    expect(only(ack(SAMPLE, OPTS, [{ code: 'NO_GLN', message: 'no GLN' }]).ack)).toMatchObject({ status: 'E', sets: [{ status: 'E' }] });
+    // BFC-R4: NO_GLN means asnToEvents produced no event, so the set is R (was E)
+    expect(only(ack(SAMPLE, OPTS, [{ code: 'NO_GLN', message: 'no GLN' }]).ack)).toMatchObject({ status: 'R', sets: [{ status: 'R' }] });
     expect(only(ack(SAMPLE, OPTS, [{ code: 'MISSING_LOT', segmentIndex: 20, message: 'x' }]).ack).sets[0]?.status).toBe('E');
   });
 

@@ -59,8 +59,30 @@ export function findProduct(ds: Dataset, tlc: string, productName?: string): Pro
 }
 
 /**
+ * A printed clock time: H:mm or HH:mm (0-23), or h:mm AM/PM (1-12, any case, optional space). Anything else is an error,
+ * so an unreadable time is never turned into midnight (BFC-R10 · FAX-R3).
+ */
+export function parseClock(text: string): Result<{ h: number; m: number }, string> {
+  const t = text.trim();
+  const bad = () => err<string>(`time "${text}" is not a time I can read (use H:mm, HH:mm or h:mm AM/PM)`);
+  const h24 = /^(\d{1,2}):(\d{2})$/.exec(t);
+  if (h24) {
+    const [h, m] = [Number(h24[1]), Number(h24[2])];
+    return h <= 23 && m <= 59 ? ok({ h, m }) : bad();
+  }
+  const h12 = /^(\d{1,2}):(\d{2})\s*([AaPp])[Mm]$/.exec(t);
+  if (h12) {
+    const [h, m] = [Number(h12[1]), Number(h12[2])];
+    if (h < 1 || h > 12 || m > 59) return bad();
+    return ok({ h: (h % 12) + ((h12[3] ?? '').toLowerCase() === 'p' ? 12 : 0), m });
+  }
+  return bad();
+}
+
+/**
  * Printed date (+ optional time) to ISO with the demo offset. Accepts yyyy-mm-dd, m/d/yyyy, an
- * optional hh:mm (in the date text or `timeText`), or an ISO date-time that already has an offset.
+ * optional hh:mm (in the date text) or `timeText` (H:mm, HH:mm or h:mm AM/PM; any other non-empty text is an error), or an ISO
+ * date-time that already has an offset.
  */
 export function toIso(dateText: string, timeText?: string, defaultTime = '00:00'): Result<string, string> {
   const d = dateText.trim();
@@ -69,7 +91,12 @@ export function toIso(dateText: string, timeText?: string, defaultTime = '00:00'
   const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?$/.exec(d);
   const parts = iso ? { y: iso[1], mo: iso[2], da: iso[3], h: iso[4], mi: iso[5] } : us ? { y: us[3], mo: us[1], da: us[2], h: us[4], mi: us[5] } : undefined;
   if (!parts) return err(`"${dateText}" is not a date I can read (use yyyy-mm-dd or m/d/yyyy)`);
-  const tm = /^(\d{1,2}):(\d{2})$/.exec((timeText ?? '').trim()) ?? (parts.h ? [, parts.h, parts.mi] : /^(\d{1,2}):(\d{2})$/.exec(defaultTime));
+  let tm: ArrayLike<string | undefined> | null;
+  if ((timeText ?? '').trim() !== '') {
+    const clock = parseClock(timeText ?? '');
+    if (!clock.ok) return clock;
+    tm = [undefined, String(clock.value.h), String(clock.value.m).padStart(2, '0')];
+  } else tm = parts.h ? [undefined, parts.h, parts.mi] : /^(\d{1,2}):(\d{2})$/.exec(defaultTime);
   const out = `${parts.y}-${pad(parts.mo)}-${pad(parts.da)}T${pad(tm?.[1])}:${tm?.[2]}:00${TZ_OFFSET}`;
   // Date.parse rolls 2026-02-31 over to March; compare the calendar parts too.
   const day = new Date(`${parts.y}-${pad(parts.mo)}-${pad(parts.da)}T00:00:00Z`);

@@ -1,0 +1,1 @@
+{"specId": "b986006a-c154-43fa-95dd-7e4e8bd4104c", "workflowType": "requirements-first", "specType": "bugfix", "requirementsFile": "requirements.md", "note": "This bugfix spec keeps its bug-condition requirements in requirements.md (same convention as bugfix-reaudit-2026-11-30) instead of bugfix.md."}

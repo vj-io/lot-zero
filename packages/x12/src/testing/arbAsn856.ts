@@ -66,7 +66,8 @@ export const arbAsn856: fc.Arbitrary<{ asn: Asn856; d: Delimiters }> = fc
     return { asn, d };
   });
 
-/** Drop `srcIndex`, the segment position the parser records for provenance; everything else must round-trip. */
+/** Drop `srcIndex` (segment position) and `stControlNumber` (ST02), the provenance the parser records; everything else must round-trip. */
 export function stripProvenance(asn: Asn856): Asn856 {
-  return { ...asn, orders: asn.orders.map((o) => ({ ...o, items: o.items.map(({ srcIndex: _s, ...it }) => it) })) };
+  const { stControlNumber: _st, ...rest } = asn;
+  return { ...rest, orders: asn.orders.map((o) => ({ ...o, items: o.items.map(({ srcIndex: _s, ...it }) => it) })) };
 }

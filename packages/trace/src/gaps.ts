@@ -1,8 +1,8 @@
 // Data gaps the Tracer agent names (GC-8 list_data_gaps): orphan lots, missing KDEs, receives with no
 // matching ship, receives at a cooler with no cool record (missing_cte), lots with no upstream events,
 // mass-balance flags, and transforms whose mass balance could not be checked (mass_balance_unknown).
-import type { CanonicalEvent, CteType, DataGap, Dataset, Lot, TradingPartner } from '@lotzero/core';
-import { buildGraph, DEFAULT_TOLERANCE, massBalanceRow } from './index';
+import { err, ok, type CanonicalEvent, type CteType, type DataGap, type Dataset, type Lot, type Result, type TradingPartner } from '@lotzero/core';
+import { buildGraph, DEFAULT_TOLERANCE, massBalanceRow, type TraceError } from './index';
 
 /**
  * KDE keys each CTE needs (.kiro/steering/fsma204-glossary.md "KDEs we store, by CTE"). Product, quantity,
@@ -21,7 +21,21 @@ export const REQUIRED_KDES: Record<CteType, readonly string[]> = {
 /** KDE that names the supplier of a transform input with no location, e.g. `supplier:TLC-CAR-0001`. */
 export const supplierKde = (tlc: string) => `supplier:${tlc}`;
 
+/**
+ * Data gaps of the dataset, optionally only those of one trading partner. An unknown partner id gives `[]`, the same as a
+ * partner with no gaps: a caller that takes a partner id from a user must use `dataGapsForPartner`, which tells the two apart.
+ */
 export function dataGaps(ds: Dataset, partnerId?: string): DataGap[] {
+  const r = gapsOf(ds, partnerId);
+  return r.ok ? r.value : [];
+}
+
+/** The gaps of one trading partner; an id that is not in `ds.partners` is `NOT_FOUND`, never an empty list (BFC-R7 · GC-R2.1, TE-R4.2). */
+export function dataGapsForPartner(ds: Dataset, partnerId: string): Result<DataGap[], TraceError> {
+  return gapsOf(ds, partnerId);
+}
+
+function gapsOf(ds: Dataset, partnerId?: string): Result<DataGap[], TraceError> {
   const g = buildGraph(ds);
   const partnerAt = new Map<string, TradingPartner>();
   for (const p of ds.partners) if (p.locationId) partnerAt.set(p.locationId, p);
@@ -135,7 +149,7 @@ export function dataGaps(ds: Dataset, partnerId?: string): DataGap[] {
         locationId: e.locationId,
         ...(tlcs[0] !== undefined ? { tlc: tlcs[0] } : {}),
         ...pid(partnerAt.get(e.locationId)),
-        message: `Mass balance of transformation ${e.id} at ${where(e.locationId)} could not be checked: no pounds for ${tlcs.join(', ')}`,
+        message: `Mass balance of transformation ${e.id} at ${where(e.locationId)} could not be checked: ${row.unknownReason ?? `no pounds for ${tlcs.join(', ')}`}`,
       });
       continue;
     }
@@ -149,15 +163,17 @@ export function dataGaps(ds: Dataset, partnerId?: string): DataGap[] {
     });
   }
 
-  if (partnerId === undefined) return gaps;
+  if (partnerId === undefined) return ok(gaps);
   const partner = ds.partners.find((p) => p.id === partnerId);
-  if (!partner) return [];
+  if (!partner) return err({ code: 'NOT_FOUND', message: `No trading partner ${partnerId}` });
   const partnerLots = new Set<string>();
   for (const lot of g.lots.values()) if (partnerOfLot(lot, g.eventsByTlc.get(lot.tlc) ?? []) === partner) partnerLots.add(lot.tlc);
-  return gaps.filter(
-    (gap) =>
-      gap.partnerId === partner.id ||
-      (partner.locationId !== undefined && gap.locationId === partner.locationId) ||
-      (gap.tlc !== undefined && partnerLots.has(gap.tlc)),
+  return ok(
+    gaps.filter(
+      (gap) =>
+        gap.partnerId === partner.id ||
+        (partner.locationId !== undefined && gap.locationId === partner.locationId) ||
+        (gap.tlc !== undefined && partnerLots.has(gap.tlc)),
+    ),
   );
 }

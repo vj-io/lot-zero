@@ -38,7 +38,7 @@ const faxCool: SessionData['events'][number] = {
   eventTime: '2026-11-23T21:05:00-08:00',
   locationId: 'loc-coldharbour-cooling',
   lots: [{ tlc: 'TLC-ROM-0412', role: 'subject', quantity: 4200, uom: 'LB', quantityLb: 4200 }],
-  kdes: { harvest_date: '2026-11-23', field_name: 'Marrow Field, Block 7', tlc_source: 'Marrow Field', cooling_date: '2026-11-23' },
+  kdes: { harvest_date: '2026-11-23', field_name: 'Marrow Field, Block 7', tlc_source: 'Marrow Field', harvest_location: 'Marrow Field, Block 7', cooling_date: '2026-11-23' },
   sourceFormat: 'fax',
   confidence: 0.95,
 };
@@ -56,7 +56,8 @@ describe('/api/gaps (GC-8)', () => {
     const carrots = GapsResponse.parse(await (await GET(new Request('http://test/api/gaps?partnerId=tp-fernhollow-root-co'))).json()).gaps;
     expect(carrots.length).toBeGreaterThan(0);
     expect(carrots.every((g) => g.kind === 'no_upstream_events' && g.tlc?.startsWith('TLC-CAR-'))).toBe(true);
-    expect(GapsResponse.parse(await (await GET(new Request('http://test/api/gaps?partnerId=tp-nobody'))).json()).gaps).toEqual([]);
+    // BFC-R7: an unknown partner is a 404, not an empty list (was 200 with [])
+    expect((await GET(new Request('http://test/api/gaps?partnerId=tp-nobody'))).status).toBe(404);
     expect((await GET(new Request(`http://test/api/gaps?partnerId=${'x'.repeat(201)}`))).status).toBe(400);
   });
 
@@ -78,13 +79,12 @@ describe('/api/gaps (GC-8)', () => {
     const after = GapsResponse.parse(await (await post({ session })).json()).gaps;
     expect(after.filter(isRomCteGap)).toEqual([]);
     expect(after.filter(isRomShipGap)).toEqual([]);
-    // the fax cooling record has no structured harvest location, so the new cool event is itself a missing_kde gap
+    // BFC-R6: the fax cooling record now carries harvest_location, so the new cool event is not a missing_kde gap (was one gap)
     const coolKde = after.filter((g) => g.eventId === faxCool.id);
-    expect(coolKde).toMatchObject([{ kind: 'missing_kde', tlc: 'TLC-ROM-0412', partnerId: 'tp-coldharbour-cooling' }]);
-    expect(coolKde[0]?.message).toMatch(/harvest_location/);
-    expect(after.length).toBe(before.length - 2 + 1);
+    expect(coolKde).toEqual([]);
+    expect(after.length).toBe(before.length - 2);
     const cooler = GapsResponse.parse(await (await post({ session, partnerId: 'tp-coldharbour-cooling' })).json()).gaps;
-    expect(cooler.map((g) => [g.kind, g.tlc])).toEqual([['missing_kde', 'TLC-ROM-0412']]);
+    expect(cooler.map((g) => [g.kind, g.tlc])).toEqual([]);
   });
 
   it('400 on an invalid body; rate limits at 120 a minute per IP', async () => {
