@@ -144,7 +144,7 @@ Constraints for every task: use only dependencies already declared in the worksp
     - `useApi(traceKey, () => getHoldLists(tlc, getSession()))`; `<section aria-label="Who pulls what">` after the map/table block in both wide and tabbed layouts, before `GhostCrewPanel`
     - _Requirements: 8.1_
 
-- [ ] 15. Playwright flow A and axe in both themes (RA-R9.6, RA-R9.7, RA-R9.8)
+- [x] 15. Playwright flow A and axe in both themes (RA-R9.6, RA-R9.7, RA-R9.8) (evidence: apps/web/e2e/a11y.spec.ts)
   - [x] 15.1 Update `apps/web/e2e/flow-a.spec.ts` (RA-R9.6, RA-R9.8, RA-R7.1)
     - Expect 5 `Export files` items including `Hold lists · per store (CSV + printable)`; download `Download printable hold lists` and assert the file contains the Hold Heading; keep CSV, XLSX, FDA template and EPCIS checks unchanged
     - _Requirements: 7.1, 9.6, 9.8_
@@ -152,7 +152,7 @@ Constraints for every task: use only dependencies already declared in the worksp
     - Load a trace, wait for the `Who pulls what` table, run the Exorcise export until the hold lists card shows, then run axe in both haunted and Lights On themes; no serious or critical violations
     - _Requirements: 7.5, 8.2, 8.6, 9.7_
 
-- [ ] 16. Final verification (RA-R9, RA-R10)
+- [x] 16. Final verification (RA-R9, RA-R10) (evidence: docs/kiro-evidence/19-spec-reconcile.md)
   - Run `pnpm vitest run`, `pnpm exec tsc -p tsconfig.json`, `pnpm --filter @lotzero/web typecheck` and `pnpm --filter @lotzero/web lint`; fix any failure
   - Confirm no new entries in any `package.json` dependencies (RA-R10.1) and `git status` shows no change under `fixtures/golden/` (RA-R10.2)
   - Do not commit, push or deploy; ask the user if questions arise
