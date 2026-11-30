@@ -106,7 +106,7 @@ export function ExorcisePanel({ tlc, ready }: { tlc: string; ready: boolean }) {
         {run.status === 'busy' && <p className="text-sm text-muted">Generating the CSV, XLSX, FDA template, EPCIS and hold list files…</p>}
         {!ready && run.status === 'idle' && <p className="text-sm text-muted">Available once the trace has loaded.</p>}
         {run.status === 'error' && (
-          <div role="alert" className="rounded-md border border-danger p-3 text-sm">
+          <div role="alert" className="alert p-3 text-sm">
             <p className="font-semibold">The export did not finish.</p>
             <ul className="mt-1 list-disc pl-5">
               {run.failures.map((f) => (
@@ -120,7 +120,7 @@ export function ExorcisePanel({ tlc, ready }: { tlc: string; ready: boolean }) {
         )}
         {run.status === 'done' && (
           <ul className="flex flex-col gap-2" aria-label="Export files">
-            {run.files.filter(({ file }) => !HOLD_KINDS.includes(file.kind)).map(({ file, url }) => {
+            {run.files.filter(({ file }) => !HOLD_KINDS.includes(file.kind)).map(({ file, url }, idx) => {
               const k = KINDS.find((x) => x.kind === file.kind);
               return (
                 <li key={file.kind} className="rounded-md border border-hairline bg-surface-2 p-3">
@@ -144,7 +144,7 @@ export function ExorcisePanel({ tlc, ready }: { tlc: string; ready: boolean }) {
                       </span>
                     ))}
                   </p>
-                  <a className="btn btn-secondary mt-2 w-full" href={url} download={file.fileName} data-export={file.kind}>
+                  <a className={`btn ${idx === 0 ? 'btn-primary' : 'btn-secondary'} mt-2 w-full`} href={url} download={file.fileName} data-export={file.kind}>
                     Download {DOWNLOAD_LABEL[file.kind]}
                   </a>
                 </li>
@@ -154,7 +154,7 @@ export function ExorcisePanel({ tlc, ready }: { tlc: string; ready: boolean }) {
           </ul>
         )}
         {frozen && (
-          <button type="button" className="btn btn-quiet self-start" onClick={newRequest}>
+          <button type="button" className="btn btn-quiet self-start px-0" onClick={newRequest}>
             Start a new FDA request
           </button>
         )}

@@ -189,7 +189,7 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
         </div>
       )}
       {trace.status === 'error' && !notFound && (
-        <div role="alert" className="rounded-md border border-danger bg-surface p-3">
+        <div role="alert" className="alert p-3">
           <p>The trace could not be loaded: {trace.error.message}</p>
           <button type="button" className="btn btn-secondary mt-2" onClick={trace.retry}>
             Retry the trace
@@ -204,7 +204,7 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
             </>
           ) : (
             <>
-              Traced in <span className="mono">{t.durationMs < 1000 ? `${Math.max(1, Math.round(t.durationMs))} ms` : `${(t.durationMs / 1000).toFixed(2)} s`}</span> on the server · all{' '}
+              Traced in <span className="mono">{t.durationMs < 1000 ? Math.max(1, Math.round(t.durationMs)) : (t.durationMs / 1000).toFixed(2)}</span> {t.durationMs < 1000 ? 'ms' : 's'} on the server · all{' '}
               <span className="mono">{graph.steps}</span> tiers marked
               {t.truncated && ' · the trace hit its depth limit; some lots may be missing'}
             </>
@@ -300,7 +300,7 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
                     aria-selected={tab === k}
                     aria-controls={`panel-${k}`}
                     tabIndex={tab === k ? 0 : -1}
-                    className={`btn flex-1 ${tab === k ? 'btn-primary' : 'btn-secondary'}`}
+                    className={`btn btn-secondary flex-1 ${tab === k ? 'tab-on' : ''}`}
                     onClick={() => setTab(k)}
                     onKeyDown={onTabKey}
                   >

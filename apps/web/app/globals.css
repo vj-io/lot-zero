@@ -197,6 +197,12 @@
   .btn-secondary:hover:not(:disabled) {
     background: var(--surface-2);
   }
+  /* selected view tab: a heavier frame and underline, so the page keeps one filled primary button */
+  .tab-on {
+    background: var(--surface-2);
+    border-color: var(--accent);
+    box-shadow: inset 0 -3px 0 var(--accent);
+  }
   .btn-quiet {
     background: transparent;
     color: var(--text);
@@ -214,9 +220,14 @@
     border: 1px solid var(--control);
     border-radius: var(--radius-md);
   }
+  /* low confidence: dashed like the ≈ source tags; red stays reserved for affected (haunted-ux rule 1) */
   .field-check {
     border-style: dashed;
-    border-color: var(--danger);
+    border-color: var(--uncertain);
+  }
+  .field[aria-invalid="true"] {
+    border-width: 2px;
+    border-color: var(--text);
   }
   .field:disabled {
     opacity: 0.7;
@@ -281,6 +292,19 @@
   }
   .mark-uncertain {
     color: var(--uncertain);
+  }
+  /* errors and "check this" notes: words and an icon in body colour, never the affected red */
+  .mark-warn {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .alert {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--control);
+    border-left-width: 4px;
+    border-left-color: var(--text);
+    border-radius: var(--radius-md);
   }
 
   /* ---- evidence cards (typeset paper documents) ---- */

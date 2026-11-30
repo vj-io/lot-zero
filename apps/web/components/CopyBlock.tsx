@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 /** A command or snippet as selectable text with a Copy button; the result is announced politely. */
-export function CopyBlock({ text, label, testId }: { text: string; label: string; testId?: string }) {
+export function CopyBlock({ text, label, testId, primary = false }: { text: string; label: string; testId?: string; primary?: boolean }) {
   const [status, setStatus] = useState('');
   async function copy() {
     try {
@@ -22,7 +22,7 @@ export function CopyBlock({ text, label, testId }: { text: string; label: string
         <code>{text}</code>
       </pre>
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <button type="button" className="btn btn-secondary" aria-label={`Copy ${label.charAt(0).toLowerCase()}${label.slice(1)}`} onClick={() => void copy()}>
+        <button type="button" className={`btn ${primary ? 'btn-primary' : 'btn-secondary'}`} aria-label={`Copy ${label.charAt(0).toLowerCase()}${label.slice(1)}`} onClick={() => void copy()}>
           Copy
         </button>
         <span className="text-sm text-muted" role="status" aria-live="polite">

@@ -86,8 +86,8 @@ export function GhostCrewPanel({ tlc, session }: { tlc: string; session?: Sessio
         {busy ? 'Investigating…' : <Term themed="Ghost Crew" plain="Run the investigation" />}
       </button>
       {run.problem && (
-        <p role="alert" className="mt-3 rounded-md border border-danger p-3 text-sm">
-          <span className="mark-affected">✕ The investigation did not finish.</span> {run.problem}
+        <p role="alert" className="mt-3 alert p-3 text-sm">
+          <span className="mark-warn">✕ The investigation did not finish.</span> {run.problem}
         </p>
       )}
       {run.audit && <AuditBanner audit={run.audit} tracer={run.agents.Tracer.summary} />}
@@ -118,8 +118,8 @@ function AuditBanner({ audit, tracer }: { audit: Audit; tracer: Record<string, u
           {t.success && t.data.affectedLots && t.data.affectedLocations ? `${plural(t.data.affectedLots.length, 'lot')} and ${plural(t.data.affectedLocations.length, 'location')}` : 'lots and locations'} as the Tracer.
         </p>
       ) : (
-        <div role="alert" className="rounded-md border border-danger p-3 text-sm">
-          <p className="mark-affected">
+        <div role="alert" className="alert p-3 text-sm">
+          <p className="mark-warn">
             <span aria-hidden="true">⚠</span> {disagree ? 'Auditor disagrees with the Tracer.' : 'Audit incomplete: the Auditor could not check the Tracer.'}
           </p>
           {audit.onlyAuditor.length > 0 && <DiffList label="Missing from the Tracer's summary" items={audit.onlyAuditor} />}
@@ -127,8 +127,8 @@ function AuditBanner({ audit, tracer }: { audit: Audit; tracer: Record<string, u
         </div>
       )}
       {audit.ungrounded.length > 0 && (
-        <div role="alert" className="rounded-md border border-danger p-3 text-sm">
-          <p className="mark-affected">
+        <div role="alert" className="alert p-3 text-sm">
+          <p className="mark-warn">
             <span aria-hidden="true">⚠</span> Agent text names lots or locations that no tool returned. Do not rely on them.
           </p>
           <DiffList label="Not found in this run's tool results" items={audit.ungrounded} />
@@ -157,7 +157,7 @@ const STATUS: Record<AgentView['status'], { text: string; className: string }> =
   waiting: { text: '○ Waiting', className: 'text-muted' },
   running: { text: '◐ Running…', className: 'text-text' },
   ok: { text: '✓ Done', className: 'text-ok' },
-  failed: { text: '✕ Failed', className: 'mark-affected' },
+  failed: { text: '✕ Failed', className: 'mark-warn' },
 };
 
 function AgentCard({ name, job, view, tlc, session }: { name: AgentName; job: string; view: AgentView; tlc: string; session: SessionData | null }) {
@@ -175,16 +175,16 @@ function AgentCard({ name, job, view, tlc, session }: { name: AgentName; job: st
       <ol aria-live="polite" aria-label={`${name} steps`} className="mt-2 flex flex-col gap-1">
         {view.steps.map((s, i) =>
           s.kind === 'tool' ? (
-            <li key={i} className={`tag flex-wrap whitespace-normal ${s.ok ? '' : 'border-danger'}`}>
+            <li key={i} className={`tag flex-wrap whitespace-normal ${s.ok ? '' : 'border-text'}`}>
               <span className="font-semibold">{s.tool}</span>
               <span className="text-muted">({argText(s.args)})</span>
               <span>· {formatInt(Math.round(s.durationMs))} ms</span>
-              {s.ok ? <span className="text-ok">· ✓ ok</span> : <span className="mark-affected">· ✕ failed</span>}
+              {s.ok ? <span className="text-ok">· ✓ ok</span> : <span className="mark-warn">· ✕ failed</span>}
               {s.summary && <span className="text-muted">· {s.summary}</span>}
             </li>
           ) : (
             <li key={i} className="text-sm">
-              <span className="mark-affected">✕ Failed:</span> {s.message}
+              <span className="mark-warn">✕ Failed:</span> {s.message}
             </li>
           ),
         )}
@@ -277,8 +277,10 @@ function DraftBox({ text }: { text: string }) {
   return (
     <figure className="mt-2">
       <figcaption className="text-sm font-semibold">Draft — not sent</figcaption>
-      <pre className="mono mt-1 max-h-72 overflow-auto whitespace-pre-wrap rounded-md border border-control bg-bg p-2 text-xs">{text}</pre>
-      <div className="mt-1 flex items-center gap-2">
+      {/* tabIndex lets keyboard users scroll a long draft (axe scrollable-region-focusable) */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+      <pre tabIndex={0} className="mono mt-1 max-h-72 overflow-auto whitespace-pre-wrap rounded-md border border-control bg-bg p-2 text-xs">{text}</pre>
+      <div className="mt-2 flex items-center gap-2">
         <button type="button" className="btn btn-secondary" onClick={() => void copy()}>
           Copy draft
         </button>

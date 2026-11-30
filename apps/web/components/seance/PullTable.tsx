@@ -13,7 +13,7 @@ export function PullTable({ holds }: { holds: Load<HoldListsResponse> & { retry:
   if (holds.status === 'loading') return <div className="panel p-4 text-sm text-muted">The pull list appears when the trace has loaded.</div>;
   if (holds.status === 'error') {
     return (
-      <div role="alert" className="rounded-md border border-danger bg-surface p-3 text-sm">
+      <div role="alert" className="alert p-3 text-sm">
         <p>The pull list could not be loaded: {holds.error.message}</p>
         <button type="button" className="btn btn-secondary mt-2" onClick={holds.retry}>
           Retry the pull list
@@ -36,7 +36,7 @@ export function PullTable({ holds }: { holds: Load<HoldListsResponse> & { retry:
             <th scope="col" className="bg-surface-2 px-3 py-2 text-left font-medium">
               Location
             </th>
-            <th scope="col" className="bg-surface-2 px-3 py-2 text-left font-medium">
+            <th scope="col" className="hidden bg-surface-2 px-3 py-2 text-left font-medium sm:table-cell">
               Type
             </th>
             <th scope="col" className="bg-surface-2 px-3 py-2 text-left font-medium">
@@ -55,7 +55,7 @@ export function PullTable({ holds }: { holds: Load<HoldListsResponse> & { retry:
                 <th scope="row" className="px-3 py-2 text-left font-semibold">
                   {l.name}
                 </th>
-                <td className="px-3 py-2 text-muted">{TYPE_LABEL[l.type]}</td>
+                <td className="hidden px-3 py-2 text-muted sm:table-cell">{TYPE_LABEL[l.type]}</td>
                 <td className="mono px-3 py-2 text-xs">
                   {tlcs.length ? (
                     <span className="flex flex-wrap gap-x-2">

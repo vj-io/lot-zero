@@ -225,8 +225,8 @@ function CsvCard({ job, fields, required, onDiscard }: { job: Job; fields: strin
             </table>
           </div>
           {missing.length > 0 && (
-            <p role="alert" className="mark-affected mt-2 text-sm">
-              Map these required fields before confirming: {missing.map((f) => CSV_LABEL[f] ?? f).join(', ')}.
+            <p role="alert" className="mark-warn mt-2 text-sm">
+              <span aria-hidden="true">⚠ </span>Map these required fields before confirming: {missing.map((f) => CSV_LABEL[f] ?? f).join(', ')}.
             </p>
           )}
 
@@ -243,7 +243,7 @@ function CsvCard({ job, fields, required, onDiscard }: { job: Job; fields: strin
               ) : (
                 <li key={r.row} className="flex flex-wrap items-center gap-2 border-t border-hairline pt-1">
                   <span className="mono text-xs text-muted">row {r.row}</span>
-                  <span className="mark-affected">Row error:</span>
+                  <span className="mark-warn">✕ Row error:</span>
                   <span>{r.error.message}</span>
                 </li>
               ),
@@ -319,8 +319,9 @@ function FaxCard({ job, order, low, onDiscard }: { job: Job; order: string[]; lo
               {DOC_LABEL[data.documentType] ?? data.documentType}
             </p>
             {data.lowConfidence.length > 0 && (
-              <p className="mark-affected mt-1 text-sm">
-                {plural(data.lowConfidence.length, 'field')} below {low} confidence. Check {data.lowConfidence.length === 1 ? 'it' : 'them'} against the image before confirming.
+              <p className="mark-warn mt-1 text-sm">
+                <span aria-hidden="true">≈ </span>
+              {plural(data.lowConfidence.length, 'field')} below {low} confidence. Check {data.lowConfidence.length === 1 ? 'it' : 'them'} against the image before confirming.
               </p>
             )}
             {data.documentType === 'batch_card' && (
@@ -485,8 +486,8 @@ export function Intake({
             ))}
           </div>
           {note && (
-            <p role="alert" className="mt-3 text-sm">
-              {note}
+            <p role="alert" className="alert mt-3 p-3 text-sm">
+
             </p>
           )}
         </section>
@@ -509,19 +510,21 @@ export function Intake({
         </aside>
       </div>
 
-      <ChatIntake sampleBatchCard={sampleBatchCard} lowConfidence={lowConfidence} />
+      {jobs.length > 0 && (
+        <div className="mt-6 flex flex-col gap-6">
+          {jobs.map((j) =>
+            j.kind === 'x12' ? (
+              <X12Card key={j.id} job={j} onDiscard={() => discard(j.id)} />
+            ) : j.kind === 'csv' ? (
+              <CsvCard key={j.id} job={j} fields={csvFields} required={requiredFields} onDiscard={() => discard(j.id)} />
+            ) : (
+              <FaxCard key={j.id} job={j} order={faxFields} low={lowConfidence} onDiscard={() => discard(j.id)} />
+            ),
+          )}
+        </div>
+      )}
 
-      <div className="mt-6 flex flex-col gap-6">
-        {jobs.map((j) =>
-          j.kind === 'x12' ? (
-            <X12Card key={j.id} job={j} onDiscard={() => discard(j.id)} />
-          ) : j.kind === 'csv' ? (
-            <CsvCard key={j.id} job={j} fields={csvFields} required={requiredFields} onDiscard={() => discard(j.id)} />
-          ) : (
-            <FaxCard key={j.id} job={j} order={faxFields} low={lowConfidence} onDiscard={() => discard(j.id)} />
-          ),
-        )}
-      </div>
+      <ChatIntake sampleBatchCard={sampleBatchCard} lowConfidence={lowConfidence} />
     </main>
   );
 }

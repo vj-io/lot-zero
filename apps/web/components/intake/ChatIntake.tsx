@@ -195,7 +195,7 @@ export function ChatIntake({ sampleBatchCard, lowConfidence }: { sampleBatchCard
         A batch card sent as a chat message. This is a simulated message: nothing is stored on the server, and nothing joins the trace until you confirm it.
       </p>
 
-      <div className="mt-3 max-w-[560px] rounded-2xl border border-control bg-surface-2 p-3">
+      <div className="mt-3 max-w-[560px] rounded-md border border-control bg-surface-2 p-3">
         <div role="log" className="flex flex-col gap-2" aria-label="Sent messages">
           {sent.length === 0 && <p className="text-sm text-muted">No messages sent yet.</p>}
           {sent.map((m, i) => (
@@ -210,14 +210,14 @@ export function ChatIntake({ sampleBatchCard, lowConfidence }: { sampleBatchCard
           <span id="chat-hint" className="text-xs text-muted">
             Press Ctrl or ⌘ + Enter to send.
           </span>
-          <button type="submit" className="btn btn-primary self-start" disabled={busy || !text.trim()}>
+          <button type="submit" className="btn btn-secondary max-w-full flex-wrap self-start text-left" disabled={busy || !text.trim()}>
             <Term themed="Send to Spirit Line" plain="Send chat message" />
           </button>
         </form>
       </div>
 
       {error && !pending && (
-        <p role="alert" className="mt-3 text-sm">
+        <p role="alert" className="alert mt-3 p-3 text-sm">
           {error.message}
         </p>
       )}
@@ -232,7 +232,8 @@ export function ChatIntake({ sampleBatchCard, lowConfidence }: { sampleBatchCard
             </span>
           </div>
           {pending.lowConfidence.length > 0 && (
-            <p className="mark-affected mt-1 text-sm">
+            <p className="mark-warn mt-1 text-sm">
+              <span aria-hidden="true">≈ </span>
               {plural(pending.lowConfidence.length, 'field')} below {lowConfidence} confidence. Check {pending.lowConfidence.length === 1 ? 'it' : 'them'} before confirming.
             </p>
           )}
@@ -273,7 +274,7 @@ export function ChatIntake({ sampleBatchCard, lowConfidence }: { sampleBatchCard
           {pending.notes && <p className="mt-3 text-sm text-muted">Note from the extraction: {pending.notes}</p>}
 
           {error && (
-            <p role="alert" className="mt-3 rounded-md border border-danger p-3 text-sm">
+            <p role="alert" className="mt-3 alert p-3 text-sm">
               {error.message}
             </p>
           )}
@@ -287,7 +288,7 @@ export function ChatIntake({ sampleBatchCard, lowConfidence }: { sampleBatchCard
               </button>
             </div>
           )}
-          {result && (result.added.ok ? <Added added={result.added.added} warnings={result.warnings} /> : <p role="alert" className="mt-3 rounded-md border border-danger p-3 text-sm">{result.added.message}</p>)}
+          {result && (result.added.ok ? <Added added={result.added.added} warnings={result.warnings} /> : <p role="alert" className="mt-3 alert p-3 text-sm">{result.added.message}</p>)}
         </div>
       )}
     </section>

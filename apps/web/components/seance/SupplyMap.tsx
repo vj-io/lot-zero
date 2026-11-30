@@ -219,7 +219,7 @@ function FitOnChange({ fitKey }: { fitKey: string }) {
   const { fitView } = useReactFlow();
   const ready = useNodesInitialized();
   useEffect(() => {
-    if (ready) void fitView({ padding: 0.06, duration: 0 });
+    if (ready) void fitView({ padding: 0.08, duration: 0 });
   }, [ready, fitKey, fitView]);
   return null;
 }
@@ -289,7 +289,7 @@ export default function SupplyMap({ graph, spreadKey, ...ctx }: SupplyMapProps) 
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           fitView
-          fitViewOptions={{ padding: 0.06 }}
+          fitViewOptions={{ padding: 0.08 }}
           minZoom={0.2}
           maxZoom={1.6}
           nodesDraggable={false}
@@ -303,7 +303,7 @@ export default function SupplyMap({ graph, spreadKey, ...ctx }: SupplyMapProps) 
           onEdgeMouseEnter={(_, e) => setHover(e.id)}
           onEdgeMouseLeave={() => setHover(null)}
         >
-          <Controls showInteractive={false} position="bottom-right" />
+          <Controls showInteractive={false} position="bottom-right" orientation="horizontal" />
           <FitOnChange fitKey={fitKey} />
         </ReactFlow>
       </ReactFlowProvider>

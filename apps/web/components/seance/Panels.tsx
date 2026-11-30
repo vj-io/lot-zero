@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { Fragment, useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { CanonicalEvent, DataGap, GapsResponse, MapEdge, MapNode, ScopeResult, TraceLocation, TraceResult } from '@lotzero/core';
 import type { Load } from '@/lib/ui/hooks';
 import { formatDay, formatInt, formatLb, locationPounds, plural } from '@/lib/ui/format';
@@ -117,6 +117,21 @@ function ScopeBars({ s }: { s: ScopeResult }) {
 
 // ---------- table twin (UI-R3) ----------
 
+/** "4,200 lb in · 4,824 lb out": each figure stays whole, the line may break at the separator. */
+function PoundsText({ text }: { text: string }) {
+  const parts = text.split(' · ');
+  return (
+    <>
+      {parts.map((p, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' · '}
+          <span className="whitespace-nowrap">{p}</span>
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
 type SortKey = 'status' | 'name' | 'type' | 'lots' | 'lb';
 const STATUS_ORDER: Record<string, number> = { root: 0, forward: 1, back: 2 };
 
@@ -153,7 +168,7 @@ export function AffectedTable({
     <th scope="col" className={`bg-surface-2 px-3 py-1 text-left font-medium ${className}`} aria-sort={sort.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
       <button
         type="button"
-        className="inline-flex min-h-11 items-center gap-1 underline-offset-4 hover:underline"
+        className="inline-flex min-h-11 min-w-11 items-center gap-1 underline-offset-4 hover:underline"
         onClick={() => setSort((s) => ({ key, dir: s.key === key ? (s.dir === 1 ? -1 : 1) : 1 }))}
       >
         {label}
@@ -203,9 +218,11 @@ export function AffectedTable({
                   ))}
                 </span>
               </td>
-              <td className="mono whitespace-nowrap px-3 py-2 text-right">{locationPounds(l)}</td>
-              <td className="hidden px-3 py-2 lg:table-cell">
-                <span className="flex gap-1">
+              <td className="mono px-3 py-2 text-right">
+                <PoundsText text={locationPounds(l)} />
+              </td>
+              <td className="hidden min-w-[11rem] px-3 py-2 lg:table-cell">
+                <span className="flex flex-wrap gap-1">
                   {[...(formatsInto.get(l.locationId) ?? [])].map((f) => (
                     <SourceTag key={f} text={f} />
                   ))}

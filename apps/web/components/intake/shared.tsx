@@ -26,7 +26,7 @@ export function Added({ added, warnings = [] }: { added: { locations: number; lo
 
 export function ErrorBox({ message, onDiscard, discardLabel = 'Remove this file' }: { message: string; onDiscard: () => void; discardLabel?: string }) {
   return (
-    <div role="alert" className="mt-3 rounded-md border border-danger p-3 text-sm">
+    <div role="alert" className="mt-3 alert p-3 text-sm">
       <p>{message}</p>
       <button type="button" className="btn btn-secondary mt-2" onClick={onDiscard}>
         {discardLabel}

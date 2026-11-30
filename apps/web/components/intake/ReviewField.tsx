@@ -40,7 +40,7 @@ export function ReviewField({
         </label>
         <span className="flex items-center gap-2">
           {check && (
-            <span className="mark-affected text-xs">
+            <span className="mark-warn text-xs">
               {flagIcon && <span aria-hidden="true">≈ </span>}
               {checkLabel}
             </span>
@@ -64,7 +64,8 @@ export function ReviewField({
         </span>
       )}
       {error && (
-        <span id={`${id}-error`} className="mark-affected mt-1 block text-xs">
+        <span id={`${id}-error`} className="mark-warn mt-1 block text-xs">
+          <span aria-hidden="true">✕ </span>
           {error}
         </span>
       )}

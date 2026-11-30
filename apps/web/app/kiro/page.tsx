@@ -67,7 +67,7 @@ export default function KiroPage() {
   const ev = loadKiroEvidence();
   return (
     <main id="main" className="mx-auto max-w-[880px] px-4 pb-20 pt-10 md:px-6 md:pt-14">
-      <Plate>Plate V · The Bindings</Plate>
+      <Plate>Plate VI · The Bindings</Plate>
       <h1 className="brass mt-3 text-4xl font-semibold leading-tight md:text-5xl">Use LOT ZERO from Kiro</h1>
       <p className="mt-6 max-w-[64ch] text-lg">
         A QA team that already works in Kiro can trace a TLC, list affected locations and draft the FDA sortable spreadsheet from chat, with nothing to build. The tools run on the hosted LOT ZERO engine over the synthetic demo chain.
@@ -77,7 +77,7 @@ export default function KiroPage() {
         <p className="mt-4 max-w-[66ch] text-muted">
           The power bundles the hosted MCP server, an FSMA 204 glossary (TLC, TLC Source, CTE, KDE, Transformation) and guidance on which tool answers which question. It activates when a prompt mentions a trace, a recall, a TLC or the FDA spreadsheet.
         </p>
-        <CopyBlock testId="copy-power" label="Install command (Kiro CLI)" text={INSTALL_POWER} />
+        <CopyBlock primary testId="copy-power" label="Install command (Kiro CLI)" text={INSTALL_POWER} />
         <p className="mt-4 max-w-[66ch] text-sm text-muted">
           In the Kiro IDE: Powers panel → Add Custom Power → Import power from a repository URL, then paste <code className="break-all text-text">{POWER_URL}</code>. Remove it with <code className="text-text">kiro-cli powers uninstall lotzero</code>.
         </p>
