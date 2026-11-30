@@ -158,11 +158,12 @@ hooks still did not, because no task ran through the executor.
   a single task of an existing spec. Kiro did the tasks in its main session instead (03, 11, 16, 18, 25) or handed them
   to Kiro Crew's worker agent (04, 06), whose calls to Crew's work ledger were refused for lack of a verified identity.
   The code shipped with its tests, but the per-task trail from the runner exists only for sessions 02b and 24.
-- Compared with vibe coding — *Draft — edit into your own words:* the spec-mode sessions that implemented a spec cost
-  88.60–233.39 credits each, against 0.20–79.86 for the sessions outside spec mode, most of them under 50
-  (`SUMMARY.md` "Transcripts") <!-- from SUMMARY.md -->. They bought traceability: every task names its
-  requirement, failing tests come first, and an auditor's finding can be followed from EARS clause to regression test
-  to re-audit. For bounded jobs — wiring the 997, the guard probes, a live check — a session outside spec mode was enough.
+- Compared with vibe coding: spec mode cost us more and bought us traceability. The sessions in which Kiro wrote and
+  implemented a spec cost 88.60–233.39 credits each; the sessions outside spec mode cost 0.20–79.86, most of them
+  under 50 (`SUMMARY.md` "Transcripts") <!-- from SUMMARY.md -->. For that, every task names its requirement, the
+  bugfix specs wrote failing tests before any fix (22 of 24 in the core audit, 15 of 16 browser tests in the re-score),
+  and we can follow the auditor's "transform inputs dropped" finding from EARS clause to regression test to re-audit.
+  For bounded jobs — wiring the 997 into the product, the guard probes, the live check — we stayed outside spec mode.
 
 ## 5. Steering
 
@@ -206,13 +207,12 @@ the Playwright power on its own (`power::playwright::overview`) and drove the sa
 
 ## What we would do differently
 
-*Draft — edit into your own words.*
-
-- Start in Kiro on day one. The first build was made with Claude Code, so Kiro's commits hold 49% of the code lines
-  <!-- from SUMMARY.md --> rather than all of them, and the seven original specs never ran through Kiro's spec workflow.
-- Check every hook's real payload and reach in a ten-minute probe before relying on it: `PostTaskExec` passes no task,
-  and write-tool hooks never see shell writes — we found both late.
-- Try the spec-task runner and the Crew worker on a toy spec first: the runner's "child is not ready" failures and the
-  workers' identity errors cost several sessions their per-task trail.
-- Set up Kiro Web's network and Kiro Crew's trust and approvals early: each needed the account owner, and each surfaced
-  real platform facts only once it ran.
+- We would start in Kiro on day one. Our first build was made with Claude Code, so Kiro's commits hold 49% of the code
+  lines <!-- from SUMMARY.md --> rather than all of them, and our seven original specs never ran through Kiro's spec
+  workflow.
+- We would probe every hook's real payload and reach in ten minutes before relying on it. `PostTaskExec` passes no task,
+  and write-tool hooks never see shell writes; we found both late, from our own transcripts.
+- We would try the spec-task runner and the Crew worker on a toy spec first. The runner's "child is not ready" failures
+  and the workers' identity errors cost several sessions their per-task trail.
+- We would set up Kiro Web's network and Kiro Crew's trust and approvals early. Each needed the account owner, and each
+  taught us real platform limits only once it ran.
