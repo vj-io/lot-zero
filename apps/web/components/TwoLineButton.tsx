@@ -5,7 +5,7 @@
 export function TwoLineButton({ plain, themed, className = '' }: { plain: string; themed?: string; className?: string }) {
   return (
     <span className={`flex flex-col items-start leading-tight ${className}`}>
-      <span>{plain}</span>
+      <span className={themed ? 'two-line-main' : undefined}>{plain}</span>
       {themed && <small className="themed-only">{themed}</small>}
     </span>
   );

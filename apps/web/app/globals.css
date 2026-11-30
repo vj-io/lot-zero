@@ -195,8 +195,20 @@
     min-height: 56px;
   }
   .two-line-btn small {
+    display: block;
     font-size: 13px;
+    line-height: 16px;
     font-weight: 400;
+  }
+  /* Lights On hides the themed line but keeps its box (visibility, not display), so the button is the same size in both
+     themes at every width and font size; the plain line is shifted down by half that box to stay centred (a transform
+     does not change layout). The hidden line is out of the accessibility tree, so the name is the plain term alone. */
+  :root[data-theme="lights"] .two-line-btn small.themed-only {
+    display: block !important;
+    visibility: hidden;
+  }
+  :root[data-theme="lights"] .two-line-btn .two-line-main {
+    transform: translateY(8px);
   }
   /* Reduced motion: even the 100 ms enable/disable fade only runs when the visitor allows motion. */
   @media (prefers-reduced-motion: no-preference) {
