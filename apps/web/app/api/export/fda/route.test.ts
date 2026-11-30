@@ -98,9 +98,9 @@ describe('GET /api/export/fda (FX-8)', () => {
     expect(await res.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
   });
 
-  it('rate limits exports at 30 requests a minute per IP', async () => {
+  it('rate limits exports at 60 requests a minute per IP', async () => {
     const headers = { 'x-forwarded-for': '203.0.113.30' };
-    for (let i = 0; i < 30; i++) expect((await get('tlc=TLC-NOPE', headers)).status).toBe(404);
+    for (let i = 0; i < 60; i++) expect((await get('tlc=TLC-NOPE', headers)).status).toBe(404);
     expect((await get('tlc=TLC-NOPE', headers)).status).toBe(429);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DataGap, MapNode, MassBalanceRow, TraceLocation } from './api';
+import { DataGap, HoldList, HoldListsResponse, MapNode, MassBalanceRow, TraceLocation } from './api';
 
 const location = {
   locationId: 'loc-p',
@@ -67,5 +67,42 @@ describe('BFA-R3, BFA-R4 / TE-R4, GC-8: DataGap kinds', () => {
   );
   it('rejects an unknown kind', () => {
     expect(DataGap.safeParse({ kind: 'other', message: 'm' }).success).toBe(false);
+  });
+});
+
+describe('RA-R2.4 / RA-R5.3: Hold List schemas', () => {
+  const line = {
+    tlc: 'TLC-A',
+    product: 'Kit',
+    quantity: 40,
+    uom: 'CA',
+    lb: 360,
+    receivedAt: '2026-11-24T08:00:00-08:00',
+    shipFrom: 'Northgate DC',
+    refDocType: 'ASN',
+    refDocNumber: 'A-1',
+    via: 'receive',
+    eventIds: ['e1'],
+  } as const;
+  const list = {
+    locationId: 'loc-s1',
+    name: 'Store 1',
+    type: 'store',
+    lines: [line],
+    totals: { lots: 1, quantityByUom: [{ uom: 'CA', quantity: 40 }], lb: 360, lbComplete: true },
+  } as const;
+
+  it('RA-R5.3: a valid list and response parse and add no keys', () => {
+    expect(HoldList.parse(list)).toEqual(list);
+    const res = { rootTlc: 'TLC-A', generatedAt: '2026-11-24T09:00:00-08:00', lists: [list] };
+    expect(HoldListsResponse.parse(res)).toEqual(res);
+  });
+  it('RA-R2.4: lb null parses (unknown pounds)', () => {
+    expect(HoldList.safeParse({ ...list, lines: [{ ...line, lb: null }] }).success).toBe(true);
+  });
+  it('RA-R2.4: negative quantity, empty eventIds and type farm are rejected', () => {
+    expect(HoldList.safeParse({ ...list, lines: [{ ...line, quantity: -1 }] }).success).toBe(false);
+    expect(HoldList.safeParse({ ...list, lines: [{ ...line, eventIds: [] }] }).success).toBe(false);
+    expect(HoldList.safeParse({ ...list, type: 'farm' }).success).toBe(false);
   });
 });

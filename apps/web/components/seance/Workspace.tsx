@@ -3,13 +3,14 @@
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { MapGraph, SessionData, TraceResult } from '@lotzero/core';
-import { getGaps, getLots, getNetwork, getScope, getTrace, resetDemo } from '@/lib/ui/api';
+import { getGaps, getHoldLists, getLots, getNetwork, getScope, getTrace, resetDemo } from '@/lib/ui/api';
 import { resetClock, startClock } from '@/lib/ui/clock';
 import { buildDisplayGraph, groupId } from '@/lib/ui/graph';
 import { useApi, usePossession, useWide } from '@/lib/ui/hooks';
 import { getSession, resetSession, useSession } from '@/lib/ui/session';
 import { FORMAT_LABEL, LOW_CONFIDENCE, Plate, tagText, Term, type EdgeTag } from '../Marks';
 import { ExorcisePanel } from './ExorcisePanel';
+import { PullTable } from './PullTable';
 import { GhostCrewPanel } from '../crew/GhostCrewPanel';
 import { AffectedLots, AffectedTable, CountsStrip, DataGaps, edgeIdOfEvent, LotPicker, NodeDetail, ResetDemo, ScopeMeter, type LotOption } from './Panels';
 
@@ -80,6 +81,7 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
   const traceKey = `${tlc}|${sessionKey}`;
   const trace = useApi(traceKey, () => getTrace(tlc, getSession()));
   const scope = useApi(traceKey, () => getScope(tlc, getSession()));
+  const holds = useApi(traceKey, () => getHoldLists(tlc, getSession()));
   const network = useApi(sessionKey, () => getNetwork(getSession()));
   const lots = useApi(`lots|${sessionKey}`, () => getLots(getSession()));
   const gaps = useApi(`gaps|${sessionKey}`, () => getGaps(getSession()));
@@ -311,6 +313,9 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
               </div>
             </div>
           )}
+          <section aria-label="Who pulls what">
+            <PullTable holds={holds} />
+          </section>
           {/* Ghost Crew: agents that explain and audit the trace; the engine still decides what is affected */}
           <GhostCrewPanel key={tlc} tlc={tlc} session={session} />
         </div>

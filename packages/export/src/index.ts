@@ -24,3 +24,7 @@ export {
   type CteSheetName,
 } from './template-headers';
 export { eventDay, parseFdaDate, toFdaDate } from './fda-date';
+// Recall Action Pack: per-location Hold Lists (.kiro/specs/recall-action-pack).
+export { HOLD_HEADING, holdLists, NO_RECEIPT_NOTE } from './holds';
+export { HOLD_COLUMNS, holdRows, toHoldListsCsv, type HoldColumn, type HoldRow } from './holds-csv';
+export { escapeHtml, toHoldListsHtml, type HoldHtmlMeta } from './holds-html';

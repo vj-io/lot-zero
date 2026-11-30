@@ -16,7 +16,19 @@ import {
   type Dataset,
 } from '@lotzero/core';
 import { buildGraph, dataGaps, trace, type LotGraph } from '@lotzero/trace';
-import { buildRows, buildTemplateSheets, scopeEvents, scopeShrink, toCsv, toEpcis, toTemplateXlsx, toXlsx } from '@lotzero/export';
+import {
+  buildRows,
+  buildTemplateSheets,
+  holdLists,
+  scopeEvents,
+  scopeShrink,
+  toCsv,
+  toEpcis,
+  toHoldListsCsv,
+  toHoldListsHtml,
+  toTemplateXlsx,
+  toXlsx,
+} from '@lotzero/export';
 import { searchRadar } from '@lotzero/radar';
 import { asnToEvents, parseX12 } from '@lotzero/x12';
 
@@ -28,7 +40,7 @@ export interface LotzeroServerOpts {
   fetch?: typeof fetch;
 }
 
-export const TOOL_NAMES = ['trace_lot', 'export_fda_sheet', 'export_epcis', 'openfda_search', 'ingest_edi', 'scope_shrink', 'list_data_gaps'] as const;
+export const TOOL_NAMES = ['trace_lot', 'export_fda_sheet', 'export_epcis', 'openfda_search', 'ingest_edi', 'scope_shrink', 'list_data_gaps', 'hold_lists'] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
 /** `trace_lot` output: the engine's TraceResult without the map nodes/edges. */
@@ -57,6 +69,19 @@ export const EpcisResult = z.object({
   document: z.record(z.string(), z.unknown()),
 });
 export type EpcisResult = z.infer<typeof EpcisResult>;
+
+export const HoldListsResult = z.object({
+  tlc: z.string(),
+  format: z.enum(['csv', 'html']),
+  locationCount: z.number().int().nonnegative(),
+  generationMs: z.number().nonnegative(),
+  fileName: z.string(),
+  byteLength: z.number().int().nonnegative(),
+  url: z.string().optional(),
+  /** first 5 Hold Lists */
+  preview: z.array(z.object({ name: z.string(), type: z.enum(['dc', 'store']), lineCount: z.number().int().nonnegative() })),
+});
+export type HoldListsResult = z.infer<typeof HoldListsResult>;
 
 export const DataGapsResult = z.object({ count: z.number().int().nonnegative(), gaps: z.array(DataGap) });
 export type DataGapsResult = z.infer<typeof DataGapsResult>;
@@ -290,6 +315,37 @@ export function createLotzeroServer(opts: LotzeroServerOpts): McpServer {
     ({ partnerId }) => {
       const gaps = dataGaps(opts.getDataset(), partnerId);
       return ok({ count: gaps.length, gaps } satisfies DataGapsResult);
+    },
+  );
+
+  server.registerTool(
+    'hold_lists',
+    {
+      description: 'Prepare the per-location hold lists (what to pull) for the full back-and-forward trace of a TLC: one list per affected DC and store, as CSV or a printable HTML pack. Returns location count, generation time, file name, byte length, a download URL when the web app is known, and the first 5 lists. Nothing is sent or stored.',
+      inputSchema: { tlc: Tlc, format: z.enum(['csv', 'html']) },
+      outputSchema: HoldListsResult,
+      annotations: readOnly,
+    },
+    ({ tlc, format }) => {
+      const g = graphOf(opts.getDataset());
+      const t0 = performance.now();
+      const t = trace(g, tlc, 'both');
+      if (!t.ok) return fail(t.error.message, { code: t.error.code });
+      const lists = holdLists(t.value, g.dataset);
+      const generatedAt = new Date().toISOString();
+      const text = format === 'csv' ? toHoldListsCsv(lists, tlc) : toHoldListsHtml(lists, { rootTlc: tlc, generatedAt });
+      const generationMs = ms(t0);
+      const link = url('/api/export/holds', { tlc, format });
+      return ok({
+        tlc,
+        format,
+        locationCount: lists.length,
+        generationMs,
+        fileName: `lotzero_holds_${safeName(tlc)}_${stamp(generatedAt)}.${format}`,
+        byteLength: new TextEncoder().encode(text).byteLength,
+        ...(link ? { url: link } : {}),
+        preview: lists.slice(0, 5).map((l) => ({ name: l.name, type: l.type, lineCount: l.lines.length })),
+      } satisfies HoldListsResult);
     },
   );
 

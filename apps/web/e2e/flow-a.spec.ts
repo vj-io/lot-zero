@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { apiCounts, expectVisibleFocus, SCENARIO, shownCounts, spreadDone, tabTo, traceLoaded } from './helpers';
 
@@ -15,18 +16,24 @@ async function checkCountsAgainstApi(page: Page) {
 async function checkExportCards(page: Page) {
   const files = page.getByRole('list', { name: 'Export files' });
   await expect(files).toBeVisible({ timeout: 60_000 });
-  await expect(files.getByRole('listitem')).toHaveCount(4);
+  await expect(files.getByRole('listitem')).toHaveCount(5);
   await expect(files.getByRole('listitem').filter({ hasText: 'FDA template · one tab per CTE (XLSX)' })).toHaveCount(1);
+  await expect(files.getByRole('listitem').filter({ hasText: 'Hold lists · per store (CSV + printable)' })).toHaveCount(1);
   const res = await page.request.get(`/api/export/fda?tlc=${SCENARIO}&format=csv`);
-  expect(res.ok()).toBe(true);
+  expect(res.status()).toBe(200);
   const rows = Number(res.headers()['x-row-count']);
   expect(rows).toBeGreaterThan(0);
-  await expect(files.getByRole('listitem').filter({ hasText: 'CSV' })).toContainText(`${rows.toLocaleString('en-US')} rows`);
+  await expect(files.getByRole('listitem').filter({ hasText: 'FDA sortable spreadsheet · CSV' })).toContainText(`${rows.toLocaleString('en-US')} rows`);
   await expect(page.getByRole('timer')).toHaveAttribute('data-phase', 'frozen');
   await expect(page.getByText(/(Exorcised|Exported) in \d/)).toBeVisible();
 }
 
 test.describe('UI-12 flow A', () => {
+  // One Exorcise is six requests against the 30 per minute export limit, so each test gets its own client address.
+  test.beforeEach(async ({ page }) => {
+    await page.context().setExtraHTTPHeaders({ 'x-forwarded-for': `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${1 + Math.floor(Math.random() * 250)}` });
+  });
+
   test('UI-R1, UI-R2.4, UI-R4: normal run, counts equal the API and a download arrives', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('link', { name: /Start the (Séance|demo)/ }).click();
@@ -42,6 +49,12 @@ test.describe('UI-12 flow A', () => {
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download CSV' }).click()]);
     expect(download.suggestedFilename()).toMatch(FILE_RE);
     expect(await download.failure()).toBeNull();
+
+    // RA-R9.6, RA-R9.8: the printable hold lists carry the Hold Heading
+    const [printable] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download printable hold lists' }).click()]);
+    expect(printable.suggestedFilename()).toMatch(/^lotzero_holds_.+\.html$/);
+    const path = await printable.path();
+    expect(readFileSync(path, 'utf8')).toContain('Hold and segregate — do not sell, ship or use');
   });
 
   test('UI-R8.2: keyboard only, with visible focus', async ({ page }) => {
@@ -89,7 +102,7 @@ test.describe('UI-12 flow A', () => {
       await traceLoaded(page);
       const tableTab = page.getByRole('tab', { name: 'Table' });
       await expect(tableTab).toHaveAttribute('aria-selected', 'true');
-      await expect(page.getByRole('table')).toBeVisible();
+      await expect(page.getByRole('table', { name: /Locations reached/ })).toBeVisible();
       await expect(page.locator('.react-flow')).toHaveCount(0);
       await page.getByRole('tab', { name: 'Map' }).click();
       await expect(page.locator('.react-flow__node').first()).toBeVisible({ timeout: 30_000 });

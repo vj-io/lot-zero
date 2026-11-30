@@ -169,6 +169,59 @@ export const ScopeResult = z.object({
 });
 export type ScopeResult = z.infer<typeof ScopeResult>;
 
+/** One traced lot received at a Hold Location in one Unit of Measure (RA-R2.1). */
+export const HoldLine = z.object({
+  tlc: z.string(),
+  product: z.string(),
+  /** sum of line quantities in `uom` over the Counted Events */
+  quantity: z.number().nonnegative(),
+  uom: z.string(),
+  /** roundLb(sum of quantityLb); null when any counted line has no quantityLb (RA-R2.4) */
+  lb: z.number().nonnegative().nullable(),
+  /** eventTime of the earliest Counted Event, as recorded */
+  receivedAt: z.string(),
+  /** distinct values in event-time order, joined by '; ' ('' when none) */
+  shipFrom: z.string(),
+  refDocType: z.string(),
+  refDocNumber: z.string(),
+  /** which event type the quantity came from */
+  via: z.enum(['receive', 'ship']),
+  eventIds: z.array(z.string()).min(1),
+});
+export type HoldLine = z.infer<typeof HoldLine>;
+
+export const HoldTotals = z.object({
+  /** distinct TLCs among the lines */
+  lots: z.number().int().nonnegative(),
+  quantityByUom: z.array(z.object({ uom: z.string(), quantity: z.number().nonnegative() })),
+  /** roundLb(sum of lb of lines with known lb) */
+  lb: z.number().nonnegative(),
+  /** false when any line has lb === null */
+  lbComplete: z.boolean(),
+});
+export type HoldTotals = z.infer<typeof HoldTotals>;
+
+export const HoldList = z.object({
+  locationId: z.string(),
+  name: z.string(),
+  type: z.enum(['dc', 'store']),
+  gln: z.string().optional(),
+  city: z.string().optional(),
+  lines: z.array(HoldLine),
+  totals: HoldTotals,
+  /** the no-receipt note when `lines` is empty (RA-R1.6) */
+  note: z.string().optional(),
+});
+export type HoldList = z.infer<typeof HoldList>;
+
+/** GET|POST /api/export/holds?format=json */
+export const HoldListsResponse = z.object({
+  rootTlc: z.string(),
+  generatedAt: z.string(),
+  lists: z.array(HoldList),
+});
+export type HoldListsResponse = z.infer<typeof HoldListsResponse>;
+
 export const DataGap = z.object({
   kind: z.enum([
     'orphan_lot',

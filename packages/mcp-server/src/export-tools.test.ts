@@ -5,7 +5,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { getSeedDataset, SCENARIO_TLC } from '@lotzero/seed';
 import { buildGraph, trace } from '@lotzero/trace';
-import { createLotzeroServer, EpcisResult, FdaSheetResult } from './index';
+import { holdLists } from '@lotzero/export';
+import { createLotzeroServer, EpcisResult, FdaSheetResult, HoldListsResult } from './index';
 
 vi.mock('@lotzero/export', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@lotzero/export')>()),
@@ -70,5 +71,49 @@ describe('export tool adapters (export package faked)', () => {
     const r = await call('scope_shrink', { tlc: SCENARIO_TLC });
     expect(r.isError).toBe(true);
     expect(r._meta).toEqual({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('hold_lists tool (RA-R6)', () => {
+  const g = buildGraph(getSeedDataset());
+  const engine = trace(g, SCENARIO_TLC, 'both');
+  if (!engine.ok) throw new Error('engine trace failed');
+  const expected = holdLists(engine.value, g.dataset);
+
+  it.each(['csv', 'html'] as const)('RA-R6.2: format %s parses with HoldListsResult; 27 locations; preview is the first 5 lists in order', async (format) => {
+    const out = HoldListsResult.parse((await call('hold_lists', { tlc: SCENARIO_TLC, format })).structuredContent);
+    expect(out.locationCount).toBe(27);
+    expect(out.format).toBe(format);
+    expect(out.byteLength).toBeGreaterThan(0);
+    expect(out.fileName).toMatch(new RegExp(`^lotzero_holds_TLC-ROM-0412_\\d{8}T\\d{6}Z\\.${format}$`));
+    expect(out.preview).toHaveLength(5);
+    expect(out.preview).toEqual(expected.slice(0, 5).map((l) => ({ name: l.name, type: l.type, lineCount: l.lines.length })));
+  });
+
+  it('RA-R6.3: the URL carries tlc and format when a base URL is set, and is absent otherwise', async () => {
+    const withUrl = HoldListsResult.parse((await call('hold_lists', { tlc: SCENARIO_TLC, format: 'html' }, 'http://localhost:3412')).structuredContent);
+    expect(withUrl.url).toBe(`http://localhost:3412/api/export/holds?tlc=${SCENARIO_TLC}&format=html`);
+    expect(HoldListsResult.parse((await call('hold_lists', { tlc: SCENARIO_TLC, format: 'csv' })).structuredContent).url).toBeUndefined();
+  });
+
+  it('RA-R6.5: read-only annotations', async () => {
+    const server = createLotzeroServer({ getDataset: getSeedDataset });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'test', version: '0.0.0' });
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const tool = (await client.listTools()).tools.find((x) => x.name === 'hold_lists');
+    await client.close();
+    expect(tool?.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+  });
+
+  it('RA-R6.4: an unknown TLC is an isError result with code NOT_FOUND', async () => {
+    const r = await call('hold_lists', { tlc: 'TLC-GDK-0999', format: 'csv' });
+    expect(r.isError).toBe(true);
+    expect(r._meta).toEqual({ code: 'NOT_FOUND' });
+  });
+
+  it('RA-R6.1: an invalid format is rejected', async () => {
+    const r = await call('hold_lists', { tlc: SCENARIO_TLC, format: 'xlsx' }).catch(() => ({ isError: true }));
+    expect(r.isError).toBe(true);
   });
 });

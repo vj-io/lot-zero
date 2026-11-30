@@ -46,7 +46,7 @@ hard-coded; `fixtures/golden/scenario-0412.json` is written by the engine and gu
                                                               │        ▼
  openFDA enforcement ─► Recall Radar (fuzzy match) ───────────┤   trace engine (pure, cycle-safe, mass balance)
                                                               │        │
-                         lotzero-mcp (7 tools) ◄──────────────┴────────┤
+                         lotzero-mcp (8 tools) ◄──────────────┴────────┤
                          ▲        ▲          ▲                         ▼
                       Kiro    Ghost Crew   Kiro Crew app       FDA sheet (CSV/XLSX) · EPCIS JSON-LD · scope shrink
 ```
@@ -62,7 +62,7 @@ hard-coded; `fixtures/golden/scenario-0412.json` is written by the engine and gu
 | **Recall Radar** — live openFDA food enforcement reports, cached fallback with its real fetch time, a clearly labelled sample record | `/seance/radar` |
 | **Ghost Crew** — Tracer, Scribe, Herald, Auditor over the same MCP tools; the Auditor re-traces independently and code compares the sets; Herald drafts are never sent | `/seance` |
 | **Lights On** — removes every spooky element; identical layout; WCAG AA in both themes; reduced-motion respected | header toggle |
-| **lotzero-mcp** — `trace_lot`, `scope_shrink`, `export_fda_sheet`, `export_epcis`, `list_data_gaps`, `openfda_search`, `ingest_edi`; stdio for Kiro, Streamable HTTP at `/api/mcp` | `packages/mcp-server` |
+| **lotzero-mcp** — `trace_lot`, `scope_shrink`, `export_fda_sheet`, `export_epcis`, `list_data_gaps`, `openfda_search`, `ingest_edi`, `hold_lists`; stdio for Kiro, Streamable HTTP at `/api/mcp` | `packages/mcp-server` |
 
 ## Run it locally
 
@@ -98,7 +98,7 @@ pnpm --filter @lotzero/mcp-server build && pnpm mcp
 ## Use LOT ZERO from Kiro
 
 No local build is needed: everything below talks to the hosted MCP server at
-`https://lot-zero.onrender.com/api/mcp` (Streamable HTTP, synthetic `demo` tenant, seven tools). The same steps are on
+`https://lot-zero.onrender.com/api/mcp` (Streamable HTTP, synthetic `demo` tenant, eight tools). The same steps are on
 the app's [`/kiro`](https://lot-zero.onrender.com/kiro) page.
 
 **The LOT ZERO power** ([`powers/lotzero/`](powers/lotzero), Agent Plugins format: `plugin.json`, `mcp.json`, and a

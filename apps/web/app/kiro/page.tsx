@@ -28,6 +28,7 @@ const TOOLS = [
   ['export_fda_sheet', 'the FDA sortable spreadsheet as CSV, XLSX or FDA’s template (fda-template)'],
   ['export_epcis', 'a GS1 EPCIS 2.0 JSON-LD document of the trace'],
   ['list_data_gaps', 'missing KDEs, orphan lots, receipts with no ship record, mass-balance flags'],
+  ['hold_lists', 'per-store hold lists for every affected DC and store, as CSV or a printable HTML pack'],
   ['openfda_search', 'FDA food enforcement reports matched against trading partners'],
   ['ingest_edi', 'preview an X12 856 or 850 as CTEs (nothing is stored)'],
 ] as const;
@@ -92,7 +93,7 @@ export default function KiroPage() {
 
       <Section id="mcp" n="II" themed="Open the line" plain="Connect any MCP client">
         <p className="mt-4 max-w-[66ch] text-muted">
-          Any client that speaks MCP over Streamable HTTP can use the same seven tools. No key is needed; every tool reads the synthetic demo tenant, and only the export tools create files.
+          Any client that speaks MCP over Streamable HTTP can use the same eight tools. No key is needed; every tool reads the synthetic demo tenant, and only the export tools create files.
         </p>
         <CopyBlock testId="copy-mcp-url" label="Remote MCP URL" text={MCP_URL} />
         <CopyBlock testId="copy-mcp-json" label="MCP config (for example .kiro/settings/mcp.json)" text={MCP_JSON} />

@@ -30,7 +30,7 @@ describe('lotzero-mcp tools (in-memory client)', () => {
     await client.close();
   });
 
-  it('GC-R6: lists the seven tools with input schemas', async () => {
+  it('GC-R6: lists the eight tools with input schemas', async () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([...TOOL_NAMES].sort());
     const traceTool = tools.find((t) => t.name === 'trace_lot');

@@ -5,7 +5,7 @@ import { trace } from '@lotzero/trace';
 import { loadDataset, WithSession } from '@/lib/server/dataset';
 import { jsonError, readJson } from '@/lib/server/http';
 import { rateLimit } from '@/lib/server/rate-limit';
-import { fileHeaders, fileName } from '../shared';
+import { fileHeaders, fileName, EXPORT_PER_MINUTE } from '../shared';
 
 // GET /api/export/fda?tlc=&format=csv|xlsx|fda-template&from=&to= — seed only. POST { tlc, format, from?, to?, session? } —
 // seed merged with the session. FDA sortable spreadsheet of the full back-and-forward trace (FX-R1…FX-R5), or the
@@ -61,7 +61,7 @@ async function run(p: Params, session?: SessionData): Promise<Response> {
 }
 
 export async function GET(req: Request): Promise<Response> {
-  const limited = rateLimit(req, 'export', 30);
+  const limited = rateLimit(req, 'export', EXPORT_PER_MINUTE);
   if (limited) return limited;
   const q = Params.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!q.success) return jsonError(400, 'BAD_REQUEST', 'Expected tlc, format csv|xlsx|fda-template and optional from/to as YYYY-MM-DD', q.error.issues);
@@ -69,7 +69,7 @@ export async function GET(req: Request): Promise<Response> {
 }
 
 export async function POST(req: Request): Promise<Response> {
-  const limited = rateLimit(req, 'export', 30);
+  const limited = rateLimit(req, 'export', EXPORT_PER_MINUTE);
   if (limited) return limited;
   const body = await readJson(req, Body);
   if (!body.ok) return body.error;

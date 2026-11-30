@@ -7,8 +7,8 @@ import { formatBytes, formatInt } from '@/lib/ui/format';
 import { getSession } from '@/lib/ui/session';
 import { Disclaimer, Term } from '../Marks';
 
-// Doom Clock + Exorcise (UI-R4, UI-7, FXT-R9): the four exports run in parallel; counts and generation
-// times come from the X- headers; the clock freezes when all four have arrived. Downloads are
+// Doom Clock + Exorcise (UI-R4, UI-7, FXT-R9): the six exports run in parallel; counts and generation
+// times come from the X- headers; the clock freezes when all six have arrived. Downloads are
 // links the user clicks, never automatic.
 
 const KINDS: { kind: ExportKind; title: string; unit: string }[] = [
@@ -18,8 +18,14 @@ const KINDS: { kind: ExportKind; title: string; unit: string }[] = [
   { kind: 'epcis', title: 'EPCIS 2.0 · JSON-LD', unit: 'event' },
 ];
 
+// The hold lists card is one card backed by two files (RA-R7).
+const HOLD_KINDS: ExportKind[] = ['holds-csv', 'holds-html'];
+const HOLD_TITLE = 'Hold lists · per store (CSV + printable)';
+const ALL_KINDS: ExportKind[] = [...KINDS.map((k) => k.kind), ...HOLD_KINDS];
+const FAILURE_TITLE: Partial<Record<ExportKind, string>> = { 'holds-csv': `${HOLD_TITLE} (CSV)`, 'holds-html': `${HOLD_TITLE} (printable)` };
+
 /** Distinct link names, so the two XLSX downloads are told apart by screen readers too. */
-const DOWNLOAD_LABEL: Record<ExportKind, string> = { csv: 'CSV', xlsx: 'XLSX', 'fda-template': 'FDA template XLSX', epcis: 'JSON-LD' };
+const DOWNLOAD_LABEL: Record<ExportKind, string> = { csv: 'CSV', xlsx: 'XLSX', 'fda-template': 'FDA template XLSX', epcis: 'JSON-LD', 'holds-csv': 'hold lists CSV', 'holds-html': 'printable hold lists' };
 
 type Run =
   | { status: 'idle' }
@@ -39,8 +45,8 @@ export function ExorcisePanel({ tlc, ready }: { tlc: string; ready: boolean }) {
   async function exorcise() {
     setRun({ status: 'busy' });
     const session = getSession();
-    const results = await Promise.all(KINDS.map((k) => exportFile(k.kind, tlc, session)));
-    const failures = results.flatMap((r, i) => (r.ok ? [] : [`${KINDS[i]?.title ?? ''}: ${r.error.message}`]));
+    const results = await Promise.all(ALL_KINDS.map((kind) => exportFile(kind, tlc, session)));
+    const failures = results.flatMap((r, i) => (r.ok ? [] : [`${FAILURE_TITLE[ALL_KINDS[i] as ExportKind] ?? KINDS.find((k) => k.kind === ALL_KINDS[i])?.title ?? ''}: ${r.error.message}`]));
     const files = results.flatMap((r) => (r.ok ? [r.value] : []));
     if (failures.length) {
       setRun({ status: 'error', failures });
@@ -97,7 +103,7 @@ export function ExorcisePanel({ tlc, ready }: { tlc: string; ready: boolean }) {
             <Term themed="Exorcise" plain="Generate FDA export" />
           </button>
         )}
-        {run.status === 'busy' && <p className="text-sm text-muted">Generating the CSV, XLSX, FDA template and EPCIS files…</p>}
+        {run.status === 'busy' && <p className="text-sm text-muted">Generating the CSV, XLSX, FDA template, EPCIS and hold list files…</p>}
         {!ready && run.status === 'idle' && <p className="text-sm text-muted">Available once the trace has loaded.</p>}
         {run.status === 'error' && (
           <div role="alert" className="rounded-md border border-danger p-3 text-sm">
@@ -114,7 +120,7 @@ export function ExorcisePanel({ tlc, ready }: { tlc: string; ready: boolean }) {
         )}
         {run.status === 'done' && (
           <ul className="flex flex-col gap-2" aria-label="Export files">
-            {run.files.map(({ file, url }) => {
+            {run.files.filter(({ file }) => !HOLD_KINDS.includes(file.kind)).map(({ file, url }) => {
               const k = KINDS.find((x) => x.kind === file.kind);
               return (
                 <li key={file.kind} className="rounded-md border border-hairline bg-surface-2 p-3">
@@ -144,6 +150,7 @@ export function ExorcisePanel({ tlc, ready }: { tlc: string; ready: boolean }) {
                 </li>
               );
             })}
+            <HoldCard files={run.files.filter(({ file }) => HOLD_KINDS.includes(file.kind))} />
           </ul>
         )}
         {frozen && (
@@ -154,5 +161,30 @@ export function ExorcisePanel({ tlc, ready }: { tlc: string; ready: boolean }) {
       </div>
       <Disclaimer className="mt-4" />
     </section>
+  );
+}
+
+function HoldCard({ files }: { files: { file: ExportFile; url: string }[] }) {
+  const csv = files.find((f) => f.file.kind === 'holds-csv');
+  const html = files.find((f) => f.file.kind === 'holds-html');
+  const count = csv?.file.count ?? html?.file.count;
+  const times = files.map((f) => f.file.generationMs).filter((n): n is number => n !== undefined);
+  return (
+    <li className="rounded-md border border-hairline bg-surface-2 p-3">
+      <p className="font-semibold">{HOLD_TITLE}</p>
+      <p className="mono mt-0.5 text-xs text-muted">
+        {count !== undefined ? `${formatInt(count)} ${count === 1 ? 'location' : 'locations'}` : 'count not reported'}
+        {' · '}
+        {times.length ? `generated in ${formatDuration(Math.max(...times))}` : 'time not reported'}
+      </p>
+      {[csv, html].map(
+        (f) =>
+          f && (
+            <a key={f.file.kind} className="btn btn-secondary mt-2 w-full" href={f.url} download={f.file.fileName} data-export={f.file.kind}>
+              Download {DOWNLOAD_LABEL[f.file.kind]}
+            </a>
+          ),
+      )}
+    </li>
   );
 }

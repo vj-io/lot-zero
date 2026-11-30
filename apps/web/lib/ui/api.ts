@@ -4,6 +4,7 @@ import {
   CanonicalEvent,
   err,
   GapsResponse,
+  HoldListsResponse,
   Location,
   Lot,
   LotList,
@@ -101,18 +102,24 @@ export function getGaps(session: SessionData | null) {
   return json('/api/gaps', GapsResponse, readInit(session));
 }
 
+export function getHoldLists(tlc: string, session: SessionData | null) {
+  return hasRows(session)
+    ? json('/api/export/holds', HoldListsResponse, readInit(session, { tlc, format: 'json' }))
+    : json(`/api/export/holds?${qs({ tlc, format: 'json' })}`, HoldListsResponse);
+}
+
 export function getRadar(since?: string) {
   return json(`/api/radar${since ? `?${qs({ since })}` : ''}`, RadarResponse);
 }
 
 // ---- exports ----
 
-export type ExportKind = 'csv' | 'xlsx' | 'fda-template' | 'epcis';
+export type ExportKind = 'csv' | 'xlsx' | 'fda-template' | 'epcis' | 'holds-csv' | 'holds-html';
 export interface ExportFile {
   kind: ExportKind;
   blob: Blob;
   fileName: string;
-  /** X-Row-Count (CSV, XLSX) or X-Event-Count (EPCIS); undefined when the header is absent */
+  /** X-Row-Count (CSV, XLSX), X-Event-Count (EPCIS) or X-Location-Count (hold lists); undefined when the header is absent */
   count: number | undefined;
   /** X-Generation-Ms; undefined when the header is absent */
   generationMs: number | undefined;
@@ -125,8 +132,13 @@ const num = (h: string | null): number | undefined => {
 };
 
 export async function exportFile(kind: ExportKind, tlc: string, session: SessionData | null): Promise<ApiResult<ExportFile>> {
-  const res =
-    kind === 'epcis'
+  const holds = kind === 'holds-csv' || kind === 'holds-html';
+  const format = kind === 'holds-html' ? 'html' : 'csv';
+  const res = holds
+    ? hasRows(session)
+      ? await send('/api/export/holds', postJson({ tlc, format, session }))
+      : await send(`/api/export/holds?${qs({ tlc, format })}`)
+    : kind === 'epcis'
       ? hasRows(session)
         ? await send('/api/export/epcis', postJson({ tlc, session }))
         : await send(`/api/export/epcis?${qs({ tlc })}`)
@@ -136,13 +148,13 @@ export async function exportFile(kind: ExportKind, tlc: string, session: Session
   if (!res.ok) return res;
   const r = res.value;
   const disposition = r.headers.get('content-disposition') ?? '';
-  const fileName = /filename="([^"]+)"/.exec(disposition)?.[1] ?? `lotzero_${kind}_${tlc}.${kind === 'epcis' ? 'jsonld' : kind === 'fda-template' ? 'xlsx' : kind}`;
+  const fileName = /filename="([^"]+)"/.exec(disposition)?.[1] ?? (holds ? `lotzero_holds_${tlc}.${format}` : `lotzero_${kind}_${tlc}.${kind === 'epcis' ? 'jsonld' : kind === 'fda-template' ? 'xlsx' : kind}`);
   const blob = await r.blob();
   return ok({
     kind,
     blob,
     fileName,
-    count: num(r.headers.get(kind === 'epcis' ? 'x-event-count' : 'x-row-count')),
+    count: num(r.headers.get(holds ? 'x-location-count' : kind === 'epcis' ? 'x-event-count' : 'x-row-count')),
     generationMs: num(r.headers.get('x-generation-ms')),
   });
 }

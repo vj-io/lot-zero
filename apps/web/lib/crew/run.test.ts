@@ -42,6 +42,7 @@ const STUB_RESULTS: Record<ToolName, unknown> = {
   scope_shrink: { tlc: 'TLC-T-1', windowDays: 3, lotLevel: { lbs: 10, stores: 1, lots: ['TLC-T-2'], storeIds: ['loc-s'] }, skuLevel: { lbs: 40, stores: 2, lots: ['TLC-T-2', 'TLC-T-9'], storeIds: ['loc-s', 'loc-o'] }, shrinkPct: 75, skus: ['KIT'] },
   openfda_search: {},
   ingest_edi: {},
+  hold_lists: {},
 };
 const stubConnect = (results: Partial<Record<ToolName, RawToolResult>> = {}) => async (): Promise<ToolConnection> => ({
   call: async (name) => results[name] ?? { ok: true, data: STUB_RESULTS[name], message: '' },

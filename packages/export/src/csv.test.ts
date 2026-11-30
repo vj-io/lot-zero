@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildRows, COLUMNS, neutralise, parseCsv, toCsv, type FdaRow } from './index';
+import { csvLine } from './csv';
 import { sixCteDataset, sixCteTrace } from './test-fixtures';
 
 const row = (o: Partial<FdaRow>): FdaRow => ({ ...(Object.fromEntries(COLUMNS.map((c) => [c, ''])) as FdaRow), ...o });
@@ -52,5 +53,17 @@ describe('toCsv (FX-2)', () => {
 
   it('a row of only empty cells still has 17 fields', () => {
     expect(parseCsv(toCsv([row({})]))[1]).toHaveLength(17);
+  });
+});
+
+describe('csvLine (RA-R3.4, RA-R3.5, FX-R3.2)', () => {
+  it('RA-R3.4: quotes cells with comma, double quote, CR or LF and doubles inner quotes', () => {
+    expect(csvLine(['a,b', 'say "hi"', 'x\ry', 'x\ny', 'plain'])).toBe('"a,b","say ""hi""","x\ry","x\ny",plain\r\n');
+  });
+  it('RA-R3.4: ends with CRLF, empty cells stay empty', () => {
+    expect(csvLine(['', 'a', ''])).toBe(',a,\r\n');
+  });
+  it('RA-R3.5 / FX-R3.2: neutralises formula prefixes', () => {
+    expect(csvLine(['=1+1', '+1', '-2', '@x'])).toBe("'=1+1,'+1,'-2,'@x\r\n");
   });
 });

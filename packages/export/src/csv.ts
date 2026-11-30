@@ -3,10 +3,11 @@ import { COLUMNS, type FdaRow } from './rows';
 import { neutralise } from './sanitize';
 
 const quote = (s: string): string => (/[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s);
-const line = (cells: readonly string[]): string => `${cells.map((c) => quote(neutralise(c))).join(',')}\r\n`;
+/** One CSV record: quote, neutralise, CRLF. Shared with the Hold Lists CSV (RA-R3.4, RA-R3.5). Not in index.ts. */
+export const csvLine = (cells: readonly string[]): string => `${cells.map((c) => quote(neutralise(c))).join(',')}\r\n`;
 
 export function toCsv(rows: FdaRow[]): string {
-  return line(COLUMNS) + rows.map((r) => line(COLUMNS.map((c) => r[c]))).join('');
+  return csvLine(COLUMNS) + rows.map((r) => csvLine(COLUMNS.map((c) => r[c]))).join('');
 }
 
 /** Inverse of toCsv's framing (quotes, doubled quotes, CRLF records). Never throws. */
