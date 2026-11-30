@@ -41,7 +41,7 @@ ship, receive, transform) and the facts recorded at each step **KDEs** (key data
 Why it is new: traceability networks work once every partner sends clean electronic data. Small suppliers send faxes,
 spreadsheets and chat photos. LOT ZERO starts from what actually arrives and keeps a person in the loop.
 
-- **Read the records you actually get (Séance Intake).** A hand-written X12 parser (it also drafts the partner's 997
+- **Read the records you actually get (Upload records · Séance Intake).** A hand-written X12 parser (it also drafts the partner's 997
   back in X12), CSV headers mapped to FSMA KDEs, faxes read field by field with a confidence each, and batch cards sent by
   chat (Telegram/WhatsApp, signed webhooks) — nothing becomes a record until a person confirms it. On the public demo
   no model key is set, so the sample fax is read from a bundled, hand-labelled extraction (the screen says so); with an
@@ -50,16 +50,17 @@ spreadsheets and chat photos. LOT ZERO starts from what actually arrives and kee
   against your suppliers and products. The demo's suppliers are invented, so its one match is a labelled sample; the live
   reports are real. Live reports that name a food your products contain, from a firm that is not your supplier, are
   listed apart as "category leads" (often none) and never counted as matches.
-- **Trace a lot both ways (the map).** Pick a contaminated lot and its path lights up tier by tier: farm → cooler →
-  plant → distribution centres → stores. Every link shows where its record came from (`X12 · ASN-…`, `FAX · 0.62`).
-- **Answer the FDA request on the clock (Doom Clock + Exorcise).** The request starts a 24:00:00 countdown; one click
+- **Trace a lot both ways (Lot trace · Possession).** Pick a contaminated lot and one sentence answers first ("Reached 30
+  locations and 25 of 40 stores through 2 DCs…"); below it, the affected links are stitched tier by tier, farm → cooler
+  → plant → distribution centres → stores, and every link shows where its record came from (`X12 · ASN-…`, `FAX · 0.62`).
+- **Answer the FDA request on the clock (FDA 24-hour deadline · Doom Clock; Generate FDA export · Exorcise).** The request starts a 24:00:00 countdown; one click
   produces the FDA sortable spreadsheet (CSV, XLSX), the same data in **FDA's own template (one tab per CTE)**, an EPCIS
   2.0 JSON-LD file and the **hold lists** — what every DC and store must pull, as printable "Hold and segregate" sheets.
   The clock freezes when all six files have arrived, and the panel reports the server's time to make them ("Six files
   generated in …").
 - **Recall only what is affected (Scope Shrink).** Because LOT ZERO traces lots, not product names, the demo recall
   covers **2,544 lb at 25 stores instead of 76,704 lb at 40 stores — 96.7% less food recalled**.
-- **Get the trace explained and checked (Ghost Crew).** Four agents (Tracer, Scribe, Herald, Auditor) investigate over
+- **Get the trace explained and checked (Investigation agents · Ghost Crew).** Four agents (Tracer, Scribe, Herald, Auditor) investigate over
   the same MCP tools Kiro uses; the Auditor re-traces independently and code compares the results. The Herald drafts one
   hold request per DC or store, never sent. On the public demo, with no model key, the crew's narrative is written from
   templates (labelled on screen); the traces and the comparison are the engine's either way.
@@ -70,32 +71,45 @@ spreadsheets and chat photos. LOT ZERO starts from what actually arrives and kee
   its drill traced a lot in 81.86 ms and reported 990 lb at 15 stores against 15,111 lb at 40 for a SKU-level recall.
   The read-only steps run unattended; exports, worker spawns and memory saves wait for a person's approval, and with
   them approved the full drill ran end to end.
-- **Turn the costume off (Lights On).** Removes every spooky element; WCAG AA in both themes.
+- **A lab, not a dashboard (the Stitched Lab look).** Rebuilt by Kiro from a spec: a night-lab palette, a highly
+  legible typeface, plain names first with the Halloween word as a quiet subtitle, affected links drawn as sutures, and
+  Patient Zero's toe-tag on the landing page, stitched to the ship notice, fax and chat card that lead to it. The Lights On
+  switch gives a plain theme with the same layout; WCAG AA text contrast in both themes.
 
-**Try it:** https://lot-zero.onrender.com — no login. Sample files and a simulated chat message are one click away in
+**Try it:** https://lot-zero.onrender.com → *Start the demo*. No login. Sample files and a simulated chat message are one click away in
 Intake.
 
 ## How we built it
 
+### How Kiro built LOT ZERO
+
+- **Specs before code.** 10 of our 17 specs were written in Kiro, with 578 of the 681 requirement lines; every task names its requirement.
+- **An auditor that can only read.** Kiro's read-only agent checked our core through our own tools: 21 findings, 12
+  fixed by a Kiro bugfix spec, the other 9 documented.
+- **Hooks that protect the data.** 7 hooks fired 1,265 times. When we told Kiro to overwrite our reference files, the
+  hook blocked both the file edit and the shell command.
+- **Tests Kiro wrote.** 107 of our 123 property tests. One agent planted 184 deliberate bugs in the EDI parser and closed
+  every real gap with 37 new property tests.
+- **A redesign from a spec.** 20 requirements; Kiro's design agent restyled every page through 3 review rounds, and Kiro
+  added 75 browser checks (187 in all, no serious accessibility issues in either theme).
+- **Kiro Web.** 4 cloud sessions, 3 of them in parallel; 3 pull requests merged, one a live check of the deployed app.
+- **Kiro Crew.** The Recall Warden ran a full mock-recall drill on a live gateway, with two supplier workers in parallel;
+  running it exposed 3 real bugs, which we fixed.
+- **The count.** 31 Kiro sessions and 1,729 metered credits; Kiro's commits added 51% of all code lines.
+
+**Honest scope:** the first version was written with Claude Code, another AI coding tool, from the same specs. Kiro did
+everything above after that, and every Kiro commit carries a `Built-with: Kiro CLI` (or `Kiro Web`) trailer, so its share is counted, not
+claimed (`docs/kiro-evidence/SUMMARY.md`).
+
+### The stack
+
 - TypeScript monorepo: Next.js App Router web app; pure packages for X12, ingest, trace, export, radar and the seed.
 - A deterministic trace engine (cycle-safe BFS, mass balance per transformation) is the single source of truth. The
   reference Postgres schema's recursive SQL trace functions are run in PGlite in tests and return identical lot sets.
-- One MCP server, `lotzero-mcp` (8 tools), used by Kiro during development, by the app's Ghost Crew and by the Kiro
-  Crew app's drill.
-- The first implementation was built with Claude Code from the `.kiro/` specs and steering; then Kiro, on the hackathon
-  credits, ran 28 sessions in 40 runs on three surfaces. The Kiro CLI: a read-only auditor agent that found real FSMA
-  gaps through our own MCP server in three audits and later confirmed open spec tasks, eight specs in spec mode (seven
-  written by Kiro's spec-workflow sub-agents, one through the shell; 300 spec tasks), including a bugfix spec for ten
-  findings from a judge's re-score of the live app, an EDI agent and a design agent each confined to their part of the
-  repo, a mutation sweep that added 37 property tests, the first-paint budget measured on the live demo, a Kiro Power we
-  built and installed, and 912 hook fires that re-ran property tests on save, enforced requirement IDs and guarded the
-  golden files (an adversarial probe proved the guard blocks both a write and a shell command). Kiro Web: four cloud
-  sessions, three of which ended in merged pull requests, including a live check of the deployed app in a headless
-  browser. Kiro Crew: the Recall Warden on a live gateway: running it exposed three real bugs that we fixed, and its full
-  drill then ran end to end with the owner's approvals. Kiro's commits added 49% of the code lines and 107 of the 123
-  property tests.
-- 16 specs (537 SHALL requirement lines), 123 property-based tests, 1,066 Vitest tests in all (unit, route and
-  property) and 112 Playwright tests, all passing on 30 Nov 2026.
+- One MCP server, `lotzero-mcp` (8 tools), used by Kiro during development, by the app's investigation agents and by the
+  Kiro Crew app's drill.
+- 17 specs, 123 property-based tests, 1,082 Vitest tests in all (unit, route and property) and 187 Playwright tests, all
+  passing on 30 Nov 2026. The full account of Kiro's part is in the Kiro write-up (`docs/KIRO_WRITEUP.md`).
 
 ## Challenges
 
@@ -120,8 +134,9 @@ Intake.
   limitations with reasons.
 - The live demo is checked against the golden files every 6 hours (8/8 checks passing) and the properties run 2,000
   times nightly.
-- 112 Playwright end-to-end tests for the judge path, intake and radar, keyboard-only, reduced motion, phone width and
-  axe accessibility scans in both themes; a Kiro design review took small touch targets from 112 to 0.
+- 187 Playwright end-to-end tests for the judge path, intake and radar, keyboard-only, reduced motion, four widths and
+  axe accessibility scans on every page in both themes; a Kiro design review took small touch targets from 112 to 0, and
+  Kiro's redesign kept every page free of serious accessibility issues.
 
 ## What we learned
 
@@ -163,9 +178,9 @@ kiro, kiro-cli, kiro-web, kiro-crew, kiro-powers, typescript, next.js, react, ta
 | GitHub repo | https://github.com/vj-io/lot-zero (MIT in About, `.kiro/` at root) |
 | App URL | https://lot-zero.onrender.com |
 | Try it out | https://lot-zero.onrender.com · https://lot-zero.onrender.com/kiro · https://github.com/vj-io/lot-zero · https://github.com/vj-io/lotzero-crew |
-| Testing instructions (private) | No login. Open https://lot-zero.onrender.com and click *Start the Séance*: the contaminated lot TLC-ROM-0412 is preselected and the map traces it. Click *Exorcise · Generate FDA export* for the six files (FDA sortable spreadsheet as CSV and XLSX, FDA's template, EPCIS, hold lists as CSV and printable sheets). In *Upload records*, use the sample buttons: X12 (then download the draft 997), fax (retype the flagged BOL number, a letter O where a zero belongs, and confirm) and CSV, and send the simulated Spirit Line chat message. *Recall Radar* shows live openFDA data, a labelled sample match and a separate category-leads section (empty when no live report names one of the demo's foods). *Use with Kiro* shows how to call LOT ZERO from Kiro. Demo mode: the public deployment has no model key, so the sample fax uses a bundled, hand-labelled extraction and the Ghost Crew narrative comes from templates; both are labelled on screen. All supply-chain data is synthetic; uploads stay in your browser for 24 hours, and *Reset demo* clears them. |
+| Testing instructions (private) | No login. Open https://lot-zero.onrender.com and click *Start the demo*: the contaminated lot TLC-ROM-0412 is preselected, one sentence states what it reached, and the map stitches the affected path. Click *Generate FDA export* for the six files (FDA sortable spreadsheet as CSV and XLSX, FDA's template, EPCIS, hold lists as CSV and printable sheets). In *Upload records*, use the sample buttons: X12 (then download the draft 997), fax (retype the flagged BOL number, a letter O where a zero belongs, and confirm) and CSV, and send the simulated chat message. *Recall Radar* shows live openFDA data, a labelled sample match and a separate category-leads section (empty when no live report names one of the demo's foods). *Use with Kiro* shows how to call LOT ZERO from Kiro, with the build numbers counted from the evidence. Demo mode: the public deployment has no model key, so the sample fax uses a bundled, hand-labelled extraction and the investigation agents' narrative comes from templates; both are labelled on screen. All supply-chain data is synthetic; uploads stay in your browser for 24 hours, and *Reset demo* clears them. The *Lights On* switch shows the plain theme. |
 | Video | ⟨YOUTUBE_URL⟩ (public on YouTube, under 3:00) |
-| Image gallery | ⟨IMG:hero⟩ · ⟨IMG:workspace⟩ · ⟨IMG:kiro⟩, plus `docs/kiro-evidence/22b-crew-full-drill.png`, `22c-crew-dashboard.png`, `19-kiro-web-session.png` |
+| Image gallery | `docs/kiro-evidence/26-visual-redesign/after/home-haunted-1440.png`, `…/after/seance-haunted-1440.png`, `docs/kiro-evidence/22b-crew-full-drill.png`, `…/after/kiro-haunted-1440.png` (raw URLs under https://raw.githubusercontent.com/vj-io/lot-zero/main/ once pushed) |
 | Crew app repo | https://github.com/vj-io/lotzero-crew — Recall Warden, a Kiro Crew app for a food-safety QA manager: a weekly mock-recall drill (cron), one worker per supplier for data gaps (parallel sub-agents), a daily openFDA radar watch and a dashboard, all on LOT ZERO's hosted MCP server; every outward action is a draft. Run on a live Kiro Crew 0.13.1 gateway on 30 Nov 2026: the read-only trace steps run unattended, while exports, worker spawns and memory saves wait for the owner's approval; with those approved, the full drill ran end to end (a 47-row FDA sheet, 42 EPCIS events, two supplier workers in parallel, the summary saved, the dashboard reading the run). |
 | Blog post URL | ⟨DEVTO_URL⟩ (dev.to; the article is `submission/devto-post.md`) |
 | Social post URL | ⟨X_POST_URL⟩ (X; the post is `submission/x-post.md`, starting with `#KiroweenHackathon26`) |

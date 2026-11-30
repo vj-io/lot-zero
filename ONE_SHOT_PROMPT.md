@@ -5,8 +5,8 @@ the plan was to run it in **Kiro** so the specs, hooks, steering and agents woul
 the first build was run with **Claude Code** from this prompt and the same `.kiro/` specs and steering (parallel
 subagents; briefs in `docs/build/`), disclosed in `docs/PRIOR_WORK_DISCLOSURE.md`. Kiro came in after that, mostly in headless
 Kiro CLI sessions, plus Kiro Web cloud sessions and the Recall Warden in Kiro Crew: three audits by the `fda-auditor`
-agent and its spec close-out, eight specs in Kiro's spec mode (five of them bugfix specs, the last from a judge's
-re-score), the 997 acknowledgement, the LOT ZERO power, two design reviews,
+agent and its spec close-out, nine specs in Kiro's spec mode (five of them bugfix specs, the last from a judge's
+re-score), the 997 acknowledgement, the LOT ZERO power, two design reviews, the Stitched Lab redesign of every page,
 production and guard hardening and an X12 mutation sweep — `docs/KIRO_WRITEUP.md`, with the counts in
 `docs/kiro-evidence/SUMMARY.md`. One rule below did not hold as written: the ledger is not appended "after each
 task" by the agent; it is rebuilt from the specs' `tasks.md` (see `docs/KIRO_LEDGER.md`).

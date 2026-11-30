@@ -14,17 +14,35 @@ JSON-LD file in seconds. A crew of agents explains and audits the result; a Reca
 enforcement reports; per-store hold lists tell every DC and store what to pull; and LOT ZERO ships *into* Kiro as a
 power and a Kiro Crew app, so a QA team can trace a lot from chat.
 
-- **Try it:** [lot-zero.onrender.com](https://lot-zero.onrender.com) → *Start the Séance*. No login.
-- **Video (under 3 min):** ⟨YouTube URL⟩
+- **Try it:** [lot-zero.onrender.com](https://lot-zero.onrender.com) → *Start the demo*. No login.
+- **Video (under 3 min):** ⟨YOUTUBE_URL⟩
 - **Kiro Crew app:** [github.com/vj-io/lotzero-crew](https://github.com/vj-io/lotzero-crew)
 - **Use it from Kiro:** [lot-zero.onrender.com/kiro](https://lot-zero.onrender.com/kiro) — the LOT ZERO power and the hosted MCP server
-- **How Kiro was used:** [`docs/KIRO_WRITEUP.md`](docs/KIRO_WRITEUP.md) · evidence in [`docs/kiro-evidence/`](docs/kiro-evidence/).
-  The first build was made with Claude Code; Kiro then audited, extended and hardened it in 28 sessions
-  <!-- from SUMMARY.md --> on the Kiro CLI, Kiro Web and Kiro Crew, and its commits added 49% of the code lines and 107 of
-  the 123 property tests <!-- from SUMMARY.md --> (counted from git in [`SUMMARY.md`](docs/kiro-evidence/SUMMARY.md);
-  disclosure in [`docs/PRIOR_WORK_DISCLOSURE.md`](docs/PRIOR_WORK_DISCLOSURE.md)).
+- **How Kiro was used:** [`docs/KIRO_WRITEUP.md`](docs/KIRO_WRITEUP.md) · evidence in [`docs/kiro-evidence/`](docs/kiro-evidence/)
+  · disclosure in [`docs/PRIOR_WORK_DISCLOSURE.md`](docs/PRIOR_WORK_DISCLOSURE.md)
 
 > Demonstration software with synthetic data. Not legal or regulatory advice.
+
+## How Kiro built LOT ZERO
+
+<!-- numbers from docs/kiro-evidence/SUMMARY.md at d0fbf9f and the evidence notes -->
+- **Specs before code.** 10 of our 17 specs were written in Kiro, with 578 of the 681 requirement lines; every task names its requirement.
+- **An auditor that can only read.** Kiro's read-only agent checked our core through our own tools: 21 findings, 12
+  fixed by a Kiro bugfix spec, the other 9 documented.
+- **Hooks that protect the data.** 7 hooks fired 1,265 times. When we told Kiro to overwrite our reference files, the
+  hook blocked both the file edit and the shell command.
+- **Tests Kiro wrote.** 107 of our 123 property tests. One agent planted 184 deliberate bugs in the EDI parser and closed
+  every real gap with 37 new property tests.
+- **A redesign from a spec.** 20 requirements; Kiro's design agent restyled every page through 3 review rounds, and Kiro
+  added 75 browser checks (187 in all, no serious accessibility issues in either theme).
+- **Kiro Web.** 4 cloud sessions, 3 of them in parallel; 3 pull requests merged, one a live check of the deployed app.
+- **Kiro Crew.** The Recall Warden ran a full mock-recall drill on a live gateway, with two supplier workers in parallel;
+  running it exposed 3 real bugs, which we fixed.
+- **The count.** 31 Kiro sessions and 1,729 metered credits; Kiro's commits added 51% of all code lines.
+
+**Honest scope:** the first version was written with Claude Code, another AI coding tool, from the same specs. Kiro did
+everything above after that, and every Kiro commit carries a `Built-with: Kiro CLI` (or `Kiro Web`) trailer, so its share is counted, not
+claimed (`docs/kiro-evidence/SUMMARY.md`).
 
 ---
 
@@ -46,7 +64,7 @@ hard-coded; `fixtures/golden/scenario-0412.json` is written by the engine and gu
 ## The Frankenstein
 
 ```
- X12 856/850 ─┐   tokenizer · HL tree · serializer           ┌─► Haunted Map (tiered, red = affected)
+ X12 856/850 ─┐   tokenizer · HL tree · serializer           ┌─► Lot map (tiered, sutures = affected)
  CSV logs ────┼─► CSV mapper (header synonyms, per-row errors)│
  Fax / scan ──┤   vision extraction → human confirmation  ───┼─► canonical events (EPCIS 2.0 / FSMA 204 CTEs + KDEs)
  Chat photo ──┘   (same path, P1)                             │        │
@@ -55,23 +73,24 @@ hard-coded; `fixtures/golden/scenario-0412.json` is written by the engine and gu
                                                               │        │
                          lotzero-mcp (8 tools) ◄──────────────┴────────┤
                          ▲        ▲          ▲                         ▼
-                      Kiro    Ghost Crew   Kiro Crew app       FDA sheet (CSV/XLSX) · EPCIS JSON-LD · scope shrink
+                      Kiro    app agents   Kiro Crew app       FDA sheet (CSV/XLSX) · EPCIS JSON-LD · scope shrink
 ```
 
 ## Features
 
 | Feature | Where |
 |---|---|
-| **Séance Intake** — X12 856 (ship notices) and 850 (POs), CSV with column mapping, faxes with confidence per field; nothing becomes a record until a person confirms. The public demo has no model key, so its sample fax uses a bundled, hand-labelled extraction (labelled on screen) | `/seance/intake`, `packages/x12`, `packages/ingest` |
+| **Upload records** (Séance Intake) — X12 856 (ship notices) and 850 (POs), CSV with column mapping, faxes with confidence per field; nothing becomes a record until a person confirms. The public demo has no model key, so its sample fax uses a bundled, hand-labelled extraction (labelled on screen) | `/seance/intake`, `packages/x12`, `packages/ingest` |
 | **X12 997 acknowledgement** — every X12 file with a readable envelope gets a draft 997 (accepted, accepted with errors, rejected or partially accepted, with AK3/AK4 notes for the faulty segment) in the partner's own delimiters, downloadable from the X12 review; also returned by `ingest_edi`; never sent | `/seance/intake`, `packages/x12` |
-| **The Haunted Map** — farm → cooler → processor → DC → stores; "possession" spreads tier by tier; colour + icon + label; source chips (`X12 · ASN-…`, `FAX · 0.62`) on every edge; table twin | `/seance` |
-| **Doom Clock + Exorcise** — FDA request starts a 24:00:00 countdown; Exorcise generates the sortable spreadsheet (CSV, XLSX), **FDA's official template (one tab per CTE)**, EPCIS 2.0 and the hold lists in parallel, freezes the clock when all six files have arrived, and reports the server's time to make them ("Six files generated in …") | `/seance` |
+| **Lot trace and map** (Possession) — one sentence answers first ("Reached 30 locations and 25 of 40 stores through 2 DCs…"); then farm → cooler → processor → DC → stores, the affected links stitched tier by tier; colour + icon + label; source chips (`X12 · ASN-…`, `FAX · 0.62`) on every edge; table twin | `/seance` |
+| **FDA 24-hour deadline + Generate FDA export** (Doom Clock + Exorcise) — FDA request starts a 24:00:00 countdown; one click generates the sortable spreadsheet (CSV, XLSX), **FDA's official template (one tab per CTE)**, EPCIS 2.0 and the hold lists in parallel, freezes the clock when all six files have arrived, and reports the server's time to make them ("Six files generated in …") | `/seance` |
 | **Hold lists · who pulls what** — for every affected DC and store: lots, quantities, pounds and the BOL they arrived on, as CSV and printable "Hold and segregate" sheets with a found / not found checklist | `/seance`, `/api/export/holds` |
-| **Spirit Line chat intake** — batch cards sent by Telegram or WhatsApp (signed webhooks) or as a simulated message on the Intake page; parsed with per-field confidence, confirmed by a person into a transformation record | `/seance/intake`, `/api/ingest/chat/*` |
+| **Chat intake** (Spirit Line) — batch cards sent by Telegram or WhatsApp (signed webhooks) or as a simulated message on the Intake page; parsed with per-field confidence, confirmed by a person into a transformation record | `/seance/intake`, `/api/ingest/chat/*` |
 | **Scope Shrink** — lot-level vs SKU/date-range recall, pounds at stores and store counts | `/seance` |
 | **Recall Radar** — live openFDA food enforcement reports fuzzy-matched against your trading partners and products, cached fallback with its real fetch time, a clearly labelled sample record, and "category leads": live reports that name a food your products contain from a firm that is not your supplier, listed apart and never counted as matches | `/seance/radar` |
-| **Ghost Crew** — Tracer, Scribe, Herald, Auditor over the same MCP tools; the Auditor re-traces independently and code compares the sets; the Herald drafts one hold request per DC or store, never sent. The public demo has no model key, so the narrative comes from templates (labelled on screen) | `/seance` |
-| **Lights On** — removes every spooky element; identical layout; WCAG AA in both themes; reduced-motion respected | header toggle |
+| **Investigation agents** (Ghost Crew) — Tracer, Scribe, Herald, Auditor over the same MCP tools; the Auditor re-traces independently and code compares the sets; the Herald drafts one hold request per DC or store, never sent. The public demo has no model key, so the narrative comes from templates (labelled on screen) | `/seance` |
+| **The Stitched Lab look** — rebuilt by Kiro from a spec (sessions 26–28): a night-lab palette, Atkinson Hyperlegible type, plain names first with the Halloween word as a quiet subtitle, affected links drawn as sutures, and Patient Zero's toe-tag on the landing page, stitched to the ship notice, fax and chat card that lead to it | every page |
+| **Lights On** — a switch to a plain theme: themed words and textures hidden, stitch marks kept, identical layout; WCAG AA text contrast in both themes; reduced motion respected | header switch |
 | **Use with Kiro** — the LOT ZERO Kiro Power (hosted MCP + FSMA 204 skill), the MCP config for any client, the Recall Warden Crew app, and how Kiro built this repo | `/kiro`, `powers/lotzero/` |
 | **lotzero-mcp** — `trace_lot`, `scope_shrink`, `export_fda_sheet`, `export_epcis`, `list_data_gaps`, `openfda_search`, `ingest_edi`, `hold_lists`; stdio for Kiro, Streamable HTTP at `/api/mcp` | `packages/mcp-server` |
 
