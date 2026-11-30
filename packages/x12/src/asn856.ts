@@ -21,8 +21,9 @@ interface HlNode {
 export function parse856(tx: Transaction, interchange: Interchange): Result<{ asn: Asn856; warnings: X12Warning[] }, ParseError> {
   const warnings: X12Warning[] = [];
   const unknown: { index: number; raw: string }[] = [];
-  const fail = (s: Segment | undefined, code: ParseError['code'], message: string) =>
-    err<ParseError>({ code, segmentIndex: (s ?? tx.st).index, segmentId: (s ?? tx.st).id, message });
+  type Note = Pick<ParseError, 'element' | 'missingSegmentId'>;
+  const fail = (s: Segment | undefined, code: ParseError['code'], message: string, note: Note = {}) =>
+    err<ParseError>({ code, segmentIndex: (s ?? tx.st).index, segmentId: (s ?? tx.st).id, message, ...note });
   const skip = (s: Segment) => {
     unknown.push({ index: s.index, raw: s.raw });
     warnings.push({ code: 'UNKNOWN_SEGMENT', segmentIndex: s.index, message: `Unrecognised ${s.id} segment preserved, not mapped` });
@@ -39,8 +40,8 @@ export function parse856(tx: Transaction, interchange: Interchange): Result<{ as
     if (s.id === 'HL') {
       const id = opt(s.el[0]);
       const level = opt(s.el[2]);
-      if (!id || !level) return fail(s, 'MISSING_REQUIRED_SEGMENT', 'HL needs an id (HL01) and a level code (HL03)');
-      if (nodes.has(id)) return fail(s, 'HL_PARENT_MISSING', `HL id ${id} is defined twice, so parent references are ambiguous`);
+      if (!id || !level) return fail(s, 'MISSING_REQUIRED_SEGMENT', 'HL needs an id (HL01) and a level code (HL03)', { element: { position: id ? 3 : 1, reason: 'missing' } });
+      if (nodes.has(id)) return fail(s, 'HL_PARENT_MISSING', `HL id ${id} is defined twice, so parent references are ambiguous`, { element: { position: 1, reason: 'invalid' } });
       if (level === 'I' && ++items > MAX_SESSION_EVENTS)
         return fail(s, 'TOO_LARGE', `More than ${MAX_SESSION_EVENTS.toLocaleString('en-US')} item (HL level I) loops; a session holds at most that many events, so split the shipment into smaller files`);
       cur = { id, parent: opt(s.el[1]), level, seg: s, segs: [], ignored: false, state: 0 };
@@ -53,7 +54,7 @@ export function parse856(tx: Transaction, interchange: Interchange): Result<{ as
     } else if (cur) cur.segs.push(s);
     else skip(s);
   }
-  if (!bsn) return fail(undefined, 'MISSING_REQUIRED_SEGMENT', 'BSN segment is required');
+  if (!bsn) return fail(undefined, 'MISSING_REQUIRED_SEGMENT', 'BSN segment is required', { missingSegmentId: 'BSN' });
 
   // pass 2: resolve parents once each (memoised walk, linear in HL count), reject missing parents and
   // cycles, ignore extra shipment loops and everything under them
@@ -61,12 +62,12 @@ export function parse856(tx: Transaction, interchange: Interchange): Result<{ as
   for (const n of order) {
     const walk: HlNode[] = [];
     for (let at: HlNode | undefined = n; at && at.state !== 2; at = at.up) {
-      if (at.state === 1) return fail(n.seg, 'HL_PARENT_MISSING', `HL ${n.id} is part of a parent cycle`);
+      if (at.state === 1) return fail(n.seg, 'HL_PARENT_MISSING', `HL ${n.id} is part of a parent cycle`, { element: { position: 2, reason: 'invalid' } });
       at.state = 1;
       walk.push(at);
       if (at.parent === undefined) break;
       at.up = nodes.get(at.parent);
-      if (!at.up) return fail(at.seg, 'HL_PARENT_MISSING', `HL ${at.id} names parent ${at.parent}, which does not exist`);
+      if (!at.up) return fail(at.seg, 'HL_PARENT_MISSING', `HL ${at.id} names parent ${at.parent}, which does not exist`, { element: { position: 2, reason: 'invalid' } });
     }
     for (const x of walk.reverse()) {
       x.ignored = (x.level === 'S' && x !== firstS) || (x.up?.ignored ?? false);
@@ -74,7 +75,7 @@ export function parse856(tx: Transaction, interchange: Interchange): Result<{ as
       x.state = 2;
     }
   }
-  if (!firstS) return fail(undefined, 'MISSING_REQUIRED_SEGMENT', 'An HL loop with level S (shipment) is required');
+  if (!firstS) return fail(undefined, 'MISSING_REQUIRED_SEGMENT', 'An HL loop with level S (shipment) is required', { missingSegmentId: 'HL' });
   if (order.some((n) => n.level === 'S' && n.ignored))
     warnings.push({ code: 'UNKNOWN_SEGMENT', message: 'More than one shipment (HL level S) loop; only the first is mapped' });
 
@@ -103,8 +104,8 @@ export function parse856(tx: Transaction, interchange: Interchange): Result<{ as
       skip(s);
     }
   }
-  if (!from) return fail(firstS.seg, 'MISSING_REQUIRED_SEGMENT', 'N1*SF (ship-from) is required in the shipment loop');
-  if (!to) return fail(firstS.seg, 'MISSING_REQUIRED_SEGMENT', 'N1*ST (ship-to) is required in the shipment loop');
+  if (!from) return fail(firstS.seg, 'MISSING_REQUIRED_SEGMENT', 'N1*SF (ship-from) is required in the shipment loop', { missingSegmentId: 'N1' });
+  if (!to) return fail(firstS.seg, 'MISSING_REQUIRED_SEGMENT', 'N1*ST (ship-to) is required in the shipment loop', { missingSegmentId: 'N1' });
   shipment.shipFrom = from;
   shipment.shipTo = to;
 
@@ -125,7 +126,7 @@ export function parse856(tx: Transaction, interchange: Interchange): Result<{ as
   for (const n of order) {
     if (n.ignored) for (const s of [n.seg, ...n.segs]) skip(s);
     else if (n.level === 'I') {
-      const item = readItem(n, skip, (s, m) => fail(s, 'MISSING_REQUIRED_SEGMENT', m));
+      const item = readItem(n, skip, (s, m, note) => fail(s, 'MISSING_REQUIRED_SEGMENT', m, note));
       if (!item.ok) return item;
       let o = n.order && orderOf.get(n.order);
       if (!o) {
@@ -154,7 +155,7 @@ export function parse856(tx: Transaction, interchange: Interchange): Result<{ as
   return ok({ asn, warnings });
 }
 
-function readItem(n: HlNode, skip: (s: Segment) => void, fail: (s: Segment, m: string) => Result<never, ParseError>): Result<AsnItem, ParseError> {
+function readItem(n: HlNode, skip: (s: Segment) => void, fail: (s: Segment, m: string, note: Pick<ParseError, 'element' | 'missingSegmentId'>) => Result<never, ParseError>): Result<AsnItem, ParseError> {
   let lin: Segment | undefined;
   let sn1: Segment | undefined;
   let pid: Segment | undefined;
@@ -166,11 +167,11 @@ function readItem(n: HlNode, skip: (s: Segment) => void, fail: (s: Segment, m: s
     else if (s.id === 'REF' && s.el[0] === 'LT' && !lot && opt(s.el[1])) lot = s;
     else skip(s);
   }
-  if (!sn1) return fail(n.seg, `Item HL ${n.id} has no SN1 (quantity)`);
+  if (!sn1) return fail(n.seg, `Item HL ${n.id} has no SN1 (quantity)`, { missingSegmentId: 'SN1' });
   const quantity = parseQty(sn1.el[1]);
-  if (quantity === undefined) return fail(sn1, `SN102 "${sn1.el[1] ?? ''}" is not a plain decimal quantity`);
+  if (quantity === undefined) return fail(sn1, `SN102 "${sn1.el[1] ?? ''}" is not a plain decimal quantity`, { element: { position: 2, reason: sn1.el[1] ? 'invalid' : 'missing' } });
   const uom = opt(sn1.el[2]);
-  if (!uom) return fail(sn1, 'SN103 (unit of measure) is required');
+  if (!uom) return fail(sn1, 'SN103 (unit of measure) is required', { element: { position: 3, reason: 'missing' } });
   return ok({
     hlId: n.id,
     lineId: lin?.el[0] ?? '',

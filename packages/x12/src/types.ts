@@ -16,6 +16,10 @@ export interface ParseError {
   segmentIndex: number;
   segmentId?: string;
   message: string;
+  /** the faulty data element of `segmentId` (1-based, e.g. 2 = HL02), when one is to blame; used for 997 AK4 */
+  element?: { position: number; reason: 'missing' | 'invalid' };
+  /** a required segment that is absent; `segmentIndex` is where its absence was detected. Used for 997 AK3 */
+  missingSegmentId?: string;
 }
 
 export type X12WarningCode =

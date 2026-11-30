@@ -14,6 +14,14 @@ export const ISA_LENGTH = p + 1; // 106
 const COMPONENT_AT = ISA_LENGTH - 2;
 const SEGMENT_AT = ISA_LENGTH - 1;
 
+/** ISA01..ISA16 read by fixed position, so a field that happens to contain a delimiter cannot shift the others. Call after `detectDelimiters` succeeded. */
+export function isaFields(input: string): string[] {
+  return ISA_WIDTHS.map((w, i) => {
+    const at = (ISA_DELIMITER_AT[i] ?? 0) + 1;
+    return input.slice(at, at + w);
+  });
+}
+
 /** A legal delimiter: one printable ASCII char, not alphanumeric, not a space. CR/LF are tolerated after a terminator but are not delimiters. */
 const legalChar = (c: string) => c.length === 1 && /^[\x21-\x7e]$/.test(c) && !/[A-Za-z0-9]/.test(c);
 
