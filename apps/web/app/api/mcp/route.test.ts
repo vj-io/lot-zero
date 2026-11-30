@@ -93,3 +93,25 @@ describe('POST /api/mcp (Streamable HTTP, stateless)', () => {
     expect(DELETE().headers.get('Allow')).toBe('POST');
   });
 });
+
+describe('export links use the public origin', () => {
+  it('prefers RENDER_EXTERNAL_URL over the internal request origin', async () => {
+    const before = process.env.RENDER_EXTERNAL_URL;
+    process.env.RENDER_EXTERNAL_URL = 'https://lot-zero.example';
+    try {
+      const res = await POST(
+        new Request('http://localhost:10000/api/mcp', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'export_fda_sheet', arguments: { tlc: 'TLC-ROM-0412', format: 'csv' } } }),
+        }),
+      );
+      const text = await res.text();
+      expect(text).toContain('https://lot-zero.example/api/export/fda');
+      expect(text).not.toContain('localhost:10000');
+    } finally {
+      if (before === undefined) delete process.env.RENDER_EXTERNAL_URL;
+      else process.env.RENDER_EXTERNAL_URL = before;
+    }
+  });
+});

@@ -26,7 +26,7 @@ export async function POST(req: Request): Promise<Response> {
     return rpcError(400, -32700, 'Parse error: Invalid JSON');
   }
   if (Array.isArray(parsedBody)) return rpcError(400, -32600, 'Invalid Request: JSON-RPC batches are not accepted; send one message per request');
-  const server = createLotzeroServer({ getDataset: () => loadDataset().ds, exportBaseUrl: new URL(req.url).origin });
+  const server = createLotzeroServer({ getDataset: () => loadDataset().ds, exportBaseUrl: publicOrigin(req) });
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true, maxRequestBodySize: MAX_BODY_BYTES });
   await server.connect(transport);
   try {
@@ -44,3 +44,13 @@ function notAllowed(): Response {
 }
 export const GET = notAllowed;
 export const DELETE = notAllowed;
+
+/**
+ * Public origin for links in tool results. Behind Render's proxy `req.url` is the internal address
+ * (http://localhost:10000). Render injects RENDER_EXTERNAL_URL; LOTZERO_PUBLIC_URL overrides it elsewhere. Client
+ * headers are not trusted for this.
+ */
+function publicOrigin(req: Request): string {
+  const configured = (process.env.LOTZERO_PUBLIC_URL || process.env.RENDER_EXTERNAL_URL)?.trim().replace(/\/+$/, '');
+  return configured && /^https?:\/\/[^\s/]+$/.test(configured) ? configured : new URL(req.url).origin;
+}
