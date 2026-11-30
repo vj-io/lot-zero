@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findRepoRoot, LEDGER_PATH, loadKiroEvidence, parseLedger, parseSummary, SUMMARY_PATH, total } from './kiro-evidence';
@@ -16,9 +16,16 @@ const SUMMARY = `# Kiro evidence summary
 ## Totals
 
 - Sessions: 3
+- Runs: 4
+- Credits: 1014.44
 - Hook fires: guard-golden-fixtures 12 · spec-drift-check 4
+- Hook blocks: PreTaskExec 1 · PreToolUse 0
 - MCP tool calls: @lotzero/trace_lot 2 · @lotzero/scope_shrink 1
-- Spec-task sub-agents: 9
+- MCP calls that returned an error: —
+- Sub-agent calls: 9
+- Sub-agent calls by kind: spec-task-execution completed 5 · spec-writing 3 · kirocrew-worker 1
+
+Prose.
 
 ## Specs
 
@@ -27,6 +34,19 @@ const SUMMARY = `# Kiro evidence summary
 | alpha | 4 / 5 | yes |
 | beta | 2 / 2 | no |
 | gamma | 7 / 7 | yes |
+
+## Ledger
+
+- Rows: 2
+
+## Kiro's share
+
+Counted on commit \`abc1234\`.
+
+| What | Kiro | All | Kiro's share |
+|---|---:|---:|---:|
+| Commits | 12 | 53 | 23% |
+| Code lines added (\`.ts .tsx\`) | 10,502 | 27,308 | 38% |
 `;
 
 const LEDGER = `# Kiro ledger
@@ -40,24 +60,40 @@ Text.
 `;
 
 describe('Kiro evidence parser (/kiro page)', () => {
-  it('reads sessions, hook fires, MCP calls, sub-agents and only the Kiro-run specs', () => {
+  it('reads sessions, runs, credits, hooks, MCP calls, sub-agents by kind, Kiro-run specs and Kiro\'s share', () => {
     const r = parseSummary(SUMMARY);
     expect(r).toEqual({
       ok: true,
       value: {
         sessions: 3,
+        runs: 4,
+        credits: 1014.44,
         hookFires: [
           { name: 'guard-golden-fixtures', count: 12 },
           { name: 'spec-drift-check', count: 4 },
+        ],
+        hookBlocks: [
+          { name: 'PreTaskExec', count: 1 },
+          { name: 'PreToolUse', count: 0 },
         ],
         mcpCalls: [
           { name: '@lotzero/trace_lot', count: 2 },
           { name: '@lotzero/scope_shrink', count: 1 },
         ],
+        mcpErrors: [],
         specSubagents: 9,
+        subagentKinds: [
+          { name: 'spec-task-execution completed', count: 5 },
+          { name: 'spec-writing', count: 3 },
+          { name: 'kirocrew-worker', count: 1 },
+        ],
         kiroSpecs: [
           { name: 'alpha', done: 4, total: 5 },
           { name: 'gamma', done: 7, total: 7 },
+        ],
+        share: [
+          { what: 'Commits', kiro: 12, all: 53 },
+          { what: 'Code lines added (.ts .tsx)', kiro: 10502, all: 27308 },
         ],
       },
     });
@@ -79,6 +115,13 @@ describe('Kiro evidence parser (/kiro page)', () => {
     expect(parseSummary(SUMMARY.replace('- Sessions: 3', '- Sessions: three')).ok).toBe(false);
     expect(parseSummary(SUMMARY.replace('guard-golden-fixtures 12', 'guard-golden-fixtures')).ok).toBe(false);
     expect(parseSummary(SUMMARY.replace('4 / 5', 'four')).ok).toBe(false);
+    expect(parseSummary(SUMMARY.replace('- Runs: 4', '- Runs: ')).ok).toBe(false);
+    expect(parseSummary(SUMMARY.replace('- Credits: 1014.44', '- Credits: about a thousand')).ok).toBe(false);
+    expect(parseSummary(SUMMARY.replace('- Hook blocks: PreTaskExec 1 · PreToolUse 0\n', '')).ok).toBe(false);
+    // kinds must add up to the sub-agent total, so a dropped kind cannot shrink the headline number unnoticed
+    expect(parseSummary(SUMMARY.replace(' · kirocrew-worker 1', '')).ok).toBe(false);
+    expect(parseSummary(SUMMARY.replace('| 12 | 53 |', '| 54 | 53 |')).ok).toBe(false);
+    expect(parseSummary(SUMMARY.replace("## Kiro's share", '## Share')).ok).toBe(false);
     expect(parseLedger('# Kiro ledger\n\nno table').ok).toBe(false);
   });
 
@@ -92,8 +135,13 @@ describe('Kiro evidence parser (/kiro page)', () => {
     const ledger = readFileSync(path.join(root, LEDGER_PATH), 'utf8');
     // independent cross-checks against the raw text
     expect(r.value.sessions).toBe(Number(/^- Sessions: (\d+)$/m.exec(summary)?.[1]));
+    // one transcript file per run
+    expect(r.value.runs).toBe(readdirSync(path.join(root, 'docs/kiro-evidence/sessions')).filter((f) => /\.jsonl(\.gz)?$/.test(f)).length);
+    expect(r.value.sessions).toBeLessThanOrEqual(r.value.runs);
+    expect(r.value.credits).toBeGreaterThan(0);
+    expect(r.value.share.length).toBeGreaterThan(0);
     expect(r.value.ledgerRows).toBe(ledger.split('\n').filter((l) => /^\| \d{4}-\d\d-\d\dT/.test(l)).length);
-    expect(r.value.kiroSpecs.length).toBe(summary.split('\n').filter((l) => /\|\s*yes\s*\|$/.test(l)).length);
+    expect(r.value.kiroSpecs.length).toBe(summary.split('\n').filter((l) => /^\| [^|]+ \| \d+ \/ \d+ \| yes \|/.test(l)).length);
     expect(r.value.hookFires.length).toBeGreaterThan(0);
   });
 

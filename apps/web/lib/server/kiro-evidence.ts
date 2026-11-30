@@ -4,6 +4,7 @@ import { err, ok, type Result } from '@lotzero/core';
 
 // The /kiro page's "How Kiro built LOT ZERO" numbers. They are read from the files the evidence script and the
 // writeup-ledger hook write (docs/kiro-evidence/SUMMARY.md, docs/KIRO_LEDGER.md), never typed into the page.
+// SUMMARY.md is regenerated with `node scripts/kiro-evidence.mjs` (transcripts, specs, ledger and git history).
 // Server-side only (node:fs); the parsers themselves are pure so the unit and e2e tests can call them.
 
 export interface Count {
@@ -17,12 +18,29 @@ export interface KiroSpec {
   total: number;
 }
 
+export interface ShareRow {
+  what: string;
+  kiro: number;
+  all: number;
+}
+
 export interface KiroEvidence {
+  /** Distinct Kiro session ids (a resumed session is one session). */
   sessions: number;
+  /** Transcript files (runs). */
+  runs: number;
+  /** Credits summed from the transcripts' meteringUsage. */
+  credits: number;
   hookFires: Count[];
+  hookBlocks: Count[];
   mcpCalls: Count[];
+  mcpErrors: Count[];
+  /** All sub-agent calls, of every kind (the e2e test reads this name). */
   specSubagents: number;
+  subagentKinds: Count[];
   kiroSpecs: KiroSpec[];
+  /** Kiro's share of the repository, from git (commits with a `Built-with: Kiro CLI` trailer). */
+  share: ShareRow[];
   ledgerRows: number;
 }
 
@@ -81,17 +99,35 @@ export function parseSummary(md: string): Result<EvidenceSummary, string> {
   const totals = section(md, 'Totals');
   if (totals === undefined) return err('SUMMARY.md has no "## Totals" section');
   const field = (label: string) => new RegExp(`^- ${label}:\\s*(.*)$`, 'm').exec(totals)?.[1];
+  const whole = (label: string) => {
+    const t = field(label)?.trim() ?? '';
+    return /^\d+$/.test(t) ? Number(t) : undefined;
+  };
+  const counts = (label: string) => {
+    const text = field(label);
+    return text === undefined ? undefined : parseCounts(text);
+  };
 
-  const sessions = Number(field('Sessions'));
-  if (!Number.isInteger(sessions)) return err('Totals: "Sessions" is not a whole number');
-  const specSubagents = Number(field('Spec-task sub-agents'));
-  if (!Number.isInteger(specSubagents)) return err('Totals: "Spec-task sub-agents" is not a whole number');
-  const hooksText = field('Hook fires');
-  const hookFires = hooksText === undefined ? undefined : parseCounts(hooksText);
+  const sessions = whole('Sessions');
+  if (sessions === undefined) return err('Totals: "Sessions" is not a whole number');
+  const runs = whole('Runs');
+  if (runs === undefined) return err('Totals: "Runs" is not a whole number');
+  const creditsText = field('Credits')?.trim() ?? '';
+  if (!/^\d+(\.\d+)?$/.test(creditsText)) return err('Totals: "Credits" is not a number');
+  const credits = Number(creditsText);
+  const specSubagents = whole('Sub-agent calls');
+  if (specSubagents === undefined) return err('Totals: "Sub-agent calls" is not a whole number');
+  const hookFires = counts('Hook fires');
   if (!hookFires) return err('Totals: "Hook fires" is missing or malformed');
-  const mcpText = field('MCP tool calls');
-  const mcpCalls = mcpText === undefined ? undefined : parseCounts(mcpText);
+  const hookBlocks = counts('Hook blocks');
+  if (!hookBlocks) return err('Totals: "Hook blocks" is missing or malformed');
+  const mcpCalls = counts('MCP tool calls');
   if (!mcpCalls) return err('Totals: "MCP tool calls" is missing or malformed');
+  const mcpErrors = counts('MCP calls that returned an error');
+  if (!mcpErrors) return err('Totals: "MCP calls that returned an error" is missing or malformed');
+  const subagentKinds = counts('Sub-agent calls by kind');
+  if (!subagentKinds) return err('Totals: "Sub-agent calls by kind" is missing or malformed');
+  if (total(subagentKinds) !== specSubagents) return err('Totals: sub-agent kinds do not add up to "Sub-agent calls"');
 
   const specs = section(md, 'Specs');
   if (specs === undefined) return err('SUMMARY.md has no "## Specs" section');
@@ -101,7 +137,18 @@ export function parseSummary(md: string): Result<EvidenceSummary, string> {
     if (!name || !m?.[1] || !m[2]) return err(`Specs: row "${name ?? ''}" has no "done / total" task count`);
     if (byKiro === 'yes') kiroSpecs.push({ name, done: Number(m[1]), total: Number(m[2]) });
   }
-  return ok({ sessions, hookFires, mcpCalls, specSubagents, kiroSpecs });
+
+  const shareText = section(md, "Kiro's share");
+  if (shareText === undefined) return err('SUMMARY.md has no "## Kiro\'s share" section');
+  const share: ShareRow[] = [];
+  for (const [what, kiro, all] of tableRows(shareText)) {
+    const k = Number((kiro ?? '').replace(/,/g, ''));
+    const a = Number((all ?? '').replace(/,/g, ''));
+    if (!what || !/^[\d,]+$/.test(kiro ?? '') || !/^[\d,]+$/.test(all ?? '') || k > a) return err(`Kiro's share: row "${what ?? ''}" is malformed`);
+    share.push({ what: what.replace(/`/g, ''), kiro: k, all: a });
+  }
+  if (share.length === 0) return err("Kiro's share: no rows");
+  return ok({ sessions, runs, credits, hookFires, hookBlocks, mcpCalls, mcpErrors, specSubagents, subagentKinds, kiroSpecs, share });
 }
 
 /** Rows of the ledger table in docs/KIRO_LEDGER.md (one per Kiro spec task). */
