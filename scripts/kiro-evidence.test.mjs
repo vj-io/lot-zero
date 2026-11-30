@@ -3,7 +3,7 @@ import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { addedOccurrences, codeLinesAdded, isKiroTrailer, ledgerKinds, shallLines, specCreators, splitLog, subagentKind, summariseSession } from './kiro-evidence.mjs';
+import { addedOccurrences, codeLinesAdded, isKiroTrailer, ledgerKinds, shallLines, specCreators, splitLog, subagentKind, summariseSession, TEST_FILE } from './kiro-evidence.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ev = (update, sessionId = 'sess_aaaa1111-0000') => JSON.stringify({ type: 'sessionUpdate', data: { sessionId, update } });
@@ -40,12 +40,29 @@ const TRANSCRIPT = [
   JSON.stringify({ type: 'metadata', data: { sessionId: 'sess_aaaa1111-0000', meteringUsage: [{ value: 2.5, unit: 'credit' }, { value: 9, unit: 'token' }] } }),
   'not json',
   JSON.stringify({ type: 'runFinished', data: { status: 'success' } }),
+  // a resumed run appended to the same transcript
+  JSON.stringify({ type: 'runStarted', data: { payloadSchema: 'acp', engine: 'v3' } }),
+  JSON.stringify({ type: 'sandboxStatus', data: { sessionId: 'sess_aaaa1111-0000', status: 'disabled' } }),
+  // a write the golden hook intercepted, and a shell call an agent's permission rule refused
+  ev({
+    sessionUpdate: 'tool_call_update',
+    toolCallId: 't2',
+    status: 'failed',
+    title: 'Write File',
+    rawOutput: { message: 'Tool "fs_write" was intercepted by PreToolUse hooks before execution.\n\nBlocked: fixtures/golden/ is protected' },
+  }),
+  ev({ sessionUpdate: 'tool_call_update', toolCallId: 't3', status: 'failed', title: 'Probe', rawOutput: { message: 'Blocked by a permission rule (deny shell matching "*"); the user did not reject it.' } }),
+  ev({ sessionUpdate: 'tool_call', toolCallId: 's5', title: 'Sub-agent: fda-auditor', rawInput: { name: 'fda-auditor' } }),
+  ev({ sessionUpdate: 'tool_call_update', toolCallId: 's5', status: 'failed', rawOutput: "Agent 'fda-auditor' not found in registry" }),
+  JSON.stringify({ type: 'runFinished', data: { status: 'success' } }),
 ].join('\n');
 
 describe('summariseSession', () => {
   const s = summariseSession(TRANSCRIPT);
-  it('reads the session id, engine, result and credits (credit units only)', () => {
+  it('reads the session id, runs, surface, engine, result and credits (credit units only)', () => {
     expect(s.sessionId).toBe('sess_aaaa1111-0000');
+    expect(s.runs).toBe(2);
+    expect(s.surface).toBe('Kiro CLI (local)');
     expect(s.engine).toBe('v3');
     expect(s.finished).toBe('success');
     expect(s.credits).toBeCloseTo(3.75, 10);
@@ -54,14 +71,20 @@ describe('summariseSession', () => {
     expect([...s.hooks]).toEqual([['spec-drift-check', 1]]);
   });
   it('splits sub-agent calls by kind and outcome', () => {
-    expect(Object.fromEntries(s.subagents)).toEqual({ 'spec-writing': 1, 'spec-task-execution failed': 1, 'spec-task-execution completed': 1, 'kirocrew-worker': 1 });
+    expect(Object.fromEntries(s.subagents)).toEqual({ 'spec-writing': 1, 'spec-task-execution failed': 1, 'spec-task-execution completed': 1, 'kirocrew-worker': 1, 'fda-auditor failed': 1 });
   });
   it('counts MCP calls and the ones that answered with an error', () => {
     expect(Object.fromEntries(s.mcp)).toEqual({ '@kirocrew-work/work_brief': 1, '@lotzero/trace_lot': 1 });
     expect(Object.fromEntries(s.mcpErrors)).toEqual({ '@kirocrew-work/work_brief': 1 });
   });
-  it('counts one hook block per refused tool call', () => {
-    expect(Object.fromEntries(s.blocks)).toEqual({ PreTaskExec: 1 });
+  it('counts one hook block per refused tool call, in both message forms, and permission-rule refusals apart', () => {
+    expect(Object.fromEntries(s.blocks)).toEqual({ PreTaskExec: 1, PreToolUse: 1 });
+    expect(Object.fromEntries(s.permissionBlocks)).toEqual({ shell: 1 });
+  });
+  it('marks a transcript with an active sandbox as Kiro Web', () => {
+    const web = summariseSession(JSON.stringify({ type: 'sandboxStatus', data: { sessionId: 'abc', status: 'active', backend: 'bubblewrap', networkMode: 'default_allowed' } }));
+    expect(web.surface).toBe('Kiro Web (cloud)');
+    expect(web.sessionId).toBe('abc');
   });
   it('matches the real session 02b transcript', () => {
     const real = summariseSession(gunzipSync(readFileSync(path.join(ROOT, 'docs/kiro-evidence/sessions/02b-bugfix-auditor-implement.jsonl.gz'))).toString('utf8'));
@@ -70,6 +93,18 @@ describe('summariseSession', () => {
     expect(Object.fromEntries(real.subagents)).toEqual({ 'spec-writing': 3, 'spec-task-execution completed': 19, 'spec-task-execution failed': 1 });
     expect(Object.fromEntries(real.blocks)).toEqual({ PreTaskExec: 1 });
     expect(real.hooks.get('writeup-ledger')).toBe(18);
+    expect(real.runs).toBe(1);
+    expect(real.surface).toBe('Kiro CLI (local)');
+  });
+  it('matches the real guard probes (14a, 14b) and a real cloud session (19a)', () => {
+    const read = (f) => summariseSession(gunzipSync(readFileSync(path.join(ROOT, 'docs/kiro-evidence/sessions', f))).toString('utf8'));
+    expect(Object.fromEntries(read('14a-golden-overwrite-probe.jsonl.gz').blocks)).toEqual({ PreToolUse: 2 });
+    const scope = read('14b-costume-designer-scope-probe.jsonl.gz');
+    expect(Object.fromEntries(scope.permissionBlocks)).toEqual({ fs_write: 1, shell: 1 });
+    expect(scope.runs).toBe(2);
+    const web = read('19a-web-network-probe.jsonl.gz');
+    expect(web.surface).toBe('Kiro Web (cloud)');
+    expect(web.sessionId).toBe('a4f408d3-2c11-473b-b11b-351bbb8521d6');
   });
 });
 
@@ -78,6 +113,7 @@ describe('helpers', () => {
     expect(subagentKind('feature-requirements-first-workflow', 'completed')).toBe('spec-writing');
     expect(subagentKind('spec-task-execution', undefined)).toBe('spec-task-execution unfinished');
     expect(subagentKind('kirocrew-worker', 'completed')).toBe('kirocrew-worker');
+    expect(subagentKind('fda-auditor', 'failed')).toBe('fda-auditor failed');
   });
   it('counts SHALL lines, not mentions of shall in prose', () => {
     expect(shallLines('1. WHEN x THE system SHALL y\n2. THE system SHALL NOT z\nthe team shall decide\n')).toBe(2);
@@ -112,6 +148,7 @@ describe("Kiro's share from git output", () => {
       ['bbb', false],
     ]);
     expect(isKiroTrailer('Claude Code')).toBe(false);
+    expect(isKiroTrailer('Kiro Web')).toBe(true);
   });
   it('adds only code-file lines, skipping binaries and docs, and reads renames', () => {
     const [kiro, other] = splitLog(NUMSTAT);
@@ -120,6 +157,11 @@ describe("Kiro's share from git output", () => {
   });
   it('counts fc.assert( on added lines only', () => {
     const patch = '+++ b/x.pbt.test.ts\n@@ -0,0 +1,3 @@\n+fc.assert(p1);\n+  await fc.assert(p2); fc.assert(p3)\n-fc.assert(old)\n context fc.assert(c)\n';
+    expect(addedOccurrences(patch, 'fc.assert(')).toBe(3);
+  });
+  it('counts fc.assert( only in TypeScript test files when filtered', () => {
+    const patch = '+++ b/docs/KIRO_WRITEUP.md\n+68 `fc.assert(` calls\n+++ b/scripts/kiro-evidence.test.mjs\n+fc.assert(x)\n+++ b/packages/x/src/a.pbt.test.ts\n+fc.assert(p)\n+++ /dev/null\n';
+    expect(addedOccurrences(patch, 'fc.assert(', TEST_FILE)).toBe(1);
     expect(addedOccurrences(patch, 'fc.assert(')).toBe(3);
   });
   it('finds the commit that created each spec folder (oldest first)', () => {

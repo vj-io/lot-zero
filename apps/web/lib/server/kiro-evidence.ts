@@ -18,6 +18,13 @@ export interface KiroSpec {
   total: number;
 }
 
+export interface SurfaceRow {
+  name: string;
+  sessions: number;
+  runs: number;
+  credits: number;
+}
+
 export interface ShareRow {
   what: string;
   kiro: number;
@@ -33,12 +40,16 @@ export interface KiroEvidence {
   credits: number;
   hookFires: Count[];
   hookBlocks: Count[];
+  /** Calls a custom agent's permissions.rules refused, by capability. */
+  permissionBlocks: Count[];
   mcpCalls: Count[];
   mcpErrors: Count[];
   /** All sub-agent calls, of every kind (the e2e test reads this name). */
   specSubagents: number;
   subagentKinds: Count[];
   kiroSpecs: KiroSpec[];
+  /** Sessions, runs and credits per Kiro surface (CLI on this machine, Web in the cloud). */
+  surfaces: SurfaceRow[];
   /** Kiro's share of the repository, from git (commits with a `Built-with: Kiro CLI` trailer). */
   share: ShareRow[];
   ledgerRows: number;
@@ -121,6 +132,8 @@ export function parseSummary(md: string): Result<EvidenceSummary, string> {
   if (!hookFires) return err('Totals: "Hook fires" is missing or malformed');
   const hookBlocks = counts('Hook blocks');
   if (!hookBlocks) return err('Totals: "Hook blocks" is missing or malformed');
+  const permissionBlocks = counts('Permission-rule blocks');
+  if (!permissionBlocks) return err('Totals: "Permission-rule blocks" is missing or malformed');
   const mcpCalls = counts('MCP tool calls');
   if (!mcpCalls) return err('Totals: "MCP tool calls" is missing or malformed');
   const mcpErrors = counts('MCP calls that returned an error');
@@ -138,6 +151,15 @@ export function parseSummary(md: string): Result<EvidenceSummary, string> {
     if (byKiro === 'yes') kiroSpecs.push({ name, done: Number(m[1]), total: Number(m[2]) });
   }
 
+  const surfacesText = section(md, 'Surfaces');
+  if (surfacesText === undefined) return err('SUMMARY.md has no "## Surfaces" section');
+  const surfaces: SurfaceRow[] = [];
+  for (const [name, sess, runsText, cred] of tableRows(surfacesText)) {
+    if (!name || !/^\d+$/.test(sess ?? '') || !/^\d+$/.test(runsText ?? '') || !/^\d+(\.\d+)?$/.test(cred ?? '')) return err(`Surfaces: row "${name ?? ''}" is malformed`);
+    surfaces.push({ name, sessions: Number(sess), runs: Number(runsText), credits: Number(cred) });
+  }
+  if (surfaces.reduce((n, x) => n + x.runs, 0) !== runs) return err('Surfaces: runs do not add up to "Runs"');
+
   const shareText = section(md, "Kiro's share");
   if (shareText === undefined) return err('SUMMARY.md has no "## Kiro\'s share" section');
   const share: ShareRow[] = [];
@@ -148,7 +170,7 @@ export function parseSummary(md: string): Result<EvidenceSummary, string> {
     share.push({ what: what.replace(/`/g, ''), kiro: k, all: a });
   }
   if (share.length === 0) return err("Kiro's share: no rows");
-  return ok({ sessions, runs, credits, hookFires, hookBlocks, mcpCalls, mcpErrors, specSubagents, subagentKinds, kiroSpecs, share });
+  return ok({ sessions, runs, credits, hookFires, hookBlocks, permissionBlocks, mcpCalls, mcpErrors, specSubagents, subagentKinds, kiroSpecs, surfaces, share });
 }
 
 /** Rows of the ledger table in docs/KIRO_LEDGER.md (one per Kiro spec task). */

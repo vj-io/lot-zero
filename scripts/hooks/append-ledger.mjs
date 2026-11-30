@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_LEDGER = path.resolve(HERE, '../../docs/KIRO_LEDGER.md');
-export const HEADER = '| Date | Spec | Task | Requirement IDs | Tests added | Notes |\n|---|---|---|---|---|---|\n';
+export const HEADER = '| Date | Spec | Task | Requirement IDs | Tests added (not measured) | Notes |\n|---|---|---|---|---|---|\n';
 // Requirement IDs of every spec in .kiro/specs (TE-, FX-, BFA-, FXT-, CHAT-, ...), optional R and sub-clause.
 const REQ = /\b[A-Z]{2,5}-R?\d+(\.\d+)?\b/g;
 export const DEFAULT_SPECS = path.resolve(HERE, '../../.kiro/specs');

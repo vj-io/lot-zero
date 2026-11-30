@@ -20,12 +20,20 @@ const SUMMARY = `# Kiro evidence summary
 - Credits: 1014.44
 - Hook fires: guard-golden-fixtures 12 · spec-drift-check 4
 - Hook blocks: PreTaskExec 1 · PreToolUse 0
+- Permission-rule blocks: fs_write 2 · shell 1
 - MCP tool calls: @lotzero/trace_lot 2 · @lotzero/scope_shrink 1
 - MCP calls that returned an error: —
 - Sub-agent calls: 9
 - Sub-agent calls by kind: spec-task-execution completed 5 · spec-writing 3 · kirocrew-worker 1
 
 Prose.
+
+## Surfaces
+
+| Surface | Sessions | Runs | Credits |
+|---|---:|---:|---:|
+| Kiro CLI (local) | 2 | 3 | 1000.40 |
+| Kiro Web (cloud) | 1 | 1 | 14.04 |
 
 ## Specs
 
@@ -76,6 +84,10 @@ describe('Kiro evidence parser (/kiro page)', () => {
           { name: 'PreTaskExec', count: 1 },
           { name: 'PreToolUse', count: 0 },
         ],
+        permissionBlocks: [
+          { name: 'fs_write', count: 2 },
+          { name: 'shell', count: 1 },
+        ],
         mcpCalls: [
           { name: '@lotzero/trace_lot', count: 2 },
           { name: '@lotzero/scope_shrink', count: 1 },
@@ -90,6 +102,10 @@ describe('Kiro evidence parser (/kiro page)', () => {
         kiroSpecs: [
           { name: 'alpha', done: 4, total: 5 },
           { name: 'gamma', done: 7, total: 7 },
+        ],
+        surfaces: [
+          { name: 'Kiro CLI (local)', sessions: 2, runs: 3, credits: 1000.4 },
+          { name: 'Kiro Web (cloud)', sessions: 1, runs: 1, credits: 14.04 },
         ],
         share: [
           { what: 'Commits', kiro: 12, all: 53 },
@@ -122,6 +138,10 @@ describe('Kiro evidence parser (/kiro page)', () => {
     expect(parseSummary(SUMMARY.replace(' · kirocrew-worker 1', '')).ok).toBe(false);
     expect(parseSummary(SUMMARY.replace('| 12 | 53 |', '| 54 | 53 |')).ok).toBe(false);
     expect(parseSummary(SUMMARY.replace("## Kiro's share", '## Share')).ok).toBe(false);
+    expect(parseSummary(SUMMARY.replace('## Surfaces', '## Places')).ok).toBe(false);
+    // per-surface runs must add up to the total, so a dropped surface row cannot go unnoticed
+    expect(parseSummary(SUMMARY.replace('| Kiro Web (cloud) | 1 | 1 | 14.04 |\n', '')).ok).toBe(false);
+    expect(parseSummary(SUMMARY.replace('- Permission-rule blocks: fs_write 2 · shell 1\n', '')).ok).toBe(false);
     expect(parseLedger('# Kiro ledger\n\nno table').ok).toBe(false);
   });
 
@@ -135,11 +155,15 @@ describe('Kiro evidence parser (/kiro page)', () => {
     const ledger = readFileSync(path.join(root, LEDGER_PATH), 'utf8');
     // independent cross-checks against the raw text
     expect(r.value.sessions).toBe(Number(/^- Sessions: (\d+)$/m.exec(summary)?.[1]));
-    // one transcript file per run
-    expect(r.value.runs).toBe(readdirSync(path.join(root, 'docs/kiro-evidence/sessions')).filter((f) => /\.jsonl(\.gz)?$/.test(f)).length);
+    // every transcript file holds at least one run (a resumed session appends its runs to the same file)
+    const files = readdirSync(path.join(root, 'docs/kiro-evidence/sessions')).filter((f) => /\.jsonl(\.gz)?$/.test(f)).length;
+    expect(Number(/^- Transcripts: (\d+)$/m.exec(summary)?.[1])).toBe(files);
+    expect(r.value.runs).toBeGreaterThanOrEqual(files);
     expect(r.value.sessions).toBeLessThanOrEqual(r.value.runs);
     expect(r.value.credits).toBeGreaterThan(0);
     expect(r.value.share.length).toBeGreaterThan(0);
+    expect(r.value.surfaces.map((x) => x.name)).toEqual(['Kiro CLI (local)', 'Kiro Web (cloud)']);
+    expect(Number(/^- Runs: (\d+)$/m.exec(summary)?.[1])).toBe(r.value.runs);
     expect(r.value.ledgerRows).toBe(ledger.split('\n').filter((l) => /^\| \d{4}-\d\d-\d\dT/.test(l)).length);
     expect(r.value.kiroSpecs.length).toBe(summary.split('\n').filter((l) => /^\| [^|]+ \| \d+ \/ \d+ \| yes \|/.test(l)).length);
     expect(r.value.hookFires.length).toBeGreaterThan(0);

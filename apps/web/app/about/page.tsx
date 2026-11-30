@@ -96,13 +96,13 @@ export default function About() {
         </h2>
         <ul className="mt-4 max-w-[66ch] list-disc space-y-2 pl-5 text-muted">
           <li>
-            <span className="text-text">Specs:</span> seven feature specs with EARS requirements, a design and a task list each; requirement IDs appear in test names.
+            <span className="text-text">Specs:</span> fifteen specs (eleven features and four bugfixes) with EARS requirements and a task list each; eight of them were created in Kiro, and requirement IDs appear in test names.
           </li>
           <li>
             <span className="text-text">Steering:</span> seven steering files hold the product rules, the FSMA 204 glossary, the X12 grammar and the interface rules this page follows.
           </li>
           <li>
-            <span className="text-text">Hooks:</span> six agent hooks, among them property tests on parser save, a guard on golden fixtures and an accessibility check on components.
+            <span className="text-text">Hooks:</span> seven agent hooks, among them property tests on parser save, a guard on golden fixtures for both file writes and shell commands, and an accessibility check on components.
           </li>
           <li>
             <span className="text-text">Custom agents:</span> three path-scoped agents (an EDI parser specialist, a read-only FDA auditor and a costume designer for this interface).

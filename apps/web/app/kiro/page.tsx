@@ -21,6 +21,33 @@ const HEADLESS = `kiro-cli chat --v3 --no-interactive --trust-tools='kiro_powers
 const MCP_JSON = JSON.stringify({ mcpServers: { lotzero: { url: MCP_URL } } }, null, 2);
 const CREW_INSTALL = `kirocrew app install ${CREW_REPO}`;
 const CREW_ENABLE = 'kirocrew app enable lotzero-crew';
+const EVIDENCE = `${REPO}/blob/main/docs/kiro-evidence`;
+
+// Which Kiro surfaces built LOT ZERO, each with the evidence a reader can open.
+const SURFACES: { name: string; what: string; links: [string, string][] }[] = [
+  {
+    name: 'Kiro CLI',
+    what: 'every headless session on this machine: audits, spec-mode work, custom agents, the power, hardening and guard probes',
+    links: [['Session counts (SUMMARY.md)', `${EVIDENCE}/SUMMARY.md`]],
+  },
+  {
+    name: 'Kiro Web',
+    what: 'cloud sessions started from the CLI: a spec reconcile and a live check of this app, each merged as a pull request',
+    links: [
+      ['Spec reconcile', `${EVIDENCE}/19-spec-reconcile.md`],
+      ['Live check', `${EVIDENCE}/20-web-live-check.md`],
+    ],
+  },
+  {
+    name: 'Kiro Crew',
+    what: 'the Recall Warden app, trusted and run on a live gateway; its drill result is in the Crew dashboard',
+    links: [
+      ['Runtime fix and drills', `${CREW_REPO}/blob/main/docs/kiro-evidence/01-crew-runtime.md`],
+      ['Drill run', `${EVIDENCE}/22-crew-drill-run.png`],
+    ],
+  },
+  { name: 'Kiro IDE', what: 'not used: the CLI loads the same .kiro folder', links: [] },
+];
 
 const TOOLS = [
   ['trace_lot', 'trace a TLC backward, forward or both; affected lots and locations'],
@@ -112,7 +139,7 @@ export default function KiroPage() {
 
       <Section id="crew" n="III" themed="Post the Warden" plain="Run the Recall Warden in Kiro Crew">
         <p className="mt-4 max-w-[66ch] text-muted">
-          The Recall Warden is a Kiro Crew app built to run a weekly mock-recall drill, one worker per supplier for data gaps, and a daily openFDA watch. Every outward action is a draft for a person. Its drill has run from Node against the hosted MCP server; in Kiro Crew it is installed, and it runs once you trust and enable it. Source and setup notes:{' '}
+          The Recall Warden is a Kiro Crew app: a weekly mock-recall drill, one worker per supplier for data gaps, and a daily openFDA watch. Its drill has run on a live Kiro Crew gateway against the hosted MCP server; the read-only trace tools run unattended, while exports, worker spawns and memory saves wait for the owner’s approval. Every outward action is a draft for a person. Source and setup notes:{' '}
           <a className="link break-all" href={CREW_REPO}>
             github.com/vj-io/lotzero-crew
           </a>
@@ -128,14 +155,42 @@ export default function KiroPage() {
             <p className="mt-4 max-w-[66ch] text-muted">
               Counted from the raw Kiro CLI transcripts, the spec folders, the build ledger and the git history when this page was built. Source files: <code className="text-text">docs/kiro-evidence/SUMMARY.md</code> (written by <code className="text-text">scripts/kiro-evidence.mjs</code>) and <code className="text-text">docs/KIRO_LEDGER.md</code>. The first implementation was written with Claude Code; Kiro’s part is counted below.
             </p>
+            <h3 className="mt-6 font-semibold">Kiro surfaces used</h3>
+            <ul className="mt-2 space-y-2 text-sm" data-testid="kiro-surfaces">
+              {SURFACES.map((x) => (
+                <li key={x.name}>
+                  <span className="font-semibold">{x.name}</span> <span className="text-muted">— {x.what}</span>
+                  {x.links.map(([label, href]) => (
+                    <span key={href}>
+                      {' · '}
+                      <a className="link" href={href}>
+                        {label}
+                      </a>
+                    </span>
+                  ))}
+                </li>
+              ))}
+            </ul>
             <dl className="mt-6 grid gap-6 sm:grid-cols-2">
               <div className="panel p-4">
-                <dt className="text-sm text-muted">Kiro CLI sessions</dt>
+                <dt className="text-sm text-muted">Kiro sessions with a transcript</dt>
                 <dd className="mono mt-1 text-3xl" data-testid="kiro-sessions">
                   {fmt(ev.value.sessions)}
                 </dd>
                 <dd className="mt-1 text-sm text-muted" data-testid="kiro-runs">
-                  {fmt(ev.value.runs)} recorded runs (a resumed session is one session, two runs)
+                  {fmt(ev.value.runs)} runs (a resumed session is one session, several runs)
+                </dd>
+                <dd>
+                  <ul className="mt-2 space-y-1 text-sm" data-testid="kiro-surface-counts">
+                    {ev.value.surfaces.map((x) => (
+                      <li key={x.name} className="flex flex-wrap justify-between gap-x-3">
+                        <span className="text-muted">{x.name}</span>
+                        <span className="mono">
+                          {fmt(x.sessions)} sessions · {fmt(x.runs)} runs
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </dd>
               </div>
               <div className="panel p-4">
@@ -143,7 +198,7 @@ export default function KiroPage() {
                 <dd className="mono mt-1 text-3xl" data-testid="kiro-credits">
                   {ev.value.credits.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </dd>
-                <dd className="mt-1 text-sm text-muted">summed from each transcript’s metering</dd>
+                <dd className="mt-1 text-sm text-muted">summed from each transcript’s metering; Kiro Crew’s own turns leave no transcript here</dd>
               </div>
               <div className="panel p-4">
                 <dt className="text-sm text-muted">Sub-agent calls, by kind</dt>
@@ -164,6 +219,9 @@ export default function KiroPage() {
                 </dd>
                 <dd className="mt-2 text-sm text-muted" data-testid="kiro-hook-blocks">
                   Calls a hook refused: {ev.value.hookBlocks.map((c) => `${c.name} ${fmt(c.count)}`).join(' · ') || 'none'}
+                </dd>
+                <dd className="mt-1 text-sm text-muted" data-testid="kiro-permission-blocks">
+                  Calls an agent’s permission rules refused: {ev.value.permissionBlocks.map((c) => `${c.name} ${fmt(c.count)}`).join(' · ') || 'none'}
                 </dd>
               </div>
               <div className="panel p-4">
@@ -203,11 +261,13 @@ export default function KiroPage() {
                 <dd className="mono mt-1 text-3xl" data-testid="kiro-ledger-rows">
                   {fmt(ev.value.ledgerRows)}
                 </dd>
-                <dd className="mt-1 text-sm text-muted">Rebuilt from the specs’ task lists: Kiro CLI’s after-task hook passes no task, so the ledger says how each row was made.</dd>
+                <dd className="mt-1 text-sm text-muted">Rebuilt from the specs’ task lists: Kiro CLI’s after-task hook passes no task, and it does not fire when Kiro edits through the shell, so the ledger says how each row was made.</dd>
               </div>
             </dl>
             <h3 className="mt-8 font-semibold">Kiro’s share of the repository</h3>
-            <p className="mt-1 max-w-[66ch] text-sm text-muted">Commits whose message carries a <code className="text-text">Built-with: Kiro CLI</code> trailer, against the whole git history.</p>
+            <p className="mt-1 max-w-[66ch] text-sm text-muted">
+              Commits whose message carries a <code className="text-text">Built-with: Kiro CLI</code> or <code className="text-text">Built-with: Kiro Web</code> trailer, against the whole git history.
+            </p>
             <table className="mt-3 w-full text-sm" data-testid="kiro-share">
               <thead>
                 <tr className="text-left text-muted">
