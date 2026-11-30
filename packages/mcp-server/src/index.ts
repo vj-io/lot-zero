@@ -16,7 +16,7 @@ import {
   type Dataset,
 } from '@lotzero/core';
 import { buildGraph, dataGaps, trace, type LotGraph } from '@lotzero/trace';
-import { buildRows, scopeEvents, scopeShrink, toCsv, toEpcis, toXlsx } from '@lotzero/export';
+import { buildRows, buildTemplateSheets, scopeEvents, scopeShrink, toCsv, toEpcis, toTemplateXlsx, toXlsx } from '@lotzero/export';
 import { searchRadar } from '@lotzero/radar';
 import { asnToEvents, parseX12 } from '@lotzero/x12';
 
@@ -37,7 +37,7 @@ export type TraceSummary = z.infer<typeof TraceSummary>;
 
 export const FdaSheetResult = z.object({
   tlc: z.string(),
-  format: z.enum(['csv', 'xlsx']),
+  format: z.enum(['csv', 'xlsx', 'fda-template']),
   rowCount: z.number().int().nonnegative(),
   generationMs: z.number().nonnegative(),
   fileName: z.string(),
@@ -137,8 +137,9 @@ export function createLotzeroServer(opts: LotzeroServerOpts): McpServer {
   server.registerTool(
     'export_fda_sheet',
     {
-      description: 'Generate the FDA FSMA 204 sortable spreadsheet (CSV or XLSX) for the full back-and-forward trace of a TLC. Returns row count, generation time, file name, a download URL when the web app is known, and the first 5 rows.',
-      inputSchema: { tlc: Tlc, format: z.enum(['csv', 'xlsx']) },
+      description:
+        "Generate the FDA FSMA 204 sortable spreadsheet for the full back-and-forward trace of a TLC: 'csv' or 'xlsx' (one sheet with a CTE column), or 'fda-template' (XLSX in FDA's illustrative template layout, one tab per CTE with FDA's column names). Returns row count, generation time, file name, a download URL when the web app is known, and the first 5 sortable rows.",
+      inputSchema: { tlc: Tlc, format: z.enum(['csv', 'xlsx', 'fda-template']) },
       outputSchema: FdaSheetResult,
       annotations: readOnly,
     },
@@ -149,10 +150,27 @@ export function createLotzeroServer(opts: LotzeroServerOpts): McpServer {
       if (!t.ok) return fail(t.error.message, { code: t.error.code });
       const rows = buildRows(t.value, g.dataset);
       const generatedAt = new Date().toISOString();
+      const scope = `Full back-and-forward trace of ${tlc}: ${t.value.lots.length} lots`;
+      if (format === 'fda-template') {
+        const sheets = buildTemplateSheets(t.value, g.dataset);
+        const r = await toTemplateXlsx(sheets, { tlc, direction: 'both', lotCount: t.value.lots.length, scope, generatedAt });
+        if (!r.ok) return fail(r.error.message, { code: r.error.code });
+        const link = url('/api/export/fda', { tlc, format });
+        return ok({
+          tlc,
+          format,
+          rowCount: sheets.reduce((n, s) => n + s.rows.length, 0),
+          generationMs: ms(t0),
+          fileName: `lotzero_fda-template_${safeName(tlc)}_${stamp(generatedAt)}.xlsx`,
+          byteLength: r.value.byteLength,
+          ...(link ? { url: link } : {}),
+          preview: rows.slice(0, 5),
+        } satisfies FdaSheetResult);
+      }
       const bytes =
         format === 'csv'
           ? new TextEncoder().encode(toCsv(rows))
-          : await toXlsx(rows, { tlc, generatedAt, rowCount: rows.length, scope: `Full back-and-forward trace of ${tlc}: ${t.value.lots.length} lots` });
+          : await toXlsx(rows, { tlc, generatedAt, rowCount: rows.length, scope });
       const generationMs = ms(t0);
       const link = url('/api/export/fda', { tlc, format });
       return ok({

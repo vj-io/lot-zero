@@ -3,6 +3,7 @@ import type { Dataset, EventLot } from '@lotzero/core';
 import { generateSeed, SCENARIO_TLC } from '@lotzero/seed';
 import { buildGraph, trace } from '@lotzero/trace';
 import { buildRows, COLUMNS, scopeEvents, toCsv, type FdaRow } from './index';
+import { selectLines } from './rows';
 import { ev, lb, sixCteDataset, sixCteTrace, T } from './test-fixtures';
 
 const EMPTY = Object.fromEntries(COLUMNS.map((c) => [c, ''])) as FdaRow;
@@ -272,5 +273,20 @@ describe('BFA fix: buildRows out-of-trace lines and new cells', () => {
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
     expect(csv).toContain(`'=1+1`);
     expect(csv).not.toMatch(/(^|,)"?=/m);
+  });
+});
+
+describe('selectLines (FXT-R2.1)', () => {
+  it('FXT-R2.1 / FX-R2.1: lists the lines buildRows lists, in its order, with the same summed quantities', () => {
+    const ds = sixCteDataset();
+    // a duplicate (TLC, role, unit) line on the ship event, so summing is exercised
+    const ship = ds.events.find((e) => e.id === 'e4');
+    if (ship) ship.lots.push(lb('PK-1', 50));
+    const lines = selectLines(sixCteTrace, ds);
+    const rows = buildRows(sixCteTrace, ds);
+    expect(lines.map((l) => [l.event.cteType, l.tlc, l.role, l.uom, String(l.quantity), l.event.eventTime])).toEqual(
+      rows.map((r) => [r.CTE, r['Traceability Lot Code'], r['Lot Role'], r['Unit of Measure'], r.Quantity, r['Event Date/Time']]),
+    );
+    expect(lines.find((l) => l.event.id === 'e4' && l.tlc === 'PK-1')?.quantity).toBe(1000);
   });
 });

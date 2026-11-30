@@ -1,7 +1,7 @@
 // Shared by the export routes (FX-8): download file name and response headers.
 
 /** `lotzero_<kind>_<TLC>_<yyyymmddThhmmssZ>.<ext>`; TLC characters unsafe in a header or file name become `_`. */
-export function fileName(kind: 'fda' | 'epcis', tlc: string, at: Date, ext: string): string {
+export function fileName(kind: 'fda' | 'fda-template' | 'epcis', tlc: string, at: Date, ext: string): string {
   const stamp = at.toISOString().replace(/\.\d+Z$/, 'Z').replace(/[-:]/g, '');
   return `lotzero_${kind}_${tlc.replace(/[^A-Za-z0-9._-]/g, '_')}_${stamp}.${ext}`;
 }

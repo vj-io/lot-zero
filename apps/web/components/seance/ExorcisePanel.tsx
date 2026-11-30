@@ -7,15 +7,19 @@ import { formatBytes, formatInt } from '@/lib/ui/format';
 import { getSession } from '@/lib/ui/session';
 import { Disclaimer, Term } from '../Marks';
 
-// Doom Clock + Exorcise (UI-R4, UI-7): the three exports run in parallel; counts and generation
-// times come from the X- headers; the clock freezes when all three have arrived. Downloads are
+// Doom Clock + Exorcise (UI-R4, UI-7, FXT-R9): the four exports run in parallel; counts and generation
+// times come from the X- headers; the clock freezes when all four have arrived. Downloads are
 // links the user clicks, never automatic.
 
 const KINDS: { kind: ExportKind; title: string; unit: string }[] = [
   { kind: 'csv', title: 'FDA sortable spreadsheet · CSV', unit: 'row' },
   { kind: 'xlsx', title: 'FDA sortable spreadsheet · XLSX', unit: 'row' },
+  { kind: 'fda-template', title: 'FDA template · one tab per CTE (XLSX)', unit: 'row' },
   { kind: 'epcis', title: 'EPCIS 2.0 · JSON-LD', unit: 'event' },
 ];
+
+/** Distinct link names, so the two XLSX downloads are told apart by screen readers too. */
+const DOWNLOAD_LABEL: Record<ExportKind, string> = { csv: 'CSV', xlsx: 'XLSX', 'fda-template': 'FDA template XLSX', epcis: 'JSON-LD' };
 
 type Run =
   | { status: 'idle' }
@@ -93,7 +97,7 @@ export function ExorcisePanel({ tlc, ready }: { tlc: string; ready: boolean }) {
             <Term themed="Exorcise" plain="Generate FDA export" />
           </button>
         )}
-        {run.status === 'busy' && <p className="text-sm text-muted">Generating the CSV, XLSX and EPCIS files…</p>}
+        {run.status === 'busy' && <p className="text-sm text-muted">Generating the CSV, XLSX, FDA template and EPCIS files…</p>}
         {!ready && run.status === 'idle' && <p className="text-sm text-muted">Available once the trace has loaded.</p>}
         {run.status === 'error' && (
           <div role="alert" className="rounded-md border border-danger p-3 text-sm">
@@ -135,7 +139,7 @@ export function ExorcisePanel({ tlc, ready }: { tlc: string; ready: boolean }) {
                     ))}
                   </p>
                   <a className="btn btn-secondary mt-2 w-full" href={url} download={file.fileName} data-export={file.kind}>
-                    Download {file.kind === 'epcis' ? 'JSON-LD' : file.kind.toUpperCase()}
+                    Download {DOWNLOAD_LABEL[file.kind]}
                   </a>
                 </li>
               );

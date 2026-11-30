@@ -107,7 +107,7 @@ export function getRadar(since?: string) {
 
 // ---- exports ----
 
-export type ExportKind = 'csv' | 'xlsx' | 'epcis';
+export type ExportKind = 'csv' | 'xlsx' | 'fda-template' | 'epcis';
 export interface ExportFile {
   kind: ExportKind;
   blob: Blob;
@@ -136,7 +136,7 @@ export async function exportFile(kind: ExportKind, tlc: string, session: Session
   if (!res.ok) return res;
   const r = res.value;
   const disposition = r.headers.get('content-disposition') ?? '';
-  const fileName = /filename="([^"]+)"/.exec(disposition)?.[1] ?? `lotzero_${kind}_${tlc}.${kind === 'epcis' ? 'jsonld' : kind}`;
+  const fileName = /filename="([^"]+)"/.exec(disposition)?.[1] ?? `lotzero_${kind}_${tlc}.${kind === 'epcis' ? 'jsonld' : kind === 'fda-template' ? 'xlsx' : kind}`;
   const blob = await r.blob();
   return ok({
     kind,

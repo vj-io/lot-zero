@@ -13,7 +13,7 @@ export interface ClockState {
   startedAt: number | null;
   frozenAt: number | null;
   now: number;
-  /** slowest X-Generation-Ms of the three export files, as reported by the server */
+  /** slowest X-Generation-Ms of the export files, as reported by the server */
   serverMs: number | undefined;
 }
 

@@ -178,6 +178,31 @@ describe('lotzero-mcp tools (in-memory client)', () => {
     }
   });
 
+  it('FXT-R8.1, FXT-R8.2, FXT-R8.3: export_fda_sheet format fda-template returns the template workbook with the sortable row count', async () => {
+    const engine = trace(g, SCENARIO_TLC, 'both');
+    if (!engine.ok) throw new Error('engine trace failed');
+    const expected = buildRows(engine.value, g.dataset);
+    const r = await client.callTool({ name: 'export_fda_sheet', arguments: { tlc: SCENARIO_TLC, format: 'fda-template' } });
+    expect(r.isError, text(r)).toBeFalsy();
+    const out = FdaSheetResult.parse(r.structuredContent);
+    expect(out.format).toBe('fda-template');
+    expect(out.rowCount).toBe(expected.length);
+    expect(out.preview).toEqual(expected.slice(0, 5));
+    expect(out.fileName).toMatch(new RegExp(`^lotzero_fda-template_${SCENARIO_TLC}_\\d{8}T\\d{6}Z\\.xlsx$`));
+    expect(out.url).toBe(`https://lotzero.test/api/export/fda?tlc=${SCENARIO_TLC}&format=fda-template`);
+    expect(out.byteLength).toBeGreaterThan(0);
+  });
+
+  it('FXT-R8.1, FXT-R8.4: export_fda_sheet lists fda-template, stays read-only and rejects other formats', async () => {
+    const { tools } = await client.listTools();
+    const tool = tools.find((t) => t.name === 'export_fda_sheet');
+    expect((tool?.inputSchema.properties?.format as { enum?: string[] } | undefined)?.enum).toEqual(['csv', 'xlsx', 'fda-template']);
+    expect(tool?.annotations?.readOnlyHint).toBe(true);
+    const bad = await client.callTool({ name: 'export_fda_sheet', arguments: { tlc: SCENARIO_TLC, format: 'pdf' } });
+    expect(bad.isError).toBe(true);
+    expect(text(bad)).toMatch(/Input validation error/);
+  });
+
   it('FX-10: export_epcis covers every event of the traced lots', async () => {
     const r = await client.callTool({ name: 'export_epcis', arguments: { tlc: SCENARIO_TLC } });
     expect(r.isError, text(r)).toBeFalsy();

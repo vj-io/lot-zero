@@ -1,19 +1,20 @@
 import { z } from 'zod';
 import { Tlc, type SessionData } from '@lotzero/core';
-import { buildRows, toCsv, toXlsx } from '@lotzero/export';
+import { buildRows, buildTemplateSheets, toCsv, toTemplateXlsx, toXlsx } from '@lotzero/export';
 import { trace } from '@lotzero/trace';
 import { loadDataset, WithSession } from '@/lib/server/dataset';
 import { jsonError, readJson } from '@/lib/server/http';
 import { rateLimit } from '@/lib/server/rate-limit';
 import { fileHeaders, fileName } from '../shared';
 
-// GET /api/export/fda?tlc=&format=csv|xlsx&from=&to= — seed only. POST { tlc, format, from?, to?, session? } —
-// seed merged with the session. FDA sortable spreadsheet of the full back-and-forward trace (FX-R1…FX-R5).
+// GET /api/export/fda?tlc=&format=csv|xlsx|fda-template&from=&to= — seed only. POST { tlc, format, from?, to?, session? } —
+// seed merged with the session. FDA sortable spreadsheet of the full back-and-forward trace (FX-R1…FX-R5), or the
+// FDA template workbook with one tab per CTE (FXT-R7).
 export const runtime = 'nodejs';
 
 const Params = z.object({
   tlc: Tlc,
-  format: z.enum(['csv', 'xlsx']).default('csv'),
+  format: z.enum(['csv', 'xlsx', 'fda-template']).default('csv'),
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
 });
@@ -28,9 +29,19 @@ async function run(p: Params, session?: SessionData): Promise<Response> {
   const t0 = performance.now();
   const t = trace(graph, p.tlc, 'both'); // the engine decides scope
   if (!t.ok) return jsonError(t.error.code === 'NOT_FOUND' ? 404 : 400, t.error.code, t.error.message);
-  const rows = buildRows(t.value, graph.dataset, { from: p.from, to: p.to });
   const at = new Date();
   const range = p.from || p.to ? `, events from ${p.from ?? 'the start'} to ${p.to ?? 'the end'}` : '';
+  const scope = `Full back-and-forward trace of ${p.tlc}: ${t.value.lots.length} lots${range}`;
+  const dates = { from: p.from, to: p.to };
+  if (p.format === 'fda-template') {
+    const sheets = buildTemplateSheets(t.value, graph.dataset, dates);
+    const rowCount = sheets.reduce((n, s) => n + s.rows.length, 0);
+    const r = await toTemplateXlsx(sheets, { tlc: p.tlc, direction: 'both', lotCount: t.value.lots.length, scope, generatedAt: at.toISOString() });
+    if (!r.ok) return jsonError(500, 'INTERNAL', r.error.message);
+    const ms = performance.now() - t0;
+    return new Response(r.value, { headers: fileHeaders(XLSX, fileName('fda-template', p.tlc, at, 'xlsx'), { 'X-Row-Count': rowCount }, ms) });
+  }
+  const rows = buildRows(t.value, graph.dataset, dates);
   const body =
     p.format === 'csv'
       ? toCsv(rows)
@@ -38,7 +49,7 @@ async function run(p: Params, session?: SessionData): Promise<Response> {
           tlc: p.tlc,
           generatedAt: at.toISOString(),
           rowCount: rows.length,
-          scope: `Full back-and-forward trace of ${p.tlc}: ${t.value.lots.length} lots${range}`,
+          scope,
           direction: 'both',
           lotCount: t.value.lots.length,
         });
@@ -53,7 +64,7 @@ export async function GET(req: Request): Promise<Response> {
   const limited = rateLimit(req, 'export', 30);
   if (limited) return limited;
   const q = Params.safeParse(Object.fromEntries(new URL(req.url).searchParams));
-  if (!q.success) return jsonError(400, 'BAD_REQUEST', 'Expected tlc, format csv|xlsx and optional from/to as YYYY-MM-DD', q.error.issues);
+  if (!q.success) return jsonError(400, 'BAD_REQUEST', 'Expected tlc, format csv|xlsx|fda-template and optional from/to as YYYY-MM-DD', q.error.issues);
   return run(q.data);
 }
 

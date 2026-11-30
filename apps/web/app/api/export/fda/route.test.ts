@@ -123,3 +123,40 @@ describe('POST /api/export/fda (FX-8, TE-R8)', () => {
     expect((await POST(new Request('http://test/api/export/fda', { method: 'POST', body: '{not json' }))).status).toBe(400);
   });
 });
+
+describe('format=fda-template (FXT-R7)', () => {
+  // own client IP: the tests above already spend most of the per-IP export budget
+  const H = { 'x-forwarded-for': '203.0.113.77' };
+  const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  const tpost = (body: unknown) => POST(new Request('http://test/api/export/fda', { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', ...H } }));
+  it('FXT-R7.1, FXT-R7.2, FXT-R10.5: GET returns the workbook; X-Row-Count equals the CSV count; timing header present', async () => {
+    const csv = await get(`tlc=${ROOT}&format=csv`, H);
+    const res = await get(`tlc=${ROOT}&format=fda-template`, H);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toBe(XLSX);
+    expect(res.headers.get('Content-Disposition')).toMatch(/^attachment; filename="lotzero_fda-template_TLC-ROM-0412_\d{8}T\d{6}Z\.xlsx"$/);
+    expect(rowCount(res)).toBe(rowCount(csv));
+    expect(Number(res.headers.get('X-Generation-Ms'))).toBeGreaterThanOrEqual(0);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    expect([bytes[0], bytes[1]]).toEqual([0x50, 0x4b]); // workbook contents: packages/export/src/template-xlsx.test.ts
+  });
+
+  it('FXT-R7.1, FXT-R7.3: POST merges the session (a downstream receipt adds one row); from/to restrict rows', async () => {
+    const before = await tpost({ tlc: ROOT, format: 'fda-template' });
+    const after = await tpost({ tlc: ROOT, format: 'fda-template', session: session([receipt('TLC-CSK-0931', 'loc-lantern-market-07')]) });
+    expect(after.status).toBe(200);
+    expect(rowCount(after)).toBe(rowCount(before) + 1);
+    const day = await get(`tlc=${ROOT}&format=fda-template&from=2026-11-25&to=2026-11-25`, H);
+    expect(rowCount(day)).toBe(rowCount(await get(`tlc=${ROOT}&format=csv&from=2026-11-25&to=2026-11-25`, H)));
+    expect(rowCount(day)).toBeLessThan(rowCount(before));
+  });
+
+  it('FXT-R7.4, FXT-R7.5: 400 for an unknown format, 404 for an unknown TLC', async () => {
+    const bad = await get(`tlc=${ROOT}&format=pdf`, H);
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toMatchObject({ error: { code: 'BAD_REQUEST', message: expect.stringContaining('fda-template') } });
+    const missing = await get('tlc=TLC-GDK-0999&format=fda-template', H);
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
+  });
+});

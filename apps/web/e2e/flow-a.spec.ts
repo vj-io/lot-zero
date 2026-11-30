@@ -15,7 +15,8 @@ async function checkCountsAgainstApi(page: Page) {
 async function checkExportCards(page: Page) {
   const files = page.getByRole('list', { name: 'Export files' });
   await expect(files).toBeVisible({ timeout: 60_000 });
-  await expect(files.getByRole('listitem')).toHaveCount(3);
+  await expect(files.getByRole('listitem')).toHaveCount(4);
+  await expect(files.getByRole('listitem').filter({ hasText: 'FDA template · one tab per CTE (XLSX)' })).toHaveCount(1);
   const res = await page.request.get(`/api/export/fda?tlc=${SCENARIO}&format=csv`);
   expect(res.ok()).toBe(true);
   const rows = Number(res.headers()['x-row-count']);
