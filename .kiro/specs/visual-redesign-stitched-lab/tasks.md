@@ -141,37 +141,37 @@ The design has no Correctness Properties section (UI restyle), so there are no p
   - _Requirements: VR-R20.1, VR-R20.5_
 
 - [ ] 10. Test session: update and add Playwright specs in `apps/web/e2e/**` (VR-R7.6, VR-R20.5)
-  - [ ] 10.1 Test session: update `apps/web/e2e/rescore-r2.spec.ts` for the Answer_Sentence (VR-R7.6, VR-R10.3)
+  - [x] 10.1 Test session: update `apps/web/e2e/rescore-r2.spec.ts` for the Answer_Sentence (VR-R7.6, VR-R10.3)
     - Replace the `xpath=..` plus `dt` assertion on `count-pounds` with a check that the sentence containing it reads "at stores in lot-level scope". Keep the API cross-check on the value.
     - Re-run the other specs named in design.md "Test hooks that must survive" and edit one only if it fails for a deliberate change.
     - _Requirements: VR-R7.6, VR-R10.3, VR-R20.3_
 
-  - [ ] 10.2 Test session: add `apps/web/e2e/restyle-answer.spec.ts` for answer sentence and stitch overlays (VR-R10.1, VR-R13.5)
+  - [x] 10.2 Test session: add `apps/web/e2e/restyle-answer.spec.ts` for answer sentence and stitch overlays (VR-R10.1, VR-R13.5)
     - Assert `count-lots`, `count-locations`, `count-stores` and `count-pounds` equal the API values from `apiCounts()`, and that the store total and DC count equal the `/api/network` node counts.
     - After `spreadDone(page)`, assert each affected edge has one `.suture-stitch` sibling and no not-reached edge has one.
     - _Requirements: VR-R10.1, VR-R10.2, VR-R10.3, VR-R13.5, VR-R13.6_
 
-  - [ ] 10.3 Test session: add `apps/web/e2e/restyle-landing.spec.ts` for the toe-tag and sutures (VR-R9.4, VR-R9.5, VR-R9.10)
+  - [x] 10.3 Test session: add `apps/web/e2e/restyle-landing.spec.ts` for the toe-tag and sutures (VR-R9.4, VR-R9.5, VR-R9.10)
     - Assert the Toe_Tag shows `TLC-ROM-0412`, `Romaine, whole head` and `Patient Zero`, and that there are three Sutures.
     - Under the reduced-motion project, assert the final state with `document.getAnimations().length === 0`.
     - _Requirements: VR-R9.4, VR-R9.5, VR-R9.10_
 
-  - [ ] 10.4 Test session: extend the Lights On checks in `apps/web/e2e/design-review.spec.ts` (VR-R8.3, VR-R8.4, VR-R8.5, VR-R5.5)
+  - [x] 10.4 Test session: extend the Lights On checks in `apps/web/e2e/design-review.spec.ts` (VR-R8.3, VR-R8.4, VR-R8.5, VR-R5.5)
     - Assert the accessible name stays "Lights On", `aria-pressed` toggles, the knob position differs between states, and the existing `": off"` / `": on"` assertions still pass.
     - Assert the landing CTA and header positions move by 1 px or less between themes at 1440, 1280, 768 and 375 px. Assert `Start the Séance` is hidden in Lights On.
     - _Requirements: VR-R8.3, VR-R8.4, VR-R8.5, VR-R8.6, VR-R5.5, VR-R6.5, VR-R6.6_
 
-  - [ ] 10.5 Test session: add `apps/web/e2e/restyle-fold.spec.ts` for the 1440x900 fold and Ghost Crew line (VR-R11.1, VR-R17.2)
+  - [x] 10.5 Test session: add `apps/web/e2e/restyle-fold.spec.ts` for the 1440x900 fold and Ghost Crew line (VR-R11.1, VR-R17.2)
     - At 1440x900 with the page at the top, assert the map, clock with export button, scope meter and table header row all end at or above y = 900.
     - After a Ghost Crew run, assert the demo-mode line is within 200 px vertically of the first draft and still contains "no model ran".
     - Assert the export status shows the headline and separate labelled timing lines.
     - _Requirements: VR-R11.1, VR-R11.2, VR-R16.2, VR-R17.1, VR-R17.2, VR-R17.5_
 
-  - [ ] 10.6 Test session: extend `apps/web/e2e/a11y.spec.ts` to cover the 404 page in both themes (VR-R2.5)
+  - [x] 10.6 Test session: extend `apps/web/e2e/a11y.spec.ts` to cover the 404 page in both themes (VR-R2.5)
     - Add the 404 route to `ROUTES` and confirm 0 serious or critical axe violations on `/`, `/seance`, `/seance/intake`, `/seance/radar`, `/kiro`, `/about` and 404, in Haunted and Lights On.
     - _Requirements: VR-R2.5, VR-R18.6_
 
-  - [ ] 10.7 Test session: add overflow checks in `apps/web/e2e/restyle-overflow.spec.ts` and keep `apps/web/e2e/kiro.spec.ts` green (VR-R19.1, VR-R19.2)
+  - [x] 10.7 Test session: add overflow checks in `apps/web/e2e/restyle-overflow.spec.ts` and keep `apps/web/e2e/kiro.spec.ts` green (VR-R19.1, VR-R19.2)
     - Assert `document.documentElement.scrollWidth <= innerWidth` on every page in scope at 1440, 1280, 768 and 375 px in both themes, including `/` at 375 px.
     - Confirm the `/kiro` spill check at 375 px returns an empty list without weakening it.
     - _Requirements: VR-R19.1, VR-R19.2, VR-R19.3, VR-R19.4, VR-R11.7_

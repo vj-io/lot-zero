@@ -363,17 +363,22 @@ test.describe('BFD-R7 links and labels', () => {
     await expect(crew).not.toContainText('no model key configured');
   });
 
-  test('BFD-R7 / UI-R6.1: the Lights On toggle keeps its name, shows its state in its text and sets aria-pressed', async ({ page }) => {
+  test('BFD-R7 / UI-R6.1: the Lights On toggle keeps its name, shows its state in its switch and sets aria-pressed', async ({ page }) => {
     await page.goto('/');
     const toggle = page.getByRole('button', { name: 'Lights On', exact: true });
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    // the state word is generated content after the label, so the button's text and its fixed name stay "Lights On"
-    const state = () => toggle.evaluate((el) => getComputedStyle(el, '::after').content);
+    // VR-R8: the state is the track-and-knob switch (no generated state word), so the button's text and its fixed name stay "Lights On"
+    const state = () => toggle.evaluate((el) => ({ after: getComputedStyle(el, '::after').content, knobX: Number(el.querySelector('.lights-knob')?.getAttribute('cx')), knobFill: el.querySelector('.lights-knob') ? getComputedStyle(el.querySelector('.lights-knob') as Element).fill : '' }));
     await expect(toggle).toHaveText('Lights On');
-    expect(await state()).toBe('": off"');
+    const off = await state();
+    expect(off.after).toBe('none');
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    expect(await state()).toBe('": on"');
+    await expect(toggle).toHaveText('Lights On');
+    const on = await state();
+    expect(on.after).toBe('none');
+    expect(on.knobX).toBeGreaterThan(off.knobX);
+    expect(on.knobFill).not.toBe(off.knobFill);
   });
 
   test('BFD-R7 / UI-R8: the MCP config copy button is named "Copy MCP config"', async ({ page }) => {
@@ -445,12 +450,28 @@ test.describe('BFD-R8 layout and polish', () => {
 
   test.describe('900 px', () => {
     test.use({ viewport: { width: 900, height: 1000 } });
-    test('BFD-R8 / UI-R8: cards in one sidebar row have equal height', async ({ page }) => {
+    test('VR-R11.5 / BFD-R8 / UI-R8: below 1024 px the Affected lots and Data gaps cards are stacked, aligned and as wide as the content column', async ({ page }) => {
       await page.goto('/seance');
       await traceLoaded(page);
       const lots = await page.getByRole('region', { name: 'Affected lots', exact: true }).boundingBox();
       const gaps = await page.getByRole('region', { name: 'Data gaps', exact: true }).boundingBox();
-      expect(Math.abs((lots?.height ?? 0) - (gaps?.height ?? 1))).toBeLessThanOrEqual(1);
+      const main = await page.locator('main').evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return { left: r.left + parseFloat(cs.paddingLeft), width: r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) };
+      });
+      expect(lots && gaps, 'both cards have a box').toBeTruthy();
+      const l = lots ?? { x: 0, y: 0, width: 0, height: 0 };
+      const g = gaps ?? { x: 0, y: 0, width: 0, height: 0 };
+      // stacked, no overlap
+      expect(g.y).toBeGreaterThanOrEqual(l.y + l.height - 1);
+      // same left edge and width
+      expect(Math.abs(g.x - l.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(g.width - l.width)).toBeLessThanOrEqual(1);
+      // each as wide as the main content column
+      expect(Math.abs(l.width - main.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(g.width - main.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(l.x - main.left)).toBeLessThanOrEqual(1);
     });
   });
 
