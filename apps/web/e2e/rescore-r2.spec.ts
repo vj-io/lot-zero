@@ -11,7 +11,8 @@ test('BFS-R2 / 2.4, 3.3: the scope tile says the pounds are at stores, and its v
   await page.goto('/seance');
   await traceLoaded(page);
   await expect(page.getByTestId('count-pounds')).toHaveText(/lb$/);
-  const tile = page.getByTestId('count-pounds').locator('xpath=..');
-  await expect(tile.locator('dt')).toHaveText('Pounds at stores in lot-level scope');
+  // VR-R10 / VR-R7.6: the Answer_Sentence replaced the tile; its sentence says the pounds are at stores in lot-level scope
+  const sentence = page.getByTestId('count-pounds').locator('xpath=..');
+  await expect(sentence).toContainText(/at stores in lot-level scope\.$/);
   expect((await page.getByTestId('count-pounds').textContent())?.trim()).toBe((await apiCounts(page.request, undefined, session)).pounds);
 });

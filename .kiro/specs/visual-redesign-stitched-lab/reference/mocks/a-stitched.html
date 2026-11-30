@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>LOT ZERO · Stitched Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&family=Atkinson+Hyperlegible+Mono:wght@400;600&display=block" rel="stylesheet" />
+<script src="common.js"></script>
+<style>
+/* Candidate A — "Stitched Lab": ops-desk structure + Apple HIG restraint + one Frankenstein signature (the suture). */
+:root, :root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1513;          /* night-lab green-black */
+  --surface: #161e1b;
+  --surface-2: #1d2723;
+  --hairline: #2b3833;
+  --control: #6f8279;     /* control borders, 3:1 on bg/surfaces */
+  --text: #e8eee9;
+  --muted: #a3b3ab;
+  --danger: #ff5a4f;      /* affected only */
+  --ok: #7cffb2;          /* healthy flow (ectoplasm, kept) */
+  --accent: #c9bbff;      /* galvanic violet: controls and focus */
+  --on-accent: #17102e;
+  --paper: #ece9e0;
+  --ink: #1b1d1a;
+  --ink-hit: #b42318;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f7f8f5;
+  --surface: #ffffff;
+  --surface-2: #eef1ec;
+  --hairline: #d5dbd5;
+  --control: #7b867f;
+  --text: #17201c;
+  --muted: #4c5953;
+  --danger: #b42318;
+  --ok: #0b7a4b;
+  --accent: #5a3fd6;
+  --on-accent: #ffffff;
+  --paper: #ffffff;
+  --ink: #17201c;
+  --ink-hit: #b42318;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { background: var(--bg); color: var(--text); font-family: "Atkinson Hyperlegible Next", system-ui, sans-serif; font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+.mono { font-family: "Atkinson Hyperlegible Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+section.screen { width: 1440px; height: 900px; overflow: hidden; position: relative; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* header */
+.top { height: 64px; display: flex; align-items: center; gap: 32px; padding: 0 32px; border-bottom: 1px solid var(--hairline); }
+.brand { font-weight: 800; font-size: 20px; letter-spacing: 0.04em; display: flex; align-items: center; gap: 10px; }
+.brand svg { color: var(--danger); }
+.nav { display: flex; gap: 4px; }
+.nav a { color: var(--text); text-decoration: none; padding: 10px 12px; min-height: 44px; display: inline-flex; align-items: center; border-radius: 6px; font-size: 15px; }
+.nav a[aria-current] { background: var(--surface-2); font-weight: 700; }
+.lights { margin-left: auto; }
+
+/* controls */
+.btn { min-height: 44px; display: inline-flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 8px 18px; border-radius: 6px; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
+.btn-primary { background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent); }
+.btn-secondary { background: transparent; color: var(--text); border: 1px solid var(--control); }
+.btn small { font-weight: 400; font-size: 13px; opacity: 0.85; }
+.link { color: var(--text); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
+.themed { color: var(--muted); font-weight: 400; }
+:root[data-theme="light"] .themed, :root[data-theme="light"] .btn small { display: none; } /* Lights On: plain terms only (haunted-ux rule 4) */
+
+/* ---------- hero ---------- */
+.hero { display: grid; grid-template-columns: 560px 1fr; gap: 48px; padding: 72px 96px 0; }
+.hero h1 { font-size: 64px; line-height: 1.03; font-weight: 800; letter-spacing: -0.015em; }
+.hero p.lede { margin-top: 24px; font-size: 20px; line-height: 1.55; max-width: 34em; }
+.hero .actions { margin-top: 36px; display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+.hero .btn-primary { padding: 12px 24px; font-size: 19px; }
+.hero .fine { margin-top: 56px; color: var(--muted); font-size: 14px; max-width: 30em; }
+.board { position: relative; width: 660px; height: 640px; }
+.card { position: absolute; background: var(--paper); color: var(--ink); border: 1px solid var(--hairline); border-radius: 4px; padding: 12px 14px; font-family: "Atkinson Hyperlegible Mono", monospace; font-size: 12.5px; line-height: 1.45; }
+.card .kind { display: flex; gap: 8px; align-items: center; font-family: "Atkinson Hyperlegible Next", sans-serif; font-weight: 700; font-size: 13px; margin-bottom: 6px; }
+.card .kind span { border: 1.5px solid var(--ink); border-radius: 3px; padding: 0 5px; font-family: "Atkinson Hyperlegible Mono", monospace; }
+.card b { color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--ink-hit); }
+.x12 { left: 0; top: 0; width: 380px; height: 168px; overflow: hidden; word-break: break-all; color: #3d413c; }
+:root[data-theme="light"] .x12 { color: #3d413c; }
+.fax { left: 24px; top: 196px; width: 372px; }
+.fx-row { display: grid; grid-template-columns: 130px 1fr; }
+.chat { left: 0; top: 452px; width: 380px; }
+.toetag { position: absolute; left: 448px; top: 214px; width: 212px; height: 196px; background: var(--paper); color: var(--ink); padding: 20px 18px 16px 52px;
+  clip-path: polygon(24px 0, 100% 0, 100% 100%, 24px 100%, 0 calc(100% - 24px), 0 24px); }
+.toetag .eyelet { position: absolute; left: 14px; top: 86px; width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--ink); background: var(--bg); }
+.toetag .code { font-family: "Atkinson Hyperlegible Mono", monospace; font-weight: 600; font-size: 24px; line-height: 1.15; }
+.toetag .prod { margin-top: 8px; font-size: 15px; }
+.toetag .zero { margin-top: 18px; display: inline-flex; gap: 6px; align-items: center; color: var(--ink-hit); font-weight: 800; font-size: 16px; }
+.sutures { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.suture { fill: none; stroke: var(--danger); stroke-width: 2; }
+.suture-x { fill: none; stroke: var(--danger); stroke-width: 10; stroke-dasharray: 2 10; }
+.caption { position: absolute; left: 0; top: 590px; width: 600px; color: var(--muted); font-size: 14px; }
+
+/* ---------- workspace ---------- */
+.ws { padding: 18px 32px 0; display: grid; grid-template-columns: 1fr 400px; gap: 14px 20px; }
+.titlebar { grid-column: 1 / -1; display: flex; align-items: flex-end; gap: 24px; }
+.titlebar h1 { font-size: 30px; line-height: 1.1; font-weight: 800; }
+.titlebar h1 .themed { font-size: 16px; margin-left: 10px; }
+.titlebar .lot { margin-top: 4px; font-size: 17px; }
+.titlebar .lot span.mono { font-weight: 600; }
+.picker { margin-left: auto; display: flex; gap: 8px; align-items: flex-end; }
+.field { min-height: 44px; width: 260px; padding: 10px 12px; background: var(--surface); color: var(--text); border: 1px solid var(--control); border-radius: 6px; font: inherit; }
+.picker label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.answer { grid-column: 1 / -1; font-size: 19px; line-height: 1.4; padding: 2px 0 4px; }
+.answer b { font-family: "Atkinson Hyperlegible Mono", monospace; font-weight: 600; font-size: 21px; }
+.answer b.hot { color: var(--danger); }
+.answer div { padding: 10px 18px; border-left: 1px solid var(--hairline); }
+.answer div:first-child { border-left: 0; }
+.answer dt { font-size: 13px; color: var(--muted); }
+.answer dd { font-family: "Atkinson Hyperlegible Mono", monospace; font-size: 24px; font-weight: 600; line-height: 1.2; }
+.panel { background: var(--surface); border: 1px solid var(--hairline); border-radius: 10px; padding: 14px 20px; }
+.panel h2 { font-size: 17px; font-weight: 700; }
+.panel h2 .themed { font-size: 14px; margin-left: 6px; }
+.mappanel { grid-row: span 2; padding-bottom: 8px; }
+.maphead { display: flex; align-items: baseline; gap: 20px; }
+.legend { margin-left: auto; display: flex; gap: 18px; font-size: 13px; color: var(--muted); }
+.legend svg { vertical-align: -2px; margin-right: 6px; }
+.map { margin-top: 18px; }
+.m-col { fill: var(--muted); font-size: 13px; font-weight: 700; }
+.m-edge { fill: none; stroke: var(--hairline); stroke-width: 1.5; }
+.m-edge-aff { fill: none; stroke: var(--danger); stroke-width: 2; }
+.m-stitch { fill: none; stroke: var(--danger); stroke-width: 10; stroke-dasharray: 2 11; }
+.m-elabel { fill: var(--muted); font-family: "Atkinson Hyperlegible Mono", monospace; font-size: 12px; paint-order: stroke; stroke: var(--surface); stroke-width: 5px; }
+.m-box { fill: var(--surface-2); stroke: var(--hairline); }
+.is-aff .m-box { stroke: var(--danger); stroke-width: 1.5; }
+.is-zero .m-box { stroke-width: 2.5; }
+.m-name { fill: var(--text); font-size: 14px; font-weight: 700; }
+.is-off .m-name { font-weight: 400; fill: var(--muted); }
+.m-sub { fill: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.is-group .m-name { font-weight: 700; }
+.m-ring { fill: none; stroke: var(--danger); stroke-width: 1.5; }
+.m-dot { fill: var(--danger); }
+.clockpanel .clock { color: var(--text); font-family: "Atkinson Hyperlegible Mono", monospace; font-size: 50px; font-weight: 600; line-height: 1; margin-top: 10px; letter-spacing: 0.01em; }
+.clockpanel p { font-size: 14px; color: var(--muted); margin-top: 8px; }
+.clockpanel .btn { width: 100%; margin-top: 14px; padding: 10px 18px; font-size: 17px; }
+.scope .big { font-family: "Atkinson Hyperlegible Mono", monospace; font-size: 36px; font-weight: 600; line-height: 1.1; margin-top: 6px; }
+.scope .big span { font-family: "Atkinson Hyperlegible Next", sans-serif; font-size: 16px; font-weight: 400; }
+.scope .note { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.bar { margin-top: 8px; font-size: 13px; }
+.bar p { display: flex; justify-content: space-between; }
+.track { height: 12px; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--hairline); margin-top: 4px; overflow: hidden; }
+.fill-sku { height: 100%; background: var(--control); }
+.fill-lot { height: 100%; background: var(--danger); }
+.tablepanel { grid-column: 1 / -1; padding: 0; overflow: hidden; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+caption { text-align: left; padding: 10px 20px; color: var(--muted); font-size: 14px; }
+caption .mono { color: var(--text); }
+thead th { background: var(--surface-2); text-align: left; font-weight: 700; padding: 0 12px; height: 44px; font-size: 14px; }
+thead th span { color: var(--muted); font-weight: 400; margin-left: 4px; }
+td, tbody th { padding: 8px 12px; border-top: 1px solid var(--hairline); text-align: left; }
+tbody th { font-weight: 700; }
+.t-type { color: var(--muted); }
+.t-lots { font-size: 13px; }
+.t-lb { text-align: right; }
+thead th.r { text-align: right; }
+.mark-aff { color: var(--danger); font-weight: 700; display: inline-flex; gap: 6px; align-items: center; }
+td .tag, .chip { display: inline-block; font-family: "Atkinson Hyperlegible Mono", monospace; font-size: 12px; padding: 1px 6px; border: 1px solid var(--hairline); border-radius: 4px; background: var(--surface-2); color: var(--text); }
+</style>
+</head>
+<body>
+<section class="screen" id="hero">
+  <header class="top">
+    <span class="brand"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="9" r="2.5" fill="currentColor"/></svg>LOT ZERO</span>
+    <nav class="nav" id="nav1"></nav>
+    <button class="btn btn-secondary lights" type="button">Lights On: off</button>
+  </header>
+  <div class="hero">
+    <div>
+      <h1>The FDA just called. You have 24 hours.</h1>
+      <p class="lede">LOT ZERO traces one contaminated lot from the farm to every store, using the ship notices, faxes, spreadsheets and chat messages you already have, and writes the FDA's 24-hour spreadsheet.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="#">Start the demo<small>Start the Séance</small></a>
+        <a class="link" href="#">How it works and where the numbers come from</a>
+      </div>
+      <p class="fine">Demonstration software with synthetic data. Not legal or regulatory advice.</p>
+    </div>
+    <div class="board">
+      <div class="card x12"><div class="kind"><span>X12 856</span>Advance ship notice ASN-HC-20261126-07</div><div id="x12"></div></div>
+      <div class="card fax"><div class="kind"><span>FAX</span>COLDHARBOUR COOLING</div><div id="faxrows"></div></div>
+      <div class="card chat"><div class="kind"><span>CHAT</span>Plant 1 line lead · batch card photo</div>Line 2 · 25 Nov 2026<br>IN <b>TLC-ROM-0412</b> romaine<br>OUT TLC-CSK-0931 · TLC-GDK-0644 · TLC-SRM-0277</div>
+      <svg class="sutures" viewBox="0 0 660 640" aria-hidden="true">
+        <path id="s1" d="M300,147 C420,150 400,300 474,311"/>
+        <path id="s2" d="M330,244 C400,250 410,305 474,311"/>
+        <path id="s3" d="M190,505 C380,505 410,330 474,311"/>
+      </svg>
+      <div class="toetag"><span class="eyelet"></span><div class="code">TLC-ROM-<br>0412</div><div class="prod">Romaine, whole head</div><div class="zero"><svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="6" r="2" fill="currentColor"/></svg>Patient Zero</div></div>
+      <p class="caption">An advance ship notice, a faxed cooling record and a batch-card photo, each in its own format, all lead to one romaine lot. Synthetic sample records.</p>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="work">
+  <header class="top">
+    <span class="brand"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="9" r="2.5" fill="currentColor"/></svg>LOT ZERO</span>
+    <nav class="nav" id="nav2"></nav>
+    <button class="btn btn-secondary lights" type="button">Lights On: off</button>
+  </header>
+  <main class="ws">
+    <div class="titlebar">
+      <div>
+        <h1>Lot trace<span class="themed">Possession</span></h1>
+        <p class="lot"><span class="mono">TLC-ROM-0412</span> · Romaine, whole head</p>
+      </div>
+      <form class="picker" onsubmit="return false">
+        <div><label for="lotf">Lot code (TLC) or product</label><input id="lotf" class="field mono" value="TLC-ROM-0412" /></div>
+        <button class="btn btn-secondary" type="button">Trace this lot</button>
+      </form>
+    </div>
+    <p class="answer">Reached <b>30</b> locations and <b class="hot">25</b> of 40 stores through 2 DCs. <b>7</b> affected lots. <b>2,544 lb</b> at stores in lot-level scope.</p>
+    <section class="panel mappanel" aria-label="Supply chain map">
+      <div class="maphead"><h2>Where the lot went</h2>
+        <span class="legend"><span><svg width="34" height="12" aria-hidden="true"><path d="M1 6 H33" stroke="var(--danger)" stroke-width="2"/><path d="M1 6 H33" stroke="var(--danger)" stroke-width="10" stroke-dasharray="2 9"/></svg>Affected</span><span><svg width="34" height="12" aria-hidden="true"><path d="M1 6 H33" stroke="var(--hairline)" stroke-width="2"/></svg>Not reached</span></span>
+      </div>
+      <div class="map" id="map"></div>
+    </section>
+    <section class="panel clockpanel" aria-labelledby="ct">
+      <h2 id="ct">FDA 24-hour deadline<span class="themed">Doom Clock</span></h2>
+      <p class="clock" role="timer" id="clock"></p>
+      <p>FDA request received. Records for <span class="mono" style="color:var(--text)">TLC-ROM-0412</span> are due before this reaches zero.</p>
+      <button class="btn btn-primary" type="button">Generate FDA export<small>Exorcise</small></button>
+    </section>
+    <section class="panel scope" aria-labelledby="st">
+      <h2 id="st">Scope shrink</h2>
+      <p class="big" id="pct"></p>
+      <p class="note" id="scopenote"></p>
+      <div class="bar"><p><span>SKU and date-range recall</span><span class="mono">76,704 lb · 40 stores</span></p><div class="track"><div class="fill-sku" style="width:100%"></div></div></div>
+      <div class="bar"><p><span>Lot-level recall</span><span class="mono">2,544 lb · 25 stores</span></p><div class="track"><div class="fill-lot" style="width:3.32%"></div></div></div>
+    </section>
+    <section class="panel tablepanel" aria-label="Affected locations table">
+      <table>
+        <caption>Locations reached by <span class="mono">TLC-ROM-0412</span>, the same data as the map. Sort by any column.</caption>
+        <thead><tr><th>Status<span>▲</span></th><th>Location<span>↕</span></th><th>Type<span>↕</span></th><th>Lots<span>↕</span></th><th class="r">Pounds received here<span>↕</span></th><th>Sources</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+  </main>
+</section>
+<script>
+for (const id of ['nav1', 'nav2']) document.getElementById(id).innerHTML = LZ.nav.map((n, i) => `<a href="#" ${id === 'nav2' && i === 0 ? 'aria-current="page"' : ''}>${n}</a>`).join('');
+if (document.documentElement.dataset.theme === 'light') document.querySelectorAll('.lights').forEach((b) => (b.textContent = 'Lights On: on'));
+document.getElementById('x12').innerHTML = EVIDENCE.x12;
+document.getElementById('faxrows').innerHTML = faxRows();
+document.querySelectorAll('.sutures path').forEach((p) => { const a = p.cloneNode(); a.removeAttribute('id'); a.setAttribute('class', 'suture-x'); p.setAttribute('class', 'suture'); p.after(a); });
+renderMap(document.getElementById('map'), { stitch: true, rx: 6, W: 936, nodeW: 164, edgeLabels: false });
+document.getElementById('clock').textContent = LZ.clock;
+document.getElementById('pct').innerHTML = `96.7% <span>less food recalled</span>`;
+document.getElementById('scopenote').textContent = LZ.scopeNote;
+renderRows(document.getElementById('rows'));
+</script>
+</body>
+</html>

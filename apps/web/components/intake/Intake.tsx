@@ -10,7 +10,7 @@ import { DEMO_EXTRACTION_LABEL, providerLabel } from '@/lib/ui/labels';
 import { lotToOpen } from '@/lib/ui/links';
 import { refMatchWarning } from '@/lib/ui/refcheck';
 import { appendDelta, ensureSession, getSession, hasRows, useSession } from '@/lib/ui/session';
-import { Abbr, Plate, SourceTag, Term, UncertainMark } from '../Marks';
+import { Abbr, SourceTag, Term, UncertainMark } from '../Marks';
 import { Ack997Draft } from './Ack997Draft';
 import { ChatIntake } from './ChatIntake';
 import { ReviewField } from './ReviewField';
@@ -80,7 +80,7 @@ function eventSummary(e: CanonicalEvent): string {
 
 function CardShell({ job, title, children, onDiscard }: { job: Job; title: string; children: ReactNode; onDiscard: () => void }) {
   return (
-    <section aria-label={`${title}: ${job.fileName}`} className="panel p-4 md:p-5">
+    <section aria-label={`${title}: ${job.fileName}`} className="panel">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="panel-title">{title}</h2>
@@ -472,9 +472,8 @@ export function Intake({
 
 
   return (
-    <main id="main" className="mx-auto max-w-[1100px] px-4 pb-16 pt-6 md:px-6">
-      <Plate>Plate III · The Séance Intake</Plate>
-      <h1 className="display mt-1 text-3xl font-semibold md:text-4xl">
+    <main id="main" className="mx-auto max-w-[1100px] px-4 pb-16 pt-5 md:px-8">
+      <h1 className="text-[30px] font-extrabold leading-[1.1]">
         <Term themed="Séance Intake" plain="Upload records" />
       </h1>
       <p className="mt-2 max-w-[66ch] text-muted">

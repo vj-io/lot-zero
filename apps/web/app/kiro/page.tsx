@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CopyBlock } from '@/components/CopyBlock';
-import { Disclaimer, Plate, Term } from '@/components/Marks';
+import { Disclaimer, Term } from '@/components/Marks';
 import { loadKiroEvidence, total, type Count } from '@/lib/server/kiro-evidence';
 
 export const metadata: Metadata = { title: 'Use with Kiro' };
@@ -95,9 +95,8 @@ export default function KiroPage() {
   // Sub-agent kinds that end in "failed" are calls that never ran (the spec-task runner's "child is not ready", an agent not found).
   const subagentFailures = ev.ok ? total(ev.value.subagentKinds.filter((k) => / failed$/.test(k.name))) : 0;
   return (
-    <main id="main" className="mx-auto max-w-[880px] px-4 pb-20 pt-10 md:px-6 md:pt-14">
-      <Plate>Plate VI · The Bindings</Plate>
-      <h1 className="brass mt-3 text-4xl font-semibold leading-tight md:text-5xl">Use LOT ZERO from Kiro</h1>
+    <main id="main" className="mx-auto max-w-[880px] px-4 pb-20 pt-10 md:px-8 md:pt-14">
+      <h1 className="brass text-[30px] font-extrabold leading-[1.1] md:text-[40px]">Use LOT ZERO from Kiro</h1>
       <p className="mt-6 max-w-[64ch] text-lg">
         A QA team that already works in Kiro can trace a TLC, list affected locations and draft the FDA sortable spreadsheet from chat, with nothing to build. The tools run on the hosted LOT ZERO engine over the synthetic demo chain.
       </p>

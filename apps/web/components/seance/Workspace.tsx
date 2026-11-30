@@ -10,13 +10,15 @@ import { buildDisplayGraph, groupId } from '@/lib/ui/graph';
 import { useApi, usePossession, useReducedMotion, useWide } from '@/lib/ui/hooks';
 import { getSession, resetSession, useSession } from '@/lib/ui/session';
 import { detailNeedsScroll, scrollBehavior } from '@/lib/ui/viewport';
-import { FORMAT_LABEL, LOW_CONFIDENCE, Plate, tagText, Term, type EdgeTag } from '../Marks';
+import { FORMAT_LABEL, LOW_CONFIDENCE, tagText, Term, type EdgeTag } from '../Marks';
 import type { MapFocus } from './SupplyMap';
+import { AnswerSentence } from './AnswerSentence';
 import { ExorcisePanel } from './ExorcisePanel';
 import { Guide } from './Guide';
+import { MapLegend } from './MapLegend';
 import { PullTable } from './PullTable';
 import { GhostCrewPanel } from '../crew/GhostCrewPanel';
-import { AffectedLots, AffectedTable, CountsStrip, DataGaps, edgeIdOfEvent, LotPicker, NodeDetail, ResetDemo, ScopeMeter, type LotOption } from './Panels';
+import { AffectedLots, AffectedTable, DataGaps, edgeIdOfEvent, LotPicker, NodeDetail, ResetDemo, ScopeMeter, type LotOption } from './Panels';
 
 const SupplyMap = dynamic(() => import('./SupplyMap'), { ssr: false, loading: () => <MapMessage>Loading the map…</MapMessage> });
 
@@ -206,17 +208,18 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
   const root = t?.lots.find((l) => l.side === 'root');
   const notFound = trace.status === 'error' && trace.error.code === 'NOT_FOUND';
 
-  const traceStatus = (
+  // loading, not-found and error states (plain words); the spread status lives in the map panel's header
+  const traceAlerts = (
     <div className="text-sm" aria-live="polite">
       {trace.status === 'loading' && (
         <p className="text-muted">
-          Tracing <span className="mono">{tlc}</span>…
+          Tracing <span className="mono lot-code">{tlc}</span>…
         </p>
       )}
       {notFound && (
         <div role="alert" data-testid="trace-not-found" className="rounded-md border border-hairline bg-surface p-3">
           <p>
-            No lot with the code <span className="mono">{tlc}</span> is in the demo records. Check the code, or choose a lot from the list.
+            No lot with the code <span className="mono lot-code">{tlc}</span> is in the demo records. Check the code, or choose a lot from the list.
           </p>
           {tlc !== scenarioTlc && (
             <button type="button" className="btn btn-secondary mt-2" onClick={() => pick(scenarioTlc)}>
@@ -233,64 +236,75 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
           </button>
         </div>
       )}
-      {t && graph && (
-        <p className="text-muted">
-          {animating ? (
-            <>
-              <Term themed="Possession spreading" plain="Marking affected locations" />: tier <span className="mono">{Math.max(1, step)}</span> of <span className="mono">{graph.steps}</span>
-            </>
-          ) : (
-            <>
-              {/* BFS-R7 / 2.18: this page's own trace request, timed on the server (the Ghost Crew Tracer makes its own call) */}
-              Page trace request: <span className="mono">{t.durationMs < 1000 ? Math.max(1, Math.round(t.durationMs)) : (t.durationMs / 1000).toFixed(2)}</span> {t.durationMs < 1000 ? 'ms' : 's'} on the server · all{' '}
-              <span className="mono">{graph.steps}</span> tiers marked
-              {t.truncated && ' · the trace hit its depth limit; some lots may be missing'}
-            </>
-          )}
-        </p>
-      )}
     </div>
   );
 
+  const spreadStatus =
+    t && graph ? (
+      <p className="m-0 text-[13px] text-muted" aria-live="polite">
+        {animating ? (
+          <>
+            <Term themed="Possession spreading" plain="Marking affected locations" />: tier <span className="mono">{Math.max(1, step)}</span> of <span className="mono">{graph.steps}</span>
+          </>
+        ) : (
+          <>
+            {/* BFS-R7 / 2.18: this page's own trace request, timed on the server (the Ghost Crew Tracer makes its own call) */}
+            Page trace request: <span className="mono">{t.durationMs < 1000 ? Math.max(1, Math.round(t.durationMs)) : (t.durationMs / 1000).toFixed(2)}</span> {t.durationMs < 1000 ? 'ms' : 's'} on the server · all{' '}
+            <span className="mono">{graph.steps}</span> tiers marked
+            {t.truncated && ' · the trace hit its depth limit; some lots may be missing'}
+          </>
+        )}
+      </p>
+    ) : null;
+
   const map = (
-    <div className={`panel relative overflow-hidden ${expanded.size ? 'h-[640px]' : 'h-[420px]'}`}>
-      {graph && graph.nodes.length > 0 ? (
-        <SupplyMap
-          graph={graph}
-          spreadKey={spreadKey ?? 'network'}
-          selectedId={selectedId}
-          animating={animating}
-          step={step}
-          onSelect={select}
-          onToggleGroup={toggleGroup}
-          edgeTags={edgeTags}
-          expandedCount={expanded.size}
-          focus={focus}
-          newEdges={fresh.edges}
-          newNodes={fresh.nodes}
-        />
-      ) : graph ? (
-        <MapMessage>There are no records to show. Reset the demo to reload the seed records.</MapMessage>
-      ) : network.status === 'error' && trace.status === 'error' ? (
-        <MapMessage>
-          <span>
-            The map could not load: {network.error.message}{' '}
-            <button type="button" className="btn btn-secondary ml-2" onClick={network.retry}>
-              Retry
-            </button>
-          </span>
-        </MapMessage>
-      ) : (
-        <MapMessage>Loading the supply chain…</MapMessage>
-      )}
-      <p className="sr-only">Map columns from left to right: farm, cooler, processor, distribution centre, store. The table lists the same locations.</p>
-    </div>
+    <section aria-label="Supply chain map" className="panel flex flex-col gap-3 pb-2 lg:h-full">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1">
+        <h2 className="panel-title">Where the lot went</h2>
+        <MapLegend />
+      </div>
+      {spreadStatus}
+      <div className="relative -mx-2 flex-1 overflow-hidden" style={{ minHeight: expanded.size ? 640 : 380 }}>
+        <div className="absolute inset-0">
+        {graph && graph.nodes.length > 0 ? (
+          <SupplyMap
+            graph={graph}
+            spreadKey={spreadKey ?? 'network'}
+            selectedId={selectedId}
+            animating={animating}
+            step={step}
+            onSelect={select}
+            onToggleGroup={toggleGroup}
+            edgeTags={edgeTags}
+            expandedCount={expanded.size}
+            focus={focus}
+            newEdges={fresh.edges}
+            newNodes={fresh.nodes}
+          />
+        ) : graph ? (
+          <MapMessage>There are no records to show. Reset the demo to reload the seed records.</MapMessage>
+        ) : network.status === 'error' && trace.status === 'error' ? (
+          <MapMessage>
+            <span>
+              The map could not load: {network.error.message}{' '}
+              <button type="button" className="btn btn-secondary ml-2" onClick={network.retry}>
+                Retry
+              </button>
+            </span>
+          </MapMessage>
+        ) : (
+          <MapMessage>Loading the supply chain…</MapMessage>
+        )}
+        </div>
+        <p className="sr-only">Map columns from left to right: farm, cooler, processor, distribution centre, store. The table lists the same locations.</p>
+      </div>
+    </section>
   );
 
   const table = t ? (
     <AffectedTable trace={t} edges={graphData?.edges ?? []} selectedId={selectedId} onSelect={select} />
   ) : (
-    <div className="panel p-4 text-sm text-muted">{trace.status === 'loading' ? 'The table appears when the trace has loaded.' : 'No trace to list.'}</div>
+    <div className="panel text-sm text-muted">{trace.status === 'loading' ? 'The table appears when the trace has loaded.' : 'No trace to list.'}</div>
   );
 
   const onTabKey = (e: KeyboardEvent<HTMLButtonElement>) => {
@@ -302,13 +316,12 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
 
   const heading = (
     <div>
-      <Plate>Plate II · The Possession</Plate>
-      <h1 className="display mt-1 text-3xl font-semibold md:text-4xl">
+      <h1 className="text-[30px] font-extrabold leading-[1.1]">
         <Term themed="Possession" plain="Lot trace" />
       </h1>
-      <p className="mt-1 text-lg">
-        <span className="mono">{tlc}</span>
-        {root && <span className="text-muted"> · {root.productName}</span>}
+      <p className="mt-1 text-[17px]">
+        <span className="mono lot-code font-semibold">{tlc}</span>
+        {root && <span> · {root.productName}</span>}
       </p>
     </div>
   );
@@ -316,62 +329,77 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
   // BFD-R4: a lot that does not exist gets one clear state, no clock and none of the panels that need a trace
   if (notFound) {
     return (
-      <main id="main" className="mx-auto max-w-[1440px] px-4 pb-16 pt-6 md:px-6">
+      <main id="main" className="mx-auto max-w-[1440px] px-4 pb-16 pt-5 md:px-8">
         <div className="flex max-w-3xl flex-col gap-4">
           {heading}
           <LotPicker tlc={tlc} options={options} candidates={candidates} onPick={pick} />
-          {traceStatus}
+          {traceAlerts}
           <ResetDemo onReset={onReset} />
         </div>
       </main>
     );
   }
 
+  const tabs = (
+    <div>
+      <div role="tablist" aria-label="Trace views" className="mb-3 flex gap-2">
+        {(['table', 'map'] as const).map((k) => (
+          <button
+            key={k}
+            id={`tab-${k}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === k}
+            aria-controls={`panel-${k}`}
+            tabIndex={tab === k ? 0 : -1}
+            className={`btn btn-secondary flex-1 ${tab === k ? 'tab-on' : ''}`}
+            onClick={() => setTab(k)}
+            onKeyDown={onTabKey}
+          >
+            {k === 'table' ? 'Table' : 'Map'}
+          </button>
+        ))}
+      </div>
+      <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        {tab === 'table' ? table : map}
+      </div>
+    </div>
+  );
+
+  // From 1024 px the grid is: title, answer, then map + (clock, scope), the table under both, then guide and the rest
+  // on the left with the detail panels on the right. Below 1024 px everything stacks, the clock first (VR-R11.5).
+  const area = { clock: 'lg:[grid-area:clock]', map: 'lg:[grid-area:map]', scope: 'lg:[grid-area:scope]', table: 'lg:[grid-area:table]', main: 'lg:[grid-area:main]', side: 'lg:[grid-area:side]' } as const;
   return (
-    <main id="main" className="mx-auto max-w-[1440px] px-4 pb-16 pt-6 md:px-6">
-      <div className="grid gap-6 lg:grid-cols-3 lg:grid-rows-[auto_1fr]">
-        {/* clock: top-right from 1024 px, first above that column on narrower screens */}
-        <div className="lg:col-start-3 lg:row-start-1">
+    <main id="main" className="mx-auto max-w-[1440px] px-4 pb-16 pt-4 md:px-8">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        {heading}
+        <LotPicker tlc={tlc} options={options} candidates={candidates} onPick={pick} />
+      </div>
+      <div className="mt-2">
+        <AnswerSentence trace={trace} scope={scope} network={network} />
+      </div>
+      {trace.status !== 'ok' && <div className="mt-3">{traceAlerts}</div>}
+
+      <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-x-5 xl:grid-cols-[minmax(0,1fr)_400px] lg:[grid-template-areas:'map_clock''map_scope''table_table''main_side']">
+        <div className={`min-w-0 ${area.clock}`}>
           <ExorcisePanel key={tlc} tlc={tlc} clockKey={clockKey} ready={trace.status === 'ok'} />
         </div>
 
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-          {heading}
-          <Guide />
-          <LotPicker tlc={tlc} options={options} candidates={candidates} onPick={pick} />
-          {traceStatus}
-          <CountsStrip trace={trace} scope={scope} />
+        <div className={`min-w-0 ${area.map}`}>{wide ? map : tabs}</div>
 
-          {wide ? (
-            <>
-              <section aria-label="Supply chain map">{map}</section>
-              <section aria-label="Affected locations table">{table}</section>
-            </>
-          ) : (
-            <div>
-              <div role="tablist" aria-label="Trace views" className="mb-3 flex gap-2">
-                {(['table', 'map'] as const).map((k) => (
-                  <button
-                    key={k}
-                    id={`tab-${k}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === k}
-                    aria-controls={`panel-${k}`}
-                    tabIndex={tab === k ? 0 : -1}
-                    className={`btn btn-secondary flex-1 ${tab === k ? 'tab-on' : ''}`}
-                    onClick={() => setTab(k)}
-                    onKeyDown={onTabKey}
-                  >
-                    {k === 'table' ? 'Table' : 'Map'}
-                  </button>
-                ))}
-              </div>
-              <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`}>
-                {tab === 'table' ? table : map}
-              </div>
-            </div>
-          )}
+        <div className={`min-w-0 ${area.scope}`}>
+          {/* BFS-R8: scope and hold lists wait for the trace; when it failed there is nothing to compare */}
+          {trace.status !== 'error' && <ScopeMeter scope={scope} skuNames={skuNames} />}
+        </div>
+
+        {wide && (
+          <section aria-label="Affected locations table" className={`min-w-0 ${area.table}`}>
+            {table}
+          </section>
+        )}
+
+        <div className={`flex min-w-0 flex-col gap-4 ${area.main}`}>
+          <Guide />
           {trace.status !== 'error' && (
             <section aria-labelledby="pull-title">
               <PullTable holds={holds} />
@@ -381,9 +409,7 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
           <GhostCrewPanel key={tlc} tlc={tlc} session={session} />
         </div>
 
-        <div className="flex min-w-0 flex-col gap-4 md:grid md:grid-cols-2 md:items-stretch lg:col-start-3 lg:row-start-2 lg:flex lg:items-stretch">
-          {/* BFS-R8: scope and hold lists wait for the trace; when it failed there is nothing to compare */}
-          {trace.status !== 'error' && <ScopeMeter scope={scope} skuNames={skuNames} />}
+        <div className={`flex min-w-0 flex-col gap-4 ${area.side}`}>
           <NodeDetail selectedId={selectedId} nodes={graphData?.nodes ?? []} edges={graphData?.edges ?? []} trace={t} sessionEvents={session?.events ?? []} onSelect={select} />
           {t && <AffectedLots trace={t} />}
           {t && <DataGaps trace={t} gaps={gaps} sessionEvents={session?.events ?? []} />}

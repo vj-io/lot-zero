@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError, type AgentName, type SessionData } from '@lotzero/core';
 import { AuditorOutput, HeraldDraft, ScribeOutput, TracerOutput } from '@/lib/crew/agents';
 import { freshRun, reduceRun, takeFrames, type AgentView, type Audit, type CrewRun } from '@/lib/crew/view';
@@ -9,6 +9,7 @@ import { formatInt, plural } from '@/lib/ui/format';
 import { crewModelLabel } from '@/lib/ui/labels';
 import { hasRows } from '@/lib/ui/session';
 import { Term } from '../Marks';
+import { TwoLineButton } from '../TwoLineButton';
 
 // Ghost Crew panel (GC-6): streams POST /api/crew/investigate and shows each agent's steps, tool calls (name, args,
 // ms, ok), the audit verdict, the Herald draft (never sent) and the model/template label exactly as the server sent it.
@@ -76,15 +77,15 @@ export function GhostCrewPanel({ tlc, session }: { tlc: string; session?: Sessio
 
   const busy = run.phase === 'running';
   return (
-    <section aria-labelledby="crew-title" className="panel p-4 md:p-5">
+    <section aria-labelledby="crew-title" className="panel">
       <h2 id="crew-title" className="panel-title">
         <Term themed="Ghost Crew" plain="Investigation agents" />
       </h2>
       <p className="mt-1 text-sm text-muted">
-        Four agents investigate <span className="mono text-text">{tlc}</span> with the same tools Kiro uses. The trace engine decides every lot and location; the agents copy, explain and check.
+        Four agents investigate <span className="mono lot-code text-text">{tlc}</span> with the same tools Kiro uses. The trace engine decides every lot and location; the agents copy, explain and check.
       </p>
-      <button type="button" className="btn btn-secondary mt-3 w-full text-base md:w-auto" onClick={() => void start()} disabled={busy || !tlc}>
-        {busy ? 'Investigating…' : <Term themed="Ghost Crew" plain="Run the investigation" />}
+      <button type="button" className="btn btn-secondary two-line-btn mt-3 w-full text-base md:w-auto" onClick={() => void start()} disabled={busy || !tlc}>
+        {busy ? <TwoLineButton plain="Investigating…" /> : <TwoLineButton plain="Run the investigation" themed="Ghost Crew" />}
       </button>
       {run.problem && (
         <p role="alert" className="mt-3 alert p-3 text-sm">
@@ -95,22 +96,29 @@ export function GhostCrewPanel({ tlc, session }: { tlc: string; session?: Sessio
       {run.phase !== 'idle' && (
         <div className="mt-4 grid gap-3 md:grid-cols-2">
           {AGENTS.map(({ name, job }) => (
-            <AgentCard key={name} name={name} job={job} view={run.agents[name]} tlc={tlc} session={session ?? null} />
+            <AgentCard key={name} name={name} job={job} view={run.agents[name]} tlc={tlc} session={session ?? null} written={run.model ? <WrittenBy model={run.model} /> : null} />
           ))}
         </div>
       )}
-      {run.model && (
-        <p className="mt-3 text-sm text-muted">
-          {run.model === crewModelLabel(run.model) ? (
-            <>
-              Narrative and draft written by: <span className="mono text-text">{run.model}</span>
-            </>
-          ) : (
-            crewModelLabel(run.model)
-          )}
-        </p>
-      )}
     </section>
+  );
+}
+
+/**
+ * Who wrote the narrative and the drafts: the model's name, or the demo-mode line ("a template wrote ... No model ran").
+ * Shown directly above the drafts it describes (VR-R17); the strings come from crewModelLabel unchanged.
+ */
+function WrittenBy({ model }: { model: string }) {
+  return (
+    <p className="mt-3 text-sm text-muted">
+      {model === crewModelLabel(model) ? (
+        <>
+          Narrative and draft written by: <span className="mono text-text">{model}</span>
+        </>
+      ) : (
+        crewModelLabel(model)
+      )}
+    </p>
   );
 }
 
@@ -167,7 +175,7 @@ const STATUS: Record<AgentView['status'], { text: string; className: string }> =
   failed: { text: '✕ Failed', className: 'mark-warn' },
 };
 
-function AgentCard({ name, job, view, tlc, session }: { name: AgentName; job: string; view: AgentView; tlc: string; session: SessionData | null }) {
+function AgentCard({ name, job, view, tlc, session, written }: { name: AgentName; job: string; view: AgentView; tlc: string; session: SessionData | null; written: ReactNode }) {
   const id = `crew-${name.toLowerCase()}`;
   const st = STATUS[view.status];
   return (
@@ -198,7 +206,12 @@ function AgentCard({ name, job, view, tlc, session }: { name: AgentName; job: st
       </ol>
       {name === 'Tracer' && <TracerBody view={view} />}
       {name === 'Scribe' && <ScribeBody view={view} tlc={tlc} session={session} />}
-      {name === 'Herald' && <HeraldBody view={view} />}
+      {name === 'Herald' && (
+        <>
+          {written}
+          <HeraldBody view={view} />
+        </>
+      )}
       {name === 'Auditor' && <AuditorBody view={view} />}
     </section>
   );

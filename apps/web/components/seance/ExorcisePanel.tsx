@@ -6,6 +6,7 @@ import { elapsedMs, filesGenerated, formatDuration, formatRemaining, freezeClock
 import { formatBytes, formatInt } from '@/lib/ui/format';
 import { getSession } from '@/lib/ui/session';
 import { Disclaimer, Term } from '../Marks';
+import { TwoLineButton } from '../TwoLineButton';
 
 // Doom Clock + Exorcise (UI-R4, UI-7, FXT-R9): the six exports run in parallel; counts and generation
 // times come from the X- headers; the clock freezes when all six have arrived. Downloads are
@@ -68,27 +69,24 @@ export function ExorcisePanel({ tlc, clockKey, ready }: { tlc: string; clockKey:
   const frozen = clock.phase === 'frozen';
   const done: ClockFile[] = frozen ? clock.files : [];
   return (
-    <section aria-labelledby="clock-title" className="panel p-4 md:p-5">
-      <h2 id="clock-title" className="text-sm font-medium text-muted">
+    <section aria-labelledby="clock-title" className="panel">
+      <h2 id="clock-title" className="panel-title">
         <Term themed="Doom Clock" plain="FDA 24-hour deadline" />
       </h2>
-      <p className="clock mt-2 text-[2.75rem] md:text-[3.25rem]" data-phase={clock.phase} role="timer" aria-label={`Time left on the 24-hour FDA request: ${formatRemaining(clock)}`}>
+      <p className="clock mt-2" data-phase={clock.phase} role="timer" aria-label={`Time left on the 24-hour FDA request: ${formatRemaining(clock)}`}>
         {formatRemaining(clock)}
       </p>
-      <div className="mt-2 min-h-12 text-sm" aria-live="polite">
+      <div className="mt-1.5 min-h-10 text-sm" aria-live="polite">
         {clock.phase === 'idle' && <p className="text-muted">The countdown starts when the FDA request arrives.</p>}
         {clock.phase === 'running' && (
           <p className="text-muted">
-            FDA request received. Records for <span className="mono text-text">{tlc}</span> are due before this reaches zero.
+            FDA request received. Records for <span className="mono lot-code text-text">{tlc}</span> are due before this reaches zero.
           </p>
         )}
         {frozen && (
           <>
-            {/* BFS-R4: the headline is the server's generation time; the reader's time comes second, labelled */}
+            {/* BFS-R4: the headline is the server's generation time; each other timing is its own labelled line (VR-R16) */}
             <p className="text-base">
-              <span className="themed-only">
-                <span className="whitespace-nowrap">Exorcised ·</span>{' '}
-              </span>
               <span data-testid="export-headline">
                 {filesGenerated(clock.files.length)}
                 {clock.serverMs !== undefined && (
@@ -98,25 +96,36 @@ export function ExorcisePanel({ tlc, clockKey, ready }: { tlc: string; clockKey:
                   </>
                 )}
               </span>
+              <span className="themed-only themed-sub">
+                {' '}
+                <span className="whitespace-nowrap">· Exorcised</span>
+              </span>
             </p>
-            <p className="text-muted">
-              {clock.serverMs !== undefined ? 'On the server, for the slowest of the files, which are made in parallel. ' : 'The server did not report its generation time. '}
-              Since the FDA request arrived: <span className="mono">{formatDuration(elapsedMs(clock))}</span>.
+            {clock.serverMs !== undefined ? (
+              <p className="text-muted">On the server, for the slowest of the files, which are made in parallel.</p>
+            ) : (
+              <p className="text-muted">The server did not report its generation time.</p>
+            )}
+            <dl className="mt-1 text-muted">
+              <div className="flex flex-wrap justify-between gap-x-3">
+                <dt>Since the FDA request arrived</dt>
+                <dd className="mono text-text">{formatDuration(elapsedMs(clock))}</dd>
+              </div>
               {clock.exportMs !== undefined && (
-                <>
-                  {' '}
-                  From your click to the last file: <span className="mono">{formatDuration(clock.exportMs)}</span>.
-                </>
+                <div className="flex flex-wrap justify-between gap-x-3">
+                  <dt>From your click to the last file</dt>
+                  <dd className="mono text-text">{formatDuration(clock.exportMs)}</dd>
+                </div>
               )}
-            </p>
+            </dl>
           </>
         )}
       </div>
 
-      <div className="mt-4 flex flex-col gap-2">
+      <div className="mt-2 flex flex-col gap-2">
         {!frozen && (
-          <button type="button" className="btn btn-primary w-full text-base" onClick={() => void exorcise()} disabled={!ready || run.status === 'busy'}>
-            <Term themed="Exorcise" plain="Generate FDA export" />
+          <button type="button" className="btn btn-primary two-line-btn w-full justify-start text-[17px]" onClick={() => void exorcise()} disabled={!ready || run.status === 'busy'}>
+            <TwoLineButton plain="Generate FDA export" themed="Exorcise" />
           </button>
         )}
         {run.status === 'busy' && <p className="text-sm text-muted">Generating the CSV, XLSX, FDA template, EPCIS and hold list files…</p>}
@@ -176,7 +185,7 @@ export function ExorcisePanel({ tlc, clockKey, ready }: { tlc: string; clockKey:
           </button>
         )}
       </div>
-      <Disclaimer className="mt-4" />
+      <Disclaimer className="mt-2 !text-[13px] !leading-snug" />
     </section>
   );
 }

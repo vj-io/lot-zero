@@ -1,4 +1,5 @@
 import type { MapEdge, MapNode, SourceFormat } from '@lotzero/core';
+import { computeRanks } from './spread';
 
 // Map view model (UI-R2.1, UI-R2.2): stores collapse into one group per DC, columns by tier left to
 // right, rows ordered by the mean row of each node's upstream neighbours to cut edge crossings.
@@ -153,13 +154,15 @@ export function buildDisplayGraph(mapNodes: MapNode[], mapEdges: MapEdge[], expa
 
   // spread ranks: one step per tier that holds a marked node
   const nodes = columns.flat();
-  const markedTiers = [...new Set(nodes.filter((n) => n.state !== 'neutral').map((n) => n.tier))].sort((a, b) => a - b);
-  const rankOf = new Map(markedTiers.map((t, i) => [t, i]));
-  for (const n of nodes) if (n.state !== 'neutral') n.rank = rankOf.get(n.tier) ?? -1;
   const tierOf = new Map(nodes.map((n) => [n.id, n.tier]));
-  for (const e of edges) if (e.state !== 'neutral') e.rank = rankOf.get(tierOf.get(e.target) ?? -1) ?? -1;
+  const ranks = computeRanks(
+    nodes,
+    edges.map((e) => ({ id: e.id, targetTier: tierOf.get(e.target) ?? -1, state: e.state })),
+  );
+  for (const n of nodes) n.rank = ranks.nodeRanks.get(n.id) ?? -1;
+  for (const e of edges) e.rank = ranks.edgeRanks.get(e.id) ?? -1;
 
-  return { nodes, edges, steps: markedTiers.length };
+  return { nodes, edges, steps: ranks.steps };
 }
 
 export interface GroupView {

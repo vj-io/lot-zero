@@ -107,8 +107,9 @@ for (const theme of ['haunted', 'lights'] as const) {
     await page.goto('/kiro');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(page.getByTestId('kiro-sessions')).toBeVisible();
-    if (theme === 'lights') await expect(page.getByText('Summon ·')).toBeHidden();
-    else await expect(page.getByText('Summon ·')).toBeVisible();
+    // VR-R7: plain term first, the themed term after it as a subtitle ("Install … in Kiro · Summon")
+    if (theme === 'lights') await expect(page.getByText('· Summon')).toBeHidden();
+    else await expect(page.getByText('· Summon')).toBeVisible();
     await settle(page);
     const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     expect(result.passes.length).toBeGreaterThan(0);

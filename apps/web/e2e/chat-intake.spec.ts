@@ -122,7 +122,7 @@ for (const theme of ['haunted', 'lights'] as const) {
     const region = await open(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await send(region);
-    await expect(region.getByRole('heading', { name: theme === 'lights' ? 'Chat intake' : 'Spirit Line · Chat intake' })).toBeVisible();
+    await expect(region.getByRole('heading', { name: theme === 'lights' ? 'Chat intake' : 'Chat intake · Spirit Line' })).toBeVisible();
     await settle(page);
     const result = await new AxeBuilder({ page }).include('#chat-title').include('section[aria-labelledby="chat-title"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     expect(result.passes.length).toBeGreaterThan(0);

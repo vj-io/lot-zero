@@ -14,7 +14,7 @@ export function Guide() {
     <nav aria-label="Next steps">
       <ol className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {steps.map((s, i) => (
-          <li key={s.href} className="rounded-md border border-hairline bg-surface">
+          <li key={s.href} className="rounded-lg border border-hairline bg-surface">
             <a href={s.href} className="flex min-h-11 flex-col px-3 py-2 text-sm no-underline hover:bg-surface-2">
               <span className="font-semibold">
                 <span className="mono text-muted">{i + 1}. </span>

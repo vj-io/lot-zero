@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Disclaimer, Plate } from '@/components/Marks';
+import { Disclaimer } from '@/components/Marks';
 
 export const metadata: Metadata = { title: 'About' };
 
@@ -28,9 +28,8 @@ const STEPS = [
 
 export default function About() {
   return (
-    <main id="main" className="mx-auto max-w-[880px] px-4 pb-20 pt-10 md:px-6 md:pt-14">
-      <Plate>Plate IV · The Method</Plate>
-      <h1 className="brass mt-3 text-4xl font-semibold leading-tight md:text-5xl">How LOT ZERO works</h1>
+    <main id="main" className="mx-auto max-w-[880px] px-4 pb-20 pt-10 md:px-8 md:pt-14">
+      <h1 className="brass text-[30px] font-extrabold leading-[1.1] md:text-[40px]">How LOT ZERO works</h1>
       <p className="mt-6 max-w-[64ch] text-lg">
         When a lot of food makes people sick, the records that say where it went arrive as EDI files, faxes, spreadsheets and chat photos. LOT ZERO reads them, joins them into one traceability graph, finds every place the lot reached and writes the file the FDA asks for.
       </p>

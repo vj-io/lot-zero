@@ -79,20 +79,23 @@ const TYPE_LABEL: Record<string, string> = { farm: 'Farm', cooler: 'Cooler', pac
 function StateOutline({ d }: { d: DisplayNode }) {
   const ctx = useMapCtx();
   if (d.state === 'neutral') return null;
-  const size = { ...NODE_DELAY, width: 'calc(100% - 2px)', height: 'calc(100% - 2px)' };
+  // Patient Zero (the root lot's own location) gets the heavier 2.5 px ring (VR-R13.3)
+  const zero = d.state === 'affected' && d.node?.side === 'root';
+  const w = zero ? 2.5 : 1.5;
+  const size = { ...NODE_DELAY, width: `calc(100% - ${w}px)`, height: `calc(100% - ${w}px)` };
   return (
-    <svg className="pointer-events-none absolute -inset-[3px] h-[calc(100%+6px)] w-[calc(100%+6px)] overflow-visible" aria-hidden="true">
-      {d.state === 'affected' && <rect className={`node-ring ${spreadClass(ctx, d.rank, 'spread-ring')}`} x="1" y="1" rx="6" style={size} pathLength={1} />}
-      {d.state === 'source' && <rect className={`node-outline-source ${spreadClass(ctx, d.rank, 'spread-cut')}`} x="1" y="1" rx="6" style={size} />}
+    <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
+      {d.state === 'affected' && <rect className={`node-ring ${zero ? 'node-ring-zero' : ''} ${spreadClass(ctx, d.rank, 'spread-ring')}`} x={w / 2} y={w / 2} rx="6" style={size} pathLength={1} />}
+      {d.state === 'source' && <rect className={`node-outline-source ${spreadClass(ctx, d.rank, 'spread-cut')}`} x="0.75" y="0.75" rx="6" style={{ ...NODE_DELAY, width: 'calc(100% - 1.5px)', height: 'calc(100% - 1.5px)' }} />}
     </svg>
   );
 }
 
 function StatusLine({ d }: { d: DisplayNode }) {
   const ctx = useMapCtx();
-  if (d.state === 'neutral') return null;
+  if (d.state === 'neutral') return d.kind === 'location' ? <span className="text-[13px] text-muted">Not reached</span> : null;
   return (
-    <span className={`inline-flex items-center gap-1 text-[14px] ${d.state === 'affected' ? 'mark-affected' : 'mark-source'} ${spreadClass(ctx, d.rank, 'spread-cut')}`} style={NODE_DELAY}>
+    <span className={`inline-flex items-center gap-1 text-[13px] ${d.state === 'affected' ? 'mark-affected' : 'mark-source'} ${spreadClass(ctx, d.rank, 'spread-cut')}`} style={NODE_DELAY}>
       <svg aria-hidden="true" width="11" height="11" viewBox="0 0 12 12">
         {d.state === 'affected' ? (
           <>
@@ -132,18 +135,18 @@ function LocationNode({ data }: NodeProps<LocationNodeT>) {
         aria-pressed={selected}
         onClick={() => onSelect(n.id)}
       >
-        {!isStore && <span className="block text-[14px] text-muted">{TYPE_LABEL[n.type]}{n.city ? ` · ${n.city}` : ''}</span>}
-        <span className={`block font-semibold leading-snug ${isStore ? 'text-[15px]' : 'text-base'}`}>{n.name}</span>
+        {!isStore && <span className="block text-[13px] text-muted">{TYPE_LABEL[n.type]}{n.city ? ` · ${n.city}` : ''}</span>}
+        <span className="block text-[14px] font-bold leading-snug">{n.name}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-2">
           <StatusLine d={d} />
           {d.state !== 'neutral' && !isStore && n.quantityLb > 0 && (
-            <span className={`mono text-[14px] text-muted ${spreadClass(ctx, d.rank, 'spread-cut')}`} style={NODE_DELAY}>
+            <span className={`mono text-[13px] text-muted ${spreadClass(ctx, d.rank, 'spread-cut')}`} style={NODE_DELAY}>
               {n.type === 'dc' ? `${locationPounds(n)} received here` : locationPounds(n)}
             </span>
           )}
         </span>
         {d.state !== 'neutral' && !isStore && outExceedsIn(n) && (
-          <span className={`block text-[14px] text-muted ${spreadClass(ctx, d.rank, 'spread-cut')}`} style={NODE_DELAY}>
+          <span className={`block text-[13px] text-muted ${spreadClass(ctx, d.rank, 'spread-cut')}`} style={NODE_DELAY}>
             Kits include other ingredients
           </span>
         )}
@@ -168,8 +171,8 @@ function StoreGroupNode({ data }: NodeProps<GroupNodeT>) {
       <StateOutline d={d} />
       <Handle type="target" position={Position.Left} isConnectable={false} />
       <button type="button" className="nodrag block w-full px-3 pb-1 pt-2 text-left" aria-pressed={selected} onClick={() => onSelect(d.id)}>
-        <span className="block text-[14px] text-muted">Stores · {g.dcName}</span>
-        <span className="block text-base font-semibold">
+        <span className="block text-[13px] text-muted">Stores · {g.dcName}</span>
+        <span className="block text-[14px] font-bold">
           <span className="mono">{g.affected}</span> affected <span className="font-normal text-muted">/ {g.total}</span>
         </span>
         <span className="mt-0.5 block">
@@ -202,10 +205,13 @@ function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targ
   const cls = d.state === 'affected' ? 'edge-affected' : d.state === 'source' ? 'edge-source' : 'edge-flow';
   const draw = d.state === 'affected' && !uncertain;
   const anim = spreadClass(ctx, d.rank, draw ? 'spread-draw' : 'spread-cut');
+  // the stitch overlay rides on the same step counter as the line: it cuts in just behind the line draws (VR-R13.5, VR-R14)
+  const stitchAnim = spreadClass(ctx, d.rank, 'spread-cut');
   return (
     <g data-edge={id}>
       <path d={path} fill="none" stroke="transparent" strokeWidth={hitW} data-edge-hit="" />
       <path d={path} className={`${cls} ${uncertain ? 'edge-uncertain' : ''} ${anim}`} pathLength={draw ? 1 : undefined} />
+      {draw && <path d={path} className={`suture-stitch ${stitchAnim}`} style={NODE_DELAY} aria-hidden="true" />}
     </g>
   );
 }

@@ -1,13 +1,12 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { Bodoni_Moda, IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google';
+import { Atkinson_Hyperlegible_Mono, Atkinson_Hyperlegible_Next } from 'next/font/google';
 import { SiteHeader } from '@/components/SiteHeader';
 import { THEME_SCRIPT } from '@/lib/ui/theme';
 import './globals.css';
 
-const bodoni = Bodoni_Moda({ subsets: ['latin'], display: 'swap', variable: '--font-bodoni', weight: ['500', '600', '700'] });
-const plexSans = IBM_Plex_Sans({ subsets: ['latin'], display: 'swap', variable: '--font-plex-sans', weight: ['400', '500', '600'] });
-const plexMono = IBM_Plex_Mono({ subsets: ['latin'], display: 'swap', variable: '--font-plex-mono', weight: ['400', '500', '600'] });
+const sans = Atkinson_Hyperlegible_Next({ subsets: ['latin'], display: 'swap', variable: '--font-ahln', weight: ['400', '700', '800'] });
+const mono = Atkinson_Hyperlegible_Mono({ subsets: ['latin'], display: 'swap', variable: '--font-ahlm', weight: ['400', '600'] });
 
 export const metadata: Metadata = {
   title: { default: 'LOT ZERO', template: '%s · LOT ZERO' },
@@ -16,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-theme="haunted" suppressHydrationWarning className={`${bodoni.variable} ${plexSans.variable} ${plexMono.variable}`}>
+    <html lang="en" data-theme="haunted" suppressHydrationWarning className={`${sans.variable} ${mono.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

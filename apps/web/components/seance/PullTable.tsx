@@ -53,7 +53,7 @@ export function PullTable({ holds }: { holds: Load<HoldListsResponse> & { retry:
       </div>
     );
   return (
-    <div className="panel p-4 md:p-5">
+    <div className="panel">
       <Heading />
       {/* tabIndex lets keyboard users scroll the table sideways on a narrow screen (axe scrollable-region-focusable, RA-R8.2) */}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}

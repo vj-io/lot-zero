@@ -5,22 +5,23 @@ import { GLOSSARY, type GlossaryKey } from '@/lib/ui/glossary';
 // Small shared marks: themed/plain terms, plate labels, status marks and source tags.
 
 /**
- * Themed term beside its plain term (UI-R6.3). Lights On hides the themed half.
+ * Plain term first, the themed term after it as a quiet subtitle (VR-R7). Lights On hides the themed half.
  * `wrap` lets a long plain term (a section heading) break across lines at narrow widths.
  */
 export function Term({ themed, plain, wrap = false }: { themed: string; plain: string; wrap?: boolean }) {
   return (
     <>
-      {/* the space sits outside the no-wrap span so a line can break between the two terms */}
-      <span className="themed-only">
-        <span className="whitespace-nowrap">{themed} ·</span>{' '}
-      </span>
       <span className={wrap ? undefined : 'whitespace-nowrap'}>{plain}</span>
+      {/* the space sits outside the no-wrap span so a line can break between the two terms */}
+      <span className="themed-only themed-sub">
+        {' '}
+        <span className="whitespace-nowrap">· {themed}</span>
+      </span>
     </>
   );
 }
 
-/** Copperplate plate label, haunted theme only (decorative: hidden from assistive tech). */
+/** Retired decoration kept for compatibility: no page renders a plate label any more (VR-R5.2). */
 export function Plate({ children }: { children: string }) {
   return (
     <p className="plate-label themed-only" aria-hidden="true">
@@ -43,8 +44,8 @@ export function Disclaimer({ className = '' }: { className?: string }) {
 /** Affected: colour + icon + word, never colour alone (UI-R2.3). */
 export function AffectedMark({ label = 'Affected' }: { label?: string }) {
   return (
-    <span className="mark-affected inline-flex items-center gap-1">
-      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" className="shrink-0">
+    <span className="mark-affected inline-flex items-center gap-1.5">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 12 12" className="shrink-0">
         <circle cx="6" cy="6" r="5" fill="none" stroke="currentColor" strokeWidth="1.5" />
         <circle cx="6" cy="6" r="2" fill="currentColor" />
       </svg>

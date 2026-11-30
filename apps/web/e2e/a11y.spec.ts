@@ -20,6 +20,8 @@ const ROUTES: { path: string; ready: (page: Page) => Promise<void> }[] = [
     ready: (p) => expect(p.getByTestId('radar-source').or(p.getByRole('main').getByRole('alert'))).toBeVisible({ timeout: 45_000 }),
   },
   { path: '/about', ready: (p) => expect(p.getByRole('heading', { level: 1 })).toBeVisible() },
+  { path: '/kiro', ready: (p) => expect(p.getByTestId('kiro-sessions')).toBeVisible() },
+  { path: '/no-such-page', ready: (p) => expect(p.getByRole('heading', { name: 'This page does not exist' })).toBeVisible() },
 ];
 
 async function scan(page: Page) {

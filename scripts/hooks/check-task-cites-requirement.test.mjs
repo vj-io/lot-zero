@@ -8,11 +8,11 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = path.join(HERE, 'check-task-cites-requirement.mjs');
 
 describe('check-task-cites-requirement', () => {
-  it.each(['Implement TE-R5 validation', 'see EDI-R3.1', 'FX-12', 'UI-R2 layout', 'SCAF-3 setup', 'SEED-R1', 'FXT-R3', 'CHAT-R9', 'RA-R2', 'ACK-R6.2', 'BFA-R1', 'BFR-R4', 'BFD-R8', 'BFC-R1', 'BFS-R3.2'])(
+  it.each(['Implement TE-R5 validation', 'see EDI-R3.1', 'FX-12', 'UI-R2 layout', 'SCAF-3 setup', 'SEED-R1', 'FXT-R3', 'CHAT-R9', 'RA-R2', 'ACK-R6.2', 'BFA-R1', 'BFR-R4', 'BFD-R8', 'BFC-R1', 'BFS-R3.2', 'VR-R4.1'])(
     'passes when the text cites %s',
     (text) => expect(check(text).code).toBe(0),
   );
-  it.each(['Do the thing', 'xTE-R5 is not a word boundary', 'TE-R (no number)', '', 'CTE-R5', 'XBFD-R1', 'BFZ-R1', 'XBFS-R1'])(
+  it.each(['Do the thing', 'xTE-R5 is not a word boundary', 'TE-R (no number)', '', 'CTE-R5', 'XBFD-R1', 'BFZ-R1', 'XBFS-R1', 'XVR-R1', 'VR-R'])(
     'blocks (exit 2) when no requirement ID is cited: %j',
     (text) => expect(check(text).code).toBe(2),
   );
