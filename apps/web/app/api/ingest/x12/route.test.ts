@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { MAX_SESSION_EVENTS } from '@lotzero/core';
+import { Ack997Download, MAX_SESSION_EVENTS } from '@lotzero/core';
 import { POST } from './route';
 
 const SAMPLE = readFileSync(fileURLToPath(new URL('../../../../../../samples/asn_856_synthetic.edi', import.meta.url)), 'utf8');
@@ -105,5 +105,61 @@ describe('EDI-R6 POST /api/ingest/x12', () => {
     const latin = Buffer.from(SAMPLE.replace('ASHFORD', 'ASHFÖRD'), 'latin1');
     const res = await post(latin);
     expect(res.status).toBe(200);
+  });
+
+  // ACK-R2.4, ACK-R5.3: draft 997 next to the existing fields; nothing is sent
+  describe('ack997 draft', () => {
+    it('ACK-R3.1: sample 856 -> accepted draft, control numbers from the received ISA13, date/time from the clock', async () => {
+      const before = new Date();
+      const body = await (await post(SAMPLE)).json();
+      expect(Ack997Download.parse(body.ack997)).toMatchObject({ fileName: 'ack_997_000000412.edi', status: 'A' });
+      const lines: string[] = body.ack997.text.split('\n');
+      expect(lines[0]).toMatch(/^ISA\*00\*.{10}\*00\*.{10}\*ZZ\*NORTHGATEDC    \*ZZ\*HOLLOWCREEK    \*\d{6}\*\d{4}\*U\*00401\*000000412\*0\*T\*>~$/);
+      expect(lines[1]).toMatch(/^GS\*FA\*NORTHGATEDC\*HOLLOWCREEK\*\d{8}\*\d{4}\*412\*X\*004010~$/);
+      expect(body.ack997.text).toContain('AK1*SH*412~\nAK2*856*0001~\nAK5*A~\nAK9*A*1*1*1~');
+      const day = lines[1]?.split('*')[4] ?? '';
+      const utc = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, '');
+      expect([utc(before), utc(new Date())]).toContain(day);
+      // existing fields unchanged
+      expect(body).toMatchObject({ kind: '856', warnings: [], warningCount: 0, duplicate: false });
+    });
+
+    it('ACK-R3.2: an unknown segment inside the set -> accepted with errors (E)', async () => {
+      const noisy = SAMPLE.replace('CTT*5~', 'ZZZ*mystery*1~\nCTT*5~').replace('SE*31*', 'SE*32*');
+      const res = await post(noisy);
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.warnings).toMatchObject([{ code: 'UNKNOWN_SEGMENT' }]);
+      expect(body.ack997.status).toBe('E');
+      expect(body.ack997.text).toContain('AK5*E~');
+    });
+
+    it('ACK-R3.2: asnToEvents warnings make the set E', async () => {
+      const body = await (await post(wrap856(['HL*2*1*I~', 'SN1**1*LB~']))).json(); // item without REF*LT
+      expect(body.warnings).toMatchObject([{ code: 'MISSING_LOT' }]);
+      expect(body.ack997.status).toBe('E');
+    });
+
+    it('ACK-R3.4, R4.1: corrupt 856 -> 422 PARSE_ERROR with a rejecting draft carrying AK3/AK4', async () => {
+      const res = await post(SAMPLE.replace('HL*4*2*I', 'HL*4*9*I'));
+      expect(res.status).toBe(422);
+      const body = await res.json();
+      expect(body.error).toMatchObject({ code: 'PARSE_ERROR', details: { code: 'HL_PARENT_MISSING' } });
+      expect(Ack997Download.parse(body.ack997).status).toBe('R');
+      expect(body.ack997.text).toContain('AK3*HL*20**8~\nAK4*2*734*7~\nAK5*R*5~\nAK9*R*1*1*0~');
+    });
+
+    it('ACK-R1.5: an unreadable ISA has no draft (nobody to address it to)', async () => {
+      const body = await (await post(SAMPLE.slice(0, 60))).json();
+      expect(body.error.code).toBe('PARSE_ERROR');
+      expect(body).not.toHaveProperty('ack997');
+    });
+
+    it('ACK-R2.1: an 850 is acknowledged under its own functional id', async () => {
+      const po = SAMPLE.split('\n').slice(0, 2).join('\n') + '\nST*850*0001~\nBEG*00*SA*PO-NG-551207**20261120~\nPO1*1*120*CA*10.5*PE*UP*099990004120~\nCTT*1~\nSE*5*0001~\nGE*1*412~\nIEA*1*000000412~\n';
+      const body = await (await post(po)).json();
+      expect(body.ack997).toMatchObject({ status: 'A' });
+      expect(body.ack997.text).toContain('AK2*850*0001~');
+    });
   });
 });

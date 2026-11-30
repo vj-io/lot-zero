@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SessionData } from '@lotzero/core';
-import { exportFile, getHoldLists } from './api';
+import { exportFile, getHoldLists, ingestX12 } from './api';
 
-// RA-R7.3, RA-R8.1: client additions for the hold lists, with a mocked fetch.
+// RA-R7.3, RA-R8.1: client additions for the hold lists; ACK-R2.4: the X12 ingest draft 997. Mocked fetch.
 
 const SESSION: SessionData = {
   id: 's1',
@@ -85,5 +85,47 @@ describe('getHoldLists (RA-R8.1)', () => {
     mockFetch(Response.json({ rootTlc: 'TLC-A', lists: 'nope' }));
     const r = await getHoldLists('TLC-A', null);
     expect(!r.ok && r.error.code).toBe('BAD_RESPONSE');
+  });
+});
+
+describe('ingestX12 draft 997 (ACK-R2.4)', () => {
+  const ACK = { fileName: 'ack_997_000000412.edi', text: 'ISA*00*...~\nAK2*856*0001~\n', status: 'A' };
+  const ok856 = { jobId: 'job_1', kind: '856', events: [], lots: [], locations: [], warnings: [], duplicate: false };
+  const file = new Blob(['ISA']);
+
+  it('POSTs the file and session as multipart and returns ack997 with the body', async () => {
+    const fn = mockFetch(Response.json({ ...ok856, ack997: ACK }));
+    const r = await ingestX12(file, 'asn.edi', SESSION);
+    const { url, init } = call(fn);
+    expect(url).toBe('/api/ingest/x12');
+    expect(init?.method).toBe('POST');
+    expect((init?.body as FormData).get('session')).toBe(JSON.stringify(SESSION));
+    expect(r).toMatchObject({ ok: true, value: { kind: '856', ack997: ACK } });
+  });
+
+  it('ack997 stays optional; a malformed one is a BAD_RESPONSE', async () => {
+    mockFetch(Response.json(ok856));
+    const r = await ingestX12(file, 'asn.edi', SESSION);
+    expect(r.ok && r.value.ack997).toBeUndefined();
+    mockFetch(Response.json({ ...ok856, ack997: { ...ACK, status: 'X' } }));
+    expect(await ingestX12(file, 'asn.edi', SESSION)).toMatchObject({ ok: false, error: { code: 'BAD_RESPONSE' } });
+  });
+
+  it('a 422 PARSE_ERROR keeps the ParseError and the rejecting draft on the failure', async () => {
+    const parseError = { code: 'HL_PARENT_MISSING', segmentIndex: 21, message: 'HL parent 9 not found' };
+    mockFetch(Response.json({ error: { code: 'PARSE_ERROR', message: parseError.message, details: parseError }, ack997: { ...ACK, status: 'R' } }, { status: 422 }));
+    const r = await ingestX12(file, 'asn.edi', SESSION);
+    expect(r).toEqual({ ok: false, error: { status: 422, code: 'PARSE_ERROR', message: parseError.message, details: parseError, ack997: { ...ACK, status: 'R' } } });
+  });
+
+  it('a 422 without a draft, or another status, has no ack997; a network failure is NETWORK', async () => {
+    mockFetch(Response.json({ error: { code: 'PARSE_ERROR', message: 'short' } }, { status: 422 }));
+    const short = await ingestX12(file, 'asn.edi', SESSION);
+    expect(!short.ok && short.error).toEqual({ status: 422, code: 'PARSE_ERROR', message: 'short' });
+    mockFetch(Response.json({ error: { code: 'RATE_LIMITED', message: 'slow down' }, ack997: ACK }, { status: 429 }));
+    const limited = await ingestX12(file, 'asn.edi', SESSION);
+    expect(!limited.ok && limited.error.ack997).toBeUndefined();
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline'); }));
+    expect(await ingestX12(file, 'asn.edi', SESSION)).toMatchObject({ ok: false, error: { code: 'NETWORK', status: 0 } });
   });
 });

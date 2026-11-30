@@ -56,6 +56,7 @@ hard-coded; `fixtures/golden/scenario-0412.json` is written by the engine and gu
 | Feature | Where |
 |---|---|
 | **Séance Intake** — X12 856 (ship notices) and 850 (POs), CSV with column mapping, faxes with confidence per field; nothing becomes a record until a person confirms | `/seance/intake`, `packages/x12`, `packages/ingest` |
+| **X12 997 acknowledgement** — every X12 file with a readable envelope gets a draft 997 (accepted, accepted with errors, rejected or partially accepted, with AK3/AK4 notes for the faulty segment) in the partner's own delimiters, downloadable from the X12 review; also returned by `ingest_edi`; never sent | `/seance/intake`, `packages/x12` |
 | **The Haunted Map** — farm → cooler → processor → DC → stores; "possession" spreads tier by tier; colour + icon + label; source chips (`X12 · ASN-…`, `FAX · 0.62`) on every edge; table twin | `/seance` |
 | **Doom Clock + Exorcise** — FDA request starts a 24:00:00 countdown; Exorcise generates CSV, XLSX and EPCIS in parallel and freezes the clock at the measured time | `/seance` |
 | **Scope Shrink** — lot-level vs SKU/date-range recall, pounds and stores | `/seance` |

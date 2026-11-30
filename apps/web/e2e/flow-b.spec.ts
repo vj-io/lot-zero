@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { apiCounts, pageSession, shownCounts, traceLoaded } from './helpers';
 
@@ -22,6 +23,15 @@ test('FAX-R2.1, FAX-R3, EDI: 856 + corrected fax + CSV → new marks on the map 
   const x12 = page.getByRole('region', { name: /X12 file/ });
   await x12.getByRole('button', { name: /^Add \d+ events? to the trace$/ }).click({ timeout: 30_000 });
   await expect(x12.getByRole('status')).toContainText('Added to this browser');
+  // ACK-R2.4: the draft 997 for the sample is accepted and downloads as a .edi file; nothing is sent. Keyboard only.
+  await expect(x12.getByTestId('ack997-status')).toHaveText('997 acknowledgement: accepted');
+  const ackButton = x12.getByRole('button', { name: 'Download 997 acknowledgement · draft, not sent' });
+  await ackButton.focus();
+  const [ackDownload] = await Promise.all([page.waitForEvent('download'), ackButton.press('Enter')]);
+  expect(ackDownload.suggestedFilename()).toBe('ack_997_000000412.edi');
+  const ack = readFileSync(await ackDownload.path(), 'utf8');
+  expect(ack.startsWith('ISA')).toBe(true);
+  expect(ack).toContain('AK2*856');
 
   // fax: correct the low-confidence field, then confirm
   await page.getByRole('button', { name: 'Faxed cooling record' }).click();

@@ -37,6 +37,15 @@ export {
   type ReceivedSet,
   type SetAck,
 } from './ack997';
+export {
+  ack997ControlNumbers,
+  ack997DateTime,
+  ack997Status,
+  draftAck997,
+  type Ack997Draft,
+  type Ack997DraftError,
+  type Ack997DraftStatus,
+} from './ack-draft';
 
 /** Parse an X12 856 or 850 interchange. Never throws: returns the document or a ParseError with a segment index. */
 export function parseX12(input: string): Result<X12Document, ParseError> {

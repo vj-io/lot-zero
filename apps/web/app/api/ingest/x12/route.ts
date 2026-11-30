@@ -1,5 +1,5 @@
-import { SessionData, type Lot } from '@lotzero/core';
-import { asnToEvents, findProduct, parseX12, type X12Warning } from '@lotzero/x12';
+import { SessionData, type Ack997Download, type Lot, type Result } from '@lotzero/core';
+import { asnToEvents, draftAck997, findProduct, parseX12, type ParseError, type X12Document, type X12Warning } from '@lotzero/x12';
 import { loadDataset } from '@/lib/server/dataset';
 import { jsonError, readUpload } from '@/lib/server/http';
 import { rateLimit } from '@/lib/server/rate-limit';
@@ -9,6 +9,16 @@ export const runtime = 'nodejs';
 /** Only the first MAX_WARNINGS warnings are returned; `warningCount` is the total (one per unknown segment adds up fast). */
 const MAX_WARNINGS = 100;
 const capped = (warnings: X12Warning[]) => ({ warnings: warnings.slice(0, MAX_WARNINGS), warningCount: warnings.length });
+
+/**
+ * Draft 997 for the received interchange (ACK-R2.4, ACK-R5.3), or `{}` when it cannot be addressed (unreadable ISA,
+ * no GS group). Control numbers come from the received ISA13 (`ack997ControlNumbers` in packages/x12); date and time
+ * from this handler's clock, in UTC. It is a download for the user; nothing is sent to the trading partner.
+ */
+function ack997(text: string, parse: Result<X12Document, ParseError>, extraWarnings: readonly X12Warning[] = []): { ack997?: Ack997Download } {
+  const r = draftAck997(text, parse, extraWarnings, new Date());
+  return r.ok ? { ack997: { fileName: r.value.fileName, text: r.value.text, status: r.value.status } } : {};
+}
 
 /** UTF-8, falling back to latin1 for files that are not valid UTF-8. */
 function decode(bytes: Uint8Array): string {
@@ -40,14 +50,18 @@ export async function POST(req: Request): Promise<Response> {
     session = parsed.data;
   }
 
-  const doc = parseX12(decode(up.value.bytes));
-  if (!doc.ok) return jsonError(422, 'PARSE_ERROR', doc.error.message, doc.error);
+  const text = decode(up.value.bytes);
+  const doc = parseX12(text);
+  if (!doc.ok) {
+    // jsonError's shape, plus the draft 997 rejecting the file (ACK-R3.4)
+    return Response.json({ error: { code: 'PARSE_ERROR', message: doc.error.message, details: doc.error }, ...ack997(text, doc) }, { status: 422 });
+  }
   const jobId = `job_${crypto.randomUUID()}`;
 
   if (doc.value.kind === '850') {
     const { po } = doc.value;
     const referenceDocuments = [{ type: 'PO', number: po.poNumber, date: po.date, lines: po.lines }];
-    return Response.json({ jobId, kind: '850', events: [], lots: [], locations: [], referenceDocuments, ...capped(doc.value.warnings), duplicate: false });
+    return Response.json({ jobId, kind: '850', events: [], lots: [], locations: [], referenceDocuments, ...capped(doc.value.warnings), duplicate: false, ...ack997(text, doc) });
   }
 
   const { ds } = loadDataset(session);
@@ -75,5 +89,5 @@ export async function POST(req: Request): Promise<Response> {
 
   const existing = new Set(ds.events.map((e) => e.id));
   const duplicate = mapped.events.length > 0 && mapped.events.every((e) => existing.has(e.id));
-  return Response.json({ jobId, kind: '856', events: mapped.events, lots, locations: mapped.newLocations, ...capped([...doc.value.warnings, ...mapped.warnings]), duplicate });
+  return Response.json({ jobId, kind: '856', events: mapped.events, lots, locations: mapped.newLocations, ...capped([...doc.value.warnings, ...mapped.warnings]), duplicate, ...ack997(text, doc, mapped.warnings) });
 }

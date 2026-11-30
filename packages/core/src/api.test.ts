@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DataGap, HoldList, HoldListsResponse, MapNode, MassBalanceRow, TraceLocation } from './api';
+import { Ack997Download, DataGap, HoldList, HoldListsResponse, MapNode, MassBalanceRow, TraceLocation } from './api';
 
 const location = {
   locationId: 'loc-p',
@@ -104,5 +104,15 @@ describe('RA-R2.4 / RA-R5.3: Hold List schemas', () => {
     expect(HoldList.safeParse({ ...list, lines: [{ ...line, quantity: -1 }] }).success).toBe(false);
     expect(HoldList.safeParse({ ...list, lines: [{ ...line, eventIds: [] }] }).success).toBe(false);
     expect(HoldList.safeParse({ ...list, type: 'farm' }).success).toBe(false);
+  });
+});
+
+describe('Ack997Download (ACK-R2.4)', () => {
+  it('accepts a draft and rejects an unknown status, a non-ISA text or an unsafe file name', () => {
+    const ok = { fileName: 'ack_997_000000412.edi', text: 'ISA*00*~', status: 'E' };
+    expect(Ack997Download.safeParse(ok).success).toBe(true);
+    expect(Ack997Download.safeParse({ ...ok, status: 'X' }).success).toBe(false);
+    expect(Ack997Download.safeParse({ ...ok, text: 'GS*FA~' }).success).toBe(false);
+    expect(Ack997Download.safeParse({ ...ok, fileName: '../x.edi' }).success).toBe(false);
   });
 });

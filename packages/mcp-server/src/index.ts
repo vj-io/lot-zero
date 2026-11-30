@@ -5,6 +5,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import {
+  Ack997Download,
   CanonicalEvent,
   DataGap,
   Location,
@@ -14,6 +15,7 @@ import {
   TraceDirection,
   TraceResult,
   type Dataset,
+  type Result,
 } from '@lotzero/core';
 import { buildGraph, dataGaps, trace, type LotGraph } from '@lotzero/trace';
 import {
@@ -30,7 +32,7 @@ import {
   toXlsx,
 } from '@lotzero/export';
 import { searchRadar } from '@lotzero/radar';
-import { asnToEvents, parseX12 } from '@lotzero/x12';
+import { asnToEvents, draftAck997, parseX12, type ParseError, type X12Document, type X12Warning } from '@lotzero/x12';
 
 export interface LotzeroServerOpts {
   getDataset: () => Dataset;
@@ -98,6 +100,8 @@ export const IngestEdiResult = z.object({
   warningCount: z.number().int().nonnegative(),
   /** always false: a preview, nothing is stored */
   persisted: z.literal(false),
+  /** draft X12 997 acknowledgment for the user to send; absent when the interchange cannot be addressed. Nothing is sent. */
+  ack997: Ack997Download.optional(),
 });
 export type IngestEdiResult = z.infer<typeof IngestEdiResult>;
 
@@ -106,6 +110,15 @@ const MAX_EDI_CHARS = 5 * 1024 * 1024; // .kiro/steering/security.md upload limi
 const MAX_WARNINGS = 100;
 const capped = <W>(warnings: W[]) => ({ warnings: warnings.slice(0, MAX_WARNINGS), warningCount: warnings.length });
 const PREVIEW_TENANT = 'mcp_preview';
+
+/**
+ * Same rule as POST /api/ingest/x12: control numbers from the received ISA13 (`ack997ControlNumbers`), date and time
+ * from this call's clock in UTC. Returned, never sent (.kiro/steering/security.md: no tool contacts third parties).
+ */
+function ack997(content: string, parse: Result<X12Document, ParseError>, extraWarnings: readonly X12Warning[] = []): { ack997?: Ack997Download } {
+  const r = draftAck997(content, parse, extraWarnings, new Date());
+  return r.ok ? { ack997: { fileName: r.value.fileName, text: r.value.text, status: r.value.status } } : {};
+}
 
 // Graph per dataset object (the seed's is built once; a merged session dataset gets its own).
 const graphs = new WeakMap<Dataset, LotGraph>();
@@ -257,14 +270,15 @@ export function createLotzeroServer(opts: LotzeroServerOpts): McpServer {
   server.registerTool(
     'ingest_edi',
     {
-      description: 'Parse an X12 856 (ASN) or 850 (PO) interchange into canonical traceability events. Preview only: nothing is stored. Parse failures return the ParseError with its segment index.',
+      description:
+        'Parse an X12 856 (ASN) or 850 (PO) interchange into canonical traceability events. Preview only: nothing is stored. Also returns `ack997`, a draft X12 997 acknowledgment (status A accepted, E accepted with errors, R rejected, P partial) that is never sent. Parse failures return the ParseError with its segment index, and the rejecting draft 997 in `_meta.ack997`.',
       inputSchema: { content: z.string().min(1).max(MAX_EDI_CHARS) },
       outputSchema: IngestEdiResult,
       annotations: readOnly,
     },
     ({ content }) => {
       const doc = parseX12(content);
-      if (!doc.ok) return fail(`${doc.error.code} at segment ${doc.error.segmentIndex}: ${doc.error.message}`, { parseError: { ...doc.error } });
+      if (!doc.ok) return fail(`${doc.error.code} at segment ${doc.error.segmentIndex}: ${doc.error.message}`, { parseError: { ...doc.error }, ...ack997(content, doc) });
       if (doc.value.kind === '850') {
         const { po } = doc.value;
         return ok({
@@ -274,6 +288,7 @@ export function createLotzeroServer(opts: LotzeroServerOpts): McpServer {
           referenceDocuments: [{ type: 'PO', number: po.poNumber, date: po.date, lines: po.lines }],
           ...capped(doc.value.warnings),
           persisted: false,
+          ...ack997(content, doc),
         } satisfies IngestEdiResult);
       }
       const ds = opts.getDataset();
@@ -285,6 +300,7 @@ export function createLotzeroServer(opts: LotzeroServerOpts): McpServer {
         referenceDocuments: [],
         ...capped([...doc.value.warnings, ...mapped.warnings]),
         persisted: false,
+        ...ack997(content, doc, mapped.warnings),
       } satisfies IngestEdiResult);
     },
   );

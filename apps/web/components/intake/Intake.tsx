@@ -8,6 +8,7 @@ import { formatDay, formatInt, plural } from '@/lib/ui/format';
 import { useApi } from '@/lib/ui/hooks';
 import { appendDelta, ensureSession, hasRows, useSession } from '@/lib/ui/session';
 import { Plate, SourceTag, Term, UncertainMark } from '../Marks';
+import { Ack997Draft } from './Ack997Draft';
 import { ChatIntake } from './ChatIntake';
 import { ReviewField } from './ReviewField';
 import { Added, ErrorBox } from './shared';
@@ -99,7 +100,12 @@ function X12Card({ job, onDiscard }: { job: Job; onDiscard: () => void }) {
   return (
     <CardShell job={job} title="X12 file" onDiscard={onDiscard}>
       {res.status === 'loading' && <p className="mt-3 text-sm text-muted">Parsing segments…</p>}
-      {res.status === 'error' && <ErrorBox message={`The X12 file could not be read: ${res.error.message}`} onDiscard={onDiscard} />}
+      {res.status === 'error' && (
+        <>
+          <ErrorBox message={`The X12 file could not be read: ${res.error.message}`} onDiscard={onDiscard} />
+          {res.error.ack997 && <Ack997Draft ack={res.error.ack997} />}
+        </>
+      )}
       {res.status === 'ok' && (
         <div className="mt-3 text-sm">
           <p>
@@ -135,6 +141,7 @@ function X12Card({ job, onDiscard }: { job: Job; onDiscard: () => void }) {
             </button>
           )}
           {added && (added.ok ? <Added added={added.added} /> : <ErrorBox message={added.message} onDiscard={onDiscard} />)}
+          {res.data.ack997 && <Ack997Draft ack={res.data.ack997} />}
         </div>
       )}
     </CardShell>

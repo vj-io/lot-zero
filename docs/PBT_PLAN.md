@@ -26,6 +26,18 @@ Library: **fast-check** with Vitest. Properties run against pure functions in `p
 | 8 | Scope monotonicity | lot-level affected locations ⊆ SKU-level affected locations | FX-R6 |
 | 9 | Cycle safety | on `arbSupplyGraphWithRework`, trace terminates and visits each lot at most once | TE-R5 |
 
+## X12 997 acknowledgment properties (feature: edi-997-ack)
+
+From `.kiro/specs/edi-997-ack/requirements.md`; written `ack-N` so they do not collide with the table above. All in `packages/x12/src/x12-997.pbt.test.ts` at the global `numRuns`.
+
+| # | Name | Invariant | Requirement | Test file | Generators |
+|---|------|-----------|-------------|-----------|------------|
+| ack-1 | 997 round-trip | for any generated 856, `parse997(serialize997(build997(...)))` has no warnings and deep-equals the built acknowledgment | ACK-R6, ACK-R7.1 | `packages/x12/src/x12-997.pbt.test.ts` | `arbAsn856`, `arbOpts` |
+| ack-2 | Acknowledges what was sent | each `AK2` equals (ST01, ST02) of the received sets in order, including ST02 values other than `0001`; `AK1` equals (GS01, GS06); sender and receiver are swapped; delimiters are the received ones; a clean 856 is `A`/`A` | ACK-R2, ACK-R3, ACK-R5 | `packages/x12/src/x12-997.pbt.test.ts` | `arbAsn856`, `arbOpts` |
+| ack-3 | AK9 counts are consistent | `AK903` = number of `AK2`; `AK904` = number of `AK5` in {A, E}; `AK901` follows ACK-R3.6 | ACK-R2.3, ACK-R3.6 | `packages/x12/src/x12-997.pbt.test.ts` | `arbAsn856`, `arbOpts` |
+| ack-4 | Build totality | for mutations of generated 856s and the sample, `readReceived` and `build997` never throw; every built acknowledgment satisfies ack-3 and round-trips | ACK-R1.3, ACK-R6.3 | `packages/x12/src/x12-997.pbt.test.ts` | `arbAsn856`, `arbOpts`, byte mutations of the sample |
+| ack-5 | 997 parser totality | for arbitrary strings and mutated 997s, `parse997` returns a value or a `ParseError` and never throws | ACK-R7.2 | `packages/x12/src/x12-997.pbt.test.ts` | `fc.string`, byte mutations of `samples/ack_997_synthetic.edi` |
+
 ## Chat intake properties (feature: chat-intake)
 
 Numbered 1–15 as in `.kiro/specs/chat-intake/design.md`; written `chat-N` here so they do not collide with the table above. Each test file tags its tests `// Feature: chat-intake, Property N: …` and runs at the global `numRuns` (200).

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  Ack997Download,
   ApiError,
   CanonicalEvent,
   err,
@@ -22,7 +23,14 @@ import { hasRows } from './session';
 // validated with the core Zod schemas. Read routes use POST-with-session when the browser session
 // holds rows, GET otherwise. Nothing here throws: failures come back as ApiFailure.
 
-export type ApiFailure = { status: number; code: string; message: string; details?: unknown };
+export type ApiFailure = {
+  status: number;
+  code: string;
+  message: string;
+  details?: unknown;
+  /** only from `ingestX12`: the draft 997 the server returns next to a 422 PARSE_ERROR (a rejection) */
+  ack997?: Ack997Download;
+};
 export type ApiResult<T> = Result<T, ApiFailure>;
 
 async function failureOf(res: Response): Promise<ApiFailure> {
@@ -37,29 +45,34 @@ async function failureOf(res: Response): Promise<ApiFailure> {
   return { status: res.status, code: `HTTP_${res.status}`, message: `The server answered HTTP ${res.status}.` };
 }
 
+const NETWORK_FAILURE: ApiFailure = { status: 0, code: 'NETWORK', message: 'Could not reach the server. Check the connection and retry.' };
+
 async function send(input: string, init?: RequestInit): Promise<Result<Response, ApiFailure>> {
   try {
     const res = await fetch(input, { cache: 'no-store', ...init });
     return res.ok ? ok(res) : err(await failureOf(res));
   } catch {
-    return err({ status: 0, code: 'NETWORK', message: 'Could not reach the server. Check the connection and retry.' });
+    return err(NETWORK_FAILURE);
   }
+}
+
+async function body<S extends z.ZodType>(res: Response, schema: S): Promise<ApiResult<z.infer<S>>> {
+  let value: unknown;
+  try {
+    value = await res.json();
+  } catch {
+    return err({ status: res.status, code: 'BAD_RESPONSE', message: 'The server sent a response that is not JSON.' });
+  }
+  const parsed = schema.safeParse(value);
+  if (!parsed.success) {
+    return err({ status: res.status, code: 'BAD_RESPONSE', message: 'The server response did not match the expected shape.', details: parsed.error.issues.slice(0, 5) });
+  }
+  return ok(parsed.data);
 }
 
 async function json<S extends z.ZodType>(input: string, schema: S, init?: RequestInit): Promise<ApiResult<z.infer<S>>> {
   const res = await send(input, init);
-  if (!res.ok) return res;
-  let body: unknown;
-  try {
-    body = await res.value.json();
-  } catch {
-    return err({ status: res.value.status, code: 'BAD_RESPONSE', message: 'The server sent a response that is not JSON.' });
-  }
-  const parsed = schema.safeParse(body);
-  if (!parsed.success) {
-    return err({ status: res.value.status, code: 'BAD_RESPONSE', message: 'The server response did not match the expected shape.', details: parsed.error.issues.slice(0, 5) });
-  }
-  return ok(parsed.data);
+  return res.ok ? body(res.value, schema) : res;
 }
 
 const postJson = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -171,14 +184,30 @@ export const X12IngestResponse = z.object({
   warnings: z.array(X12Warning),
   duplicate: z.boolean(),
   referenceDocuments: z.array(z.unknown()).optional(),
+  /** draft 997 for the user to download; never sent (ACK-R2.4) */
+  ack997: Ack997Download.optional(),
 });
 export type X12IngestResponse = z.infer<typeof X12IngestResponse>;
 
-export function ingestX12(file: Blob, fileName: string, session: SessionData) {
+const Ack997OnError = z.object({ ack997: Ack997Download });
+
+/** POST the file; a 422 PARSE_ERROR keeps the server's draft 997 (a rejection) on the failure. */
+export async function ingestX12(file: Blob, fileName: string, session: SessionData): Promise<ApiResult<X12IngestResponse>> {
   const form = new FormData();
   form.set('file', file, fileName);
   form.set('session', JSON.stringify(session));
-  return json('/api/ingest/x12', X12IngestResponse, { method: 'POST', body: form });
+  let res: Response;
+  try {
+    res = await fetch('/api/ingest/x12', { cache: 'no-store', method: 'POST', body: form });
+  } catch {
+    return err(NETWORK_FAILURE);
+  }
+  if (res.ok) return body(res, X12IngestResponse);
+  const copy = res.clone();
+  const failure = await failureOf(res);
+  if (res.status !== 422) return err(failure);
+  const extra = Ack997OnError.safeParse(await copy.json().catch(() => null));
+  return err(extra.success ? { ...failure, ack997: extra.data.ack997 } : failure);
 }
 
 export const RowError = z.object({ row: z.number(), field: z.string().optional(), code: z.string(), message: z.string() });

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { RadarResponse, ScopeResult } from '@lotzero/core';
+import { Ack997Download, RadarResponse, ScopeResult } from '@lotzero/core';
 import { getSeedDataset, SCENARIO_TLC } from '@lotzero/seed';
 import { buildGraph, dataGaps, trace } from '@lotzero/trace';
 import { buildRows, scopeShrink } from '@lotzero/export';
@@ -95,6 +95,28 @@ describe('lotzero-mcp tools (in-memory client)', () => {
     expect(out.events.length).toBeGreaterThan(0);
     expect(out.events.every((e) => e.sourceFormat === 'x12')).toBe(true);
     expect(ds.events.some((e) => e.tenantId === 'mcp_preview')).toBe(false);
+    // ACK-R2.4, R5.3: draft 997, control numbers from the received ISA13; returned, not sent
+    expect(out.ack997).toMatchObject({ fileName: 'ack_997_000000412.edi', status: 'A' });
+    expect(out.ack997?.text).toMatch(/^ISA\*.*\*000000412\*0\*T\*>~\nGS\*FA\*NORTHGATEDC\*HOLLOWCREEK\*\d{8}\*\d{4}\*412\*/);
+    expect(out.ack997?.text).toContain('AK2*856*0001~\nAK5*A~');
+  });
+
+  it('EDI-9, ACK-R3.2: ingest_edi drafts an E 997 when a set carries warnings', async () => {
+    const sample = readFileSync('samples/asn_856_synthetic.edi', 'utf8');
+    const noisy = sample.replace('CTT*5~', 'ZZZ*mystery*1~\nCTT*5~').replace('SE*31*', 'SE*32*');
+    const out = IngestEdiResult.parse((await client.callTool({ name: 'ingest_edi', arguments: { content: noisy } })).structuredContent);
+    expect(out.ack997?.status).toBe('E');
+  });
+
+  it('EDI-9, ACK-R3.4: a parse error inside the set returns the rejecting draft 997 in _meta', async () => {
+    const sample = readFileSync('samples/asn_856_synthetic.edi', 'utf8');
+    const r = await client.callTool({ name: 'ingest_edi', arguments: { content: sample.replace('HL*4*2*I', 'HL*4*9*I') } });
+    expect(r.isError).toBe(true);
+    const meta = r._meta as { parseError: { code: string }; ack997: unknown };
+    expect(meta.parseError.code).toBe('HL_PARENT_MISSING');
+    const ack = Ack997Download.parse(meta.ack997);
+    expect(ack.status).toBe('R');
+    expect(ack.text).toContain('AK5*R*5~');
   });
 
   it('EDI-9: ingest_edi maps an 850 to reference documents with no events', async () => {
@@ -108,6 +130,7 @@ describe('lotzero-mcp tools (in-memory client)', () => {
     expect(out.kind).toBe('850');
     expect(out.events).toEqual([]);
     expect(out.referenceDocuments).toMatchObject([{ type: 'PO', number: 'PO-NG-551207' }]);
+    expect(out.ack997?.text).toContain('AK2*850*0001~');
   });
 
   it('EDI-9: ingest_edi returns the ParseError for a broken interchange', async () => {
@@ -116,6 +139,7 @@ describe('lotzero-mcp tools (in-memory client)', () => {
     const meta = r._meta as { parseError: { code: string; segmentIndex: number } };
     expect(meta.parseError.code).toBe('ISA_TOO_SHORT');
     expect(text(r)).toContain('ISA_TOO_SHORT at segment 0');
+    expect(r._meta).not.toHaveProperty('ack997'); // ACK-R1.5: nobody to address it to
   });
 
   it('EDI-9: ingest_edi returns the first 100 warnings and the total count', async () => {

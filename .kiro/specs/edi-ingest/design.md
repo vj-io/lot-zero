@@ -34,8 +34,16 @@ interface Asn856 {
   unknownSegments: { index: number; raw: string }[];
 }
 interface AsnItem { lineId: string; productIds: Record<string,string>; quantity: number; uom: string; description?: string; lot?: string }
-interface ParseError { code: ParseErrorCode; segmentIndex: number; segmentId?: string; message: string }
+interface ParseError {
+  code: ParseErrorCode; segmentIndex: number; segmentId?: string; message: string;
+  /** the faulty data element, when known (set by parse856 / parse850; used for the 997's AK4) */
+  element?: { position: number; reason: 'missing' | 'invalid' };
+  /** a required segment that is absent, e.g. 'SN1' (used for the 997's AK3 with syntax code 3) */
+  missingSegmentId?: string;
+}
 ```
+
+`element` and `missingSegmentId` are optional and additive (ACK-R4.5); the other fields keep their meaning.
 
 ## Decisions
 
@@ -46,6 +54,21 @@ interface ParseError { code: ParseErrorCode; segmentIndex: number; segmentId?: s
 ## Web adapter
 
 `apps/web/app/api/ingest/x12/route.ts`: size check → `parseX12` → upsert locations/lots → insert events in one transaction → return summary. Idempotency key stored on `ingest_jobs.payload`.
+
+### 997 Functional Acknowledgment (spec `.kiro/specs/edi-997-ack/`)
+
+`POST /api/ingest/x12` and the MCP tool `ingest_edi` also return an optional `ack997: { fileName, text, status }`, a draft
+X12 997 built by `draftAck997` (packages/x12) from the received envelope, the `parseX12` result and the `asnToEvents`
+warnings. `status` is `A` accepted, `E` accepted with errors, `R` rejected or `P` partially accepted. On a parse error the
+route's 422 body carries it next to `error` (a rejection); the MCP tool puts it in `_meta.ack997`. It is absent when the
+ISA is unreadable or there is no GS group, since there is nobody to address it to.
+
+- Control numbers are derived only from the received interchange (`ack997ControlNumbers`): ISA13 = the received ISA13;
+  GS06 = that number without leading zeros; ST02 = `0001`. A received ISA13 that is not nine digits gives
+  `000000001` / `1` / `0001`. The same file always gets the same numbers.
+- Date and time (ISA09/10, GS04/05) come from the handler's clock, in UTC. The package itself reads no clock.
+- The 997 is a download (`ack_997_<ISA13>.edi`) on the X12 review in `/seance/intake`. Nothing is sent to the trading
+  partner.
 
 ## Testing
 

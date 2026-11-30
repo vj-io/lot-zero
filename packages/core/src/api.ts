@@ -9,6 +9,18 @@ export const ApiError = z.object({
 });
 export type ApiError = z.infer<typeof ApiError>;
 
+/**
+ * Draft X12 997 acknowledgment returned next to an X12 ingest result (POST /api/ingest/x12, MCP `ingest_edi`).
+ * A file for the user to send if they choose; nothing is sent. Status: A accepted, E accepted with errors,
+ * R rejected, P partially accepted.
+ */
+export const Ack997Download = z.object({
+  fileName: z.string().regex(/^[A-Za-z0-9._-]+\.edi$/),
+  text: z.string().startsWith('ISA'),
+  status: z.enum(['A', 'E', 'R', 'P']),
+});
+export type Ack997Download = z.infer<typeof Ack997Download>;
+
 export const TraceDirection = z.enum(['back', 'forward', 'both']);
 export type TraceDirection = z.infer<typeof TraceDirection>;
 

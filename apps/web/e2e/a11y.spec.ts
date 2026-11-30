@@ -84,5 +84,12 @@ for (const theme of ['haunted', 'lights'] as const) {
       await expect(page.getByRole('button', { name: 'Confirm fields and add' })).toBeVisible({ timeout: 30_000 });
       expect(await scan(page)).toEqual([]);
     });
+
+    test('UI-R6.2, ACK-R2.4: intake with the X12 review and its draft 997 open has no serious or critical violations', async ({ page }) => {
+      await page.goto('/seance/intake');
+      await page.getByRole('button', { name: 'X12 856 advance ship notice' }).click();
+      await expect(page.getByRole('button', { name: 'Download 997 acknowledgement · draft, not sent' })).toBeVisible({ timeout: 30_000 });
+      expect(await scan(page)).toEqual([]);
+    });
   });
 }

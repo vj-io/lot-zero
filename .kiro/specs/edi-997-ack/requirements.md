@@ -1,8 +1,5 @@
 # Requirements — X12 997 Functional Acknowledgment
 
-> Draft. Belongs at `.kiro/specs/edi-997-ack/requirements.md`; the edi-necromancer agent profile cannot write under
-> `.kiro/`, so it was written here. Move it with `git mv` when convenient.
-
 ## Introduction
 
 When a trading partner sends LOT ZERO an 856 (Advance Ship Notice) or 850 (Purchase Order), answer it with a 997
