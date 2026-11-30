@@ -41,8 +41,15 @@ describe('ACK-R3 draftAck997 and ack997Status', () => {
   });
 
   it('extra warnings make it E', () => {
-    const r = draft(SAMPLE, [{ code: 'NO_GLN', message: 'no GLN' }]);
+    const r = draft(SAMPLE, [{ code: 'MISSING_LOT', message: 'no lot' }]);
     expect(r).toMatchObject({ ok: true, value: { status: 'E' } });
+  });
+
+  it('BFC-R4: NO_GLN and BAD_DATE (no event could be made) make it R, not E (EDI-R1.1)', () => {
+    const r = draft(SAMPLE, [{ code: 'NO_GLN', message: 'no GLN' }]);
+    expect(r).toMatchObject({ ok: true, value: { status: 'R' } });
+    expect(draft(SAMPLE, [{ code: 'BAD_DATE', message: 'bad date' }])).toMatchObject({ ok: true, value: { status: 'R' } });
+    if (r.ok) expect(parse997(r.value.text)).toMatchObject({ ok: true });
   });
 
   it('a parse error inside the set makes it R', () => {

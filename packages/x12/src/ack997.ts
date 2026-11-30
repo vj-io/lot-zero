@@ -364,7 +364,9 @@ export function build997(doc: ReceivedInterchange, outcome: AckOutcome, opts: Ac
       }
       const notes = failure && set === blamed ? noteFor(failure, set) : [];
       if (notes.length) codes.push('5');
-      const status: Ak5Status = failure || mine.some((w) => w.code === 'EXTRA_TRANSACTION_SET') ? 'R' : mine.length || codes.length ? 'E' : 'A';
+      // NO_GLN and BAD_DATE are only emitted when asnToEvents produced no event at all, so nothing of the set was taken in (BFC-R4 · EDI-R1.1)
+      const takenIn = (w: { code: string }) => w.code !== 'NO_GLN' && w.code !== 'BAD_DATE';
+      const status: Ak5Status = failure || mine.some((w) => w.code === 'EXTRA_TRANSACTION_SET' || !takenIn(w)) ? 'R' : mine.length || codes.length ? 'E' : 'A';
       return { setId: set.setId, controlNumber: set.controlNumber, notes, status, codes: codes.slice(0, MAX_CODES) };
     });
 

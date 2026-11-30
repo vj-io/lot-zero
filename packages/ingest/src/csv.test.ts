@@ -61,7 +61,8 @@ describe('applyMapping on the sample', () => {
     );
     expect(events.every((e) => e.fromLocationId === 'loc-northgate-dc' && e.sourceFormat === 'csv' && e.confidence === 1)).toBe(true);
     expect(events[0]?.eventTime).toBe('2026-11-27T06:40:00-08:00');
-    expect(events[0]?.kdes).toEqual({ ref_doc_type: 'BOL', ref_doc_number: 'BOL-NG-100231' });
+    // BFC-R5: a known lot also carries its TLC Source (the test dataset's locations have no GLN, so the id)
+    expect(events[0]?.kdes).toEqual({ tlc_source: 'loc-hollow-creek-plant-1', ref_doc_type: 'BOL', ref_doc_number: 'BOL-NG-100231' });
     expect(events[0]?.rawRef).toBe('receiving_log_synthetic.csv#row1');
   });
   it('FAX-R3: CA converts with the products case weights, LB passes through', () => {

@@ -247,7 +247,9 @@ export function extractionToEvents(fields: ConfirmedFields, ctx: ConfirmContext)
   const build = (suffix: string, cteType: CteType, eventTime: string, locationId: string, extra: Partial<CanonicalEvent>, lots: EventLot[], kde: Record<string, string>): Result<void, ConfirmError> => {
     const parsed = CanonicalEvent.safeParse({
       // deterministic from content, so confirming the same page twice yields the same event (idempotent merge)
-      id: `evt-fax-${sha256Hex(`${tlc}|${cteType}|${eventTime}|${locationId}|${suffix}`).slice(0, 16)}`,
+      // a ship event also hashes its destination and reference document, so one lot sent from one place to two
+      // destinations is two events (BFC-R2 · FAX-R2.1); events with neither (cool, pack, transform) keep their ids
+      id: `evt-fax-${sha256Hex(`${tlc}|${cteType}|${eventTime}|${locationId}|${suffix}${extra.toLocationId || kde.ref_doc_number ? `|${extra.toLocationId ?? ''}|${kde.ref_doc_number ?? ''}` : ''}`).slice(0, 16)}`,
       tenantId,
       cteType,
       epcisType: EPCIS_TYPE_FOR_CTE[cteType],
@@ -272,7 +274,13 @@ export function extractionToEvents(fields: ConfirmedFields, ctx: ConfirmContext)
     if (!cooler) return fail('MISSING_FIELD', 'atLocation', 'Name the cooler (at location or from location)');
     const coolAt = need(time('coolingDate', 'eventDate'), 'coolingDate', 'Cooling date is required');
     if (!coolAt.ok) return coolAt;
-    const r1 = build('cool', 'cool', coolAt.value, cooler.id, {}, [base], { ...kdes, ...(val('coolingDate') ? { cooling_date: isoDate(val('coolingDate')) } : {}) });
+    // the farm or field the lot was harvested at, which a cool record needs (BFC-R6 · FAX-R2)
+    const harvestLocation = val('fieldName') || source?.name;
+    const r1 = build('cool', 'cool', coolAt.value, cooler.id, {}, [base], {
+      ...kdes,
+      ...(harvestLocation ? { harvest_location: harvestLocation } : {}),
+      ...(val('coolingDate') ? { cooling_date: isoDate(val('coolingDate')) } : {}),
+    });
     if (!r1.ok) return r1;
     const shipAt = time('shipDate');
     if (!shipAt.ok) return shipAt;

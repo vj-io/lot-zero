@@ -31,7 +31,7 @@ export async function POST(req: Request): Promise<Response> {
   const parsed = parseCsv(csv);
   if (!parsed.ok) return jsonError(400, 'BAD_CSV', parsed.error);
   const { headers, rows } = parsed.value;
-  const proposal = proposeMapping(headers);
+  const proposal = proposeMapping(headers, { cte, duplicates: parsed.value.duplicates });
   const mapping: Mapping = body.value.mapping ?? proposal.mapping;
   for (const [field, header] of Object.entries(mapping)) {
     if (header && !headers.includes(header)) return jsonError(400, 'UNKNOWN_HEADER', `mapping.${field} names a column that is not in the file: "${header}"`, { field });
@@ -44,7 +44,7 @@ export async function POST(req: Request): Promise<Response> {
     const preview = applyMapping(rows.slice(0, 10), mapping, { cte, dataset: ds, tenantId: session?.id ?? NO_SESSION_TENANT, fileName }).map((r, i) =>
       r.ok ? { row: i + 1, event: r.value.event, orphanLots: r.value.newLots.map((l) => l.tlc) } : { row: i + 1, error: r.error },
     );
-    return Response.json({ jobId, headers, proposedMapping: proposal.mapping, unmapped: proposal.unmapped, mapping, preview, missingRequired: missing, rowCount: rows.length });
+    return Response.json({ jobId, headers, proposedMapping: proposal.mapping, unmapped: proposal.unmapped, ambiguous: proposal.ambiguous, mapping, preview, missingRequired: missing, rowCount: rows.length });
   }
 
   if (missing.length) return jsonError(422, 'UNMAPPED_REQUIRED', `Map these required fields before confirming: ${missing.join(', ')}`, { missingRequired: missing });
