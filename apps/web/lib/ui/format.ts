@@ -32,3 +32,17 @@ export function formatDay(iso: string): string {
 }
 
 export const plural = (n: number, one: string, many = `${one}s`): string => `${formatInt(n)} ${n === 1 ? one : many}`;
+
+/**
+ * The accessible name of a copy button: "Copy " + the label with its first letter lower-cased, unless the label
+ * starts with an acronym ("MCP config" stays "Copy MCP config", not "Copy mCP config").
+ */
+export function copyLabel(label: string): string {
+  const acronym = /^[A-Z]{2}/.test(label);
+  return `Copy ${acronym ? label : label.charAt(0).toLowerCase() + label.slice(1)}`;
+}
+
+/** Pounds out above pounds in at a transformation: only then does "kits include other ingredients" explain anything. */
+export function outExceedsIn(x: { quantityLb?: number; inputLb?: number; outputLb?: number }): boolean {
+  return x.inputLb !== undefined && x.outputLb !== undefined && x.outputLb > x.inputLb;
+}

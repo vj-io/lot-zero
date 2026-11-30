@@ -34,8 +34,9 @@ test('CHAT-R10.3, R10.5, R10.6: send, review, confirm, see it on the map', async
   await expect(added).toContainText(`${plural(body.events.length, 'event')}, ${plural(body.lots.length, 'new lot')}, ${plural(body.locations.length, 'new location')}`);
   expect(body.events.length).toBe(1);
 
+  // BFD-R7 / UI-R6.1: the link opens the lot just added
   await added.getByRole('link', { name: 'See it on the map' }).click();
-  await expect(page).toHaveURL(/\/seance$/);
+  await expect(page).toHaveURL(/\/seance\?tlc=TLC-/);
   await traceLoaded(page);
 });
 

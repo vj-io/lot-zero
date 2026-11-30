@@ -1,15 +1,17 @@
 'use client';
 
-import { Fragment, useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
+import Link from 'next/link';
+import { Fragment, useEffect, useMemo, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import type { CanonicalEvent, DataGap, GapsResponse, MapEdge, MapNode, ScopeResult, TraceLocation, TraceResult } from '@lotzero/core';
 import type { Load } from '@/lib/ui/hooks';
-import { formatDay, formatInt, formatLb, locationPounds, plural } from '@/lib/ui/format';
-import { AffectedMark, FORMAT_LABEL, LOW_CONFIDENCE, provenanceText, SourceMark, SourceTag, tagText, Term, UncertainMark } from '../Marks';
+import { formatDay, formatInt, formatLb, locationPounds, outExceedsIn, plural } from '@/lib/ui/format';
+import { Abbr, AffectedMark, FORMAT_LABEL, LOW_CONFIDENCE, provenanceText, SourceMark, SourceTag, tagText, Term, UncertainMark } from '../Marks';
 
 // Workspace panels: counts strip, scope meter, table twin, detail panel, affected list + data
 // gaps, lot picker, reset. Every number is read from an API response; nothing is recomputed.
 
 const TYPE_LABEL: Record<string, string> = { farm: 'Farm', cooler: 'Cooler', packer: 'Packer', processor: 'Processor', dc: 'DC', store: 'Store' };
+const TypeName = ({ type }: { type: string }) => (type === 'dc' ? <Abbr term="DC">DC</Abbr> : <>{TYPE_LABEL[type]}</>);
 const isAffected = (side: string | undefined) => side === 'root' || side === 'forward';
 
 function Status({ side }: { side: string | undefined }) {
@@ -49,7 +51,7 @@ export function CountsStrip({ trace, scope }: { trace: Load<TraceResult>; scope:
 
 // ---------- scope shrink (UI-R5) ----------
 
-export function ScopeMeter({ scope }: { scope: Load<ScopeResult> & { retry: () => void } }) {
+export function ScopeMeter({ scope, skuNames }: { scope: Load<ScopeResult> & { retry: () => void }; skuNames: ReadonlyMap<string, string> }) {
   return (
     <section aria-labelledby="scope-title" className="panel p-4 md:p-5">
       <h2 id="scope-title" className="panel-title">
@@ -64,18 +66,20 @@ export function ScopeMeter({ scope }: { scope: Load<ScopeResult> & { retry: () =
           </button>
         </div>
       )}
-      {scope.status === 'ok' && <ScopeBars s={scope.data} />}
+      {scope.status === 'ok' && <ScopeBars s={scope.data} skuNames={skuNames} />}
     </section>
   );
 }
 
-function ScopeBars({ s }: { s: ScopeResult }) {
+function ScopeBars({ s, skuNames }: { s: ScopeResult; skuNames: ReadonlyMap<string, string> }) {
   const lotPct = s.skuLevel.lbs > 0 ? Math.min(100, (s.lotLevel.lbs / s.skuLevel.lbs) * 100) : 0;
-  const skus = s.skus.length > 1 ? `${s.skus.slice(0, -1).join(', ')} and ${s.skus.at(-1) ?? ''}` : (s.skus[0] ?? '');
+  // product names in plain words, from the lot list; a code with no known product stays as its code
+  const names = s.skus.map((c) => skuNames.get(c) ?? `${c} products`);
+  const skus = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}` : (names[0] ?? '');
   return (
     <>
       <p className="mt-1 text-sm text-muted">
-        Compared with recalling every {skus ? `${skus} lot` : 'lot of the same products'} shipped in the same {s.windowDays}-day window.
+        Compared with recalling every {skus ? `${skus} lot` : 'lot of the same products'} shipped in the same {s.windowDays} days, whichever lot it belongs to.
       </p>
       <p className="mt-3">
         <span className="mono text-3xl font-medium" data-testid="scope-pct">
@@ -86,7 +90,9 @@ function ScopeBars({ s }: { s: ScopeResult }) {
       <div className="mt-3 space-y-3" aria-hidden="true">
         <div>
           <p className="flex justify-between gap-2 text-xs">
-            <span>SKU and date-range recall</span>
+            <span>
+              <Abbr term="SKU">SKU</Abbr> and date-range recall
+            </span>
             <span className="mono">
               {formatLb(s.skuLevel.lbs)} · {plural(s.skuLevel.stores, 'store')}
             </span>
@@ -180,7 +186,8 @@ export function AffectedTable({
   );
 
   return (
-    <div className="overflow-auto rounded-md border border-hairline md:max-h-[560px]" role="region" aria-labelledby="table-caption">
+    <div>
+    <div className="overflow-x-auto rounded-md border border-hairline" role="region" aria-labelledby="table-caption">
       <table className="w-full border-collapse text-sm">
         <caption id="table-caption" className="px-3 py-2 text-left text-sm text-muted">
           Locations reached by <span className="mono text-text">{trace.rootTlc}</span>, the same data as the map. Sort by any column.
@@ -191,7 +198,7 @@ export function AffectedTable({
             {head('name', 'Location')}
             {head('type', 'Type', 'hidden md:table-cell')}
             {head('lots', 'Lots', 'hidden md:table-cell')}
-            {head('lb', 'Pounds', 'text-right')}
+            {head('lb', 'Pounds received here', 'text-right')}
             <th scope="col" className="hidden bg-surface-2 px-3 py-2 text-left font-medium lg:table-cell">
               Sources
             </th>
@@ -208,7 +215,9 @@ export function AffectedTable({
                   {l.name}
                 </button>
               </th>
-              <td className="hidden px-3 py-2 text-muted md:table-cell">{TYPE_LABEL[l.type]}</td>
+              <td className="hidden px-3 py-2 text-muted md:table-cell">
+                <TypeName type={l.type} />
+              </td>
               <td className="mono hidden px-3 py-2 text-xs md:table-cell">
                 <span className="flex flex-wrap gap-x-2">
                   {l.tlcs.map((t) => (
@@ -232,6 +241,14 @@ export function AffectedTable({
           ))}
         </tbody>
       </table>
+    </div>
+    <p className="mt-2 text-xs text-muted" data-testid="pounds-note">
+      <strong className="font-medium text-text">Received here</strong> is what each location recorded as received. “Who pulls what”, below, counts what was shipped to each location, so it can be larger where a shipment has no receiving record.
+      {trace.locations.some(outExceedsIn) && ' Kits include other ingredients, so pounds out can exceed pounds in.'}
+    </p>
+    <p className="mt-1 text-xs text-muted" data-testid="rounding-note">
+      Pounds are rounded for each location, so a sum of rows can differ from a total by 1 lb.
+    </p>
     </div>
   );
 }
@@ -354,7 +371,7 @@ export function NodeDetail({ selectedId, nodes, edges, trace, sessionEvents, onS
         {node.name}
       </h2>
       <p className="mt-1 text-sm text-muted">
-        {TYPE_LABEL[node.type]}
+        <TypeName type={node.type} />
         {node.city ? ` · ${node.city}` : ''}
       </p>
       <p className="mt-2 text-sm">
@@ -364,11 +381,11 @@ export function NodeDetail({ selectedId, nodes, edges, trace, sessionEvents, onS
         (split ? (
           // BFA-R5 / TE-R2.2: at a transformation, quantityLb is inputs plus outputs, so show the split instead.
           <p className="mt-2 text-sm">
-            <span className="mono">{formatLb(split.inputLb)}</span> of traced lots went into transformations here and <span className="mono">{formatLb(split.outputLb)}</span> came out
+            <span className="mono">{formatLb(split.inputLb)}</span> of traced lots went into transformations here and <span className="mono">{formatLb(split.outputLb)}</span> came out{outExceedsIn(split) ? '. Kits include other ingredients, so out can exceed in.' : ''}
           </p>
         ) : (
           <p className="mt-2 text-sm">
-            <span className="mono">{formatLb(loc?.quantityLb ?? node.quantityLb)}</span> of traced lots passed through here
+            <span className="mono">{formatLb(loc?.quantityLb ?? node.quantityLb)}</span> of traced lots {node.type === 'dc' || node.type === 'store' ? 'received here' : 'passed through here'}
           </p>
         ))}
       {tlcs.length > 0 && (
@@ -480,6 +497,12 @@ const GAP_LABEL: Record<GapKind, string> = {
   low_confidence: 'Low-confidence record you added',
 };
 const GAP_ORDER: GapKind[] = ['missing_ship', 'missing_cte', 'orphan_lot', 'mass_balance', 'mass_balance_unknown', 'missing_kde', 'low_confidence', 'no_upstream_events'];
+/** One plain line under a gap group that uses a term of the trade. */
+const GAP_HELP: Partial<Record<GapKind, ReactNode>> = {
+  mass_balance: 'The pounds that came out of a transformation do not match the pounds that went in (mass balance).',
+  missing_kde: <>A fact the FDA requires for a tracking event (a key data element, <Abbr term="KDE">KDE</Abbr>) is blank.</>,
+  missing_cte: <>A tracking event (<Abbr term="CTE">CTE</Abbr>) that should have a record has none.</>,
+};
 interface GapItem {
   key: string;
   kind: GapKind;
@@ -498,10 +521,19 @@ function GapGroups({ items }: { items: GapItem[] }) {
             <h4 className="text-sm font-semibold">
               <UncertainMark label={GAP_LABEL[k]} /> <span className="mono text-muted">· {group.length}</span>
             </h4>
-            <ul className={`mt-1 space-y-1 text-sm ${group.length > 4 ? 'max-h-48 overflow-y-auto pr-1' : ''}`}>
+            {GAP_HELP[k] && <p className="text-xs text-muted">{GAP_HELP[k]}</p>}
+            <ul className="mt-1 space-y-1 text-sm">
               {group.map((g) => (
                 <li key={g.key} className="rounded-sm border border-dashed border-uncertain px-2 py-1">
                   {g.message}
+                  {k === 'missing_cte' && /no cool record/.test(g.message) && (
+                    <>
+                      {' '}
+                      <Link href="/seance/intake" className="link inline-flex min-h-11 items-center">
+                        Add the cooling record
+                      </Link>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>
@@ -633,9 +665,9 @@ function LotCombo({ tlc, options, onPick }: { tlc: string; options: LotOption[];
   }
 
   return (
-    <form role="search" aria-label="Choose a lot to trace" onSubmit={submit} className="flex flex-col gap-2">
+    <form id="lot-form" role="search" aria-label="Choose a lot to trace" onSubmit={submit} className="flex flex-col gap-2">
       <label htmlFor="lot-input" className="text-sm text-muted">
-        Lot code (TLC) or product
+        Lot code (<Abbr term="TLC">TLC</Abbr>) or product
       </label>
       <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative sm:w-96">

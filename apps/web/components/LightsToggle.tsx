@@ -9,15 +9,22 @@ const subscribe = (fn: () => void) => {
   return () => listeners.delete(fn);
 };
 
-/** "Lights On" switch (UI-R6.1): a real toggle button whose pressed state is the plain theme. */
+/**
+ * "Lights On" switch (UI-R6.1): a real toggle button whose pressed state is the plain theme. The accessible name stays
+ * "Lights On" and aria-pressed carries the state. The state word ("on" / "off") is drawn after the label by CSS
+ * (`.lights-state::after`), so the visible label text is exactly the name (WCAG 2.5.3, axe label-content-name-mismatch)
+ * while sighted users still see the state.
+ */
 export function LightsToggle() {
   const theme = useSyncExternalStore<Theme>(subscribe, readTheme, () => 'haunted');
   const on = theme === 'lights';
   return (
     <button
       type="button"
-      className="btn btn-secondary px-3 text-sm"
+      className="btn btn-secondary lights-state px-3 text-sm"
+      data-state={on ? 'on' : 'off'}
       aria-pressed={on}
+      aria-label="Lights On"
       onClick={() => {
         applyTheme(on ? 'haunted' : 'lights');
         listeners.forEach((fn) => fn());

@@ -8,3 +8,26 @@ describe('locationPounds (BFA-R5 / TE-R2.2, UI table twin)', () => {
     expect(locationPounds({ quantityLb: 220 })).toBe(formatLb(220));
   });
 });
+
+import { copyLabel } from './format';
+
+describe('copyLabel (BFD-R7 / UI-R8)', () => {
+  it('BFD-R7 / UI-R8: lower-cases a leading ordinary word but keeps an acronym', () => {
+    expect(copyLabel('MCP config (for example .kiro/settings/mcp.json)')).toBe('Copy MCP config (for example .kiro/settings/mcp.json)');
+    expect(copyLabel('Install command (Kiro CLI)')).toBe('Copy install command (Kiro CLI)');
+    expect(copyLabel('Remote MCP URL')).toBe('Copy remote MCP URL');
+    expect(copyLabel('Headless check')).toBe('Copy headless check');
+  });
+});
+
+import { outExceedsIn } from './format';
+
+describe('outExceedsIn (BFD-R6 / UI-R2)', () => {
+  it('BFD-R6 / UI-R2: true only when pounds out are above pounds in', () => {
+    expect(outExceedsIn({ inputLb: 4200, outputLb: 4824 })).toBe(true);
+    expect(outExceedsIn({ inputLb: 4200, outputLb: 4200 })).toBe(false);
+    expect(outExceedsIn({ inputLb: 4824, outputLb: 4200 })).toBe(false);
+    expect(outExceedsIn({ quantityLb: 10 })).toBe(false);
+    expect(outExceedsIn({ inputLb: 4200 })).toBe(false);
+  });
+});

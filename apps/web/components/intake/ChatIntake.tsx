@@ -3,6 +3,8 @@
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { confirmChat, sendChatDemo, type ChatConfirmRequest, type ChatDemoResponse } from '@/lib/ui/api';
 import { plural } from '@/lib/ui/format';
+import { chatReadBy } from '@/lib/ui/labels';
+import { lotToOpen } from '@/lib/ui/links';
 import { appendDelta, ensureSession } from '@/lib/ui/session';
 import { SourceTag, Term } from '../Marks';
 import { ReviewField } from './ReviewField';
@@ -28,7 +30,7 @@ const LOT_KEYS = [
 const LOW_LABEL = 'Low confidence — check this field';
 
 type Role = 'input' | 'output';
-type Applied = { added: ReturnType<typeof appendDelta>; warnings: string[] };
+type Applied = { added: ReturnType<typeof appendDelta>; warnings: string[]; openTlc?: string };
 
 /** The sent message; slides in with a transition only when motion is allowed (CHAT-R10.9). */
 function Bubble({ text }: { text: string }) {
@@ -70,6 +72,7 @@ export function ChatIntake({ sampleBatchCard, lowConfidence }: { sampleBatchCard
     setBusy(true);
     setError(null);
     setSent((s) => [...s, message]);
+    setText('');
     const r = await sendChatDemo(message);
     setBusy(false);
     if (!r.ok) {
@@ -122,7 +125,7 @@ export function ChatIntake({ sampleBatchCard, lowConfidence }: { sampleBatchCard
       setError({ message: `The batch was not added: ${r.error.message}`, field: errorField(r.error.details) });
       return;
     }
-    setResult({ added: appendDelta({ locations: r.value.locations, lots: r.value.lots, events: r.value.events }), warnings: r.value.warnings });
+    setResult({ added: appendDelta({ locations: r.value.locations, lots: r.value.lots, events: r.value.events }), warnings: r.value.warnings, openTlc: lotToOpen(r.value.events) });
   }
 
   // the confirm route counts input lots first, then outputs: map `lots.<i>.<k>` back to a field key
@@ -227,8 +230,8 @@ export function ChatIntake({ sampleBatchCard, lowConfidence }: { sampleBatchCard
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-base font-semibold">Review before adding</h3>
             <SourceTag text={pending.label} isNew />
-            <span className="text-sm text-muted">
-              Read by: <span data-testid="chat-provider">{pending.provider}</span> · {pending.channel}
+            <span className="text-sm text-muted" data-testid="chat-provider">
+              {chatReadBy(pending.provider, pending.channel)}
             </span>
           </div>
           {pending.lowConfidence.length > 0 && (
@@ -288,7 +291,7 @@ export function ChatIntake({ sampleBatchCard, lowConfidence }: { sampleBatchCard
               </button>
             </div>
           )}
-          {result && (result.added.ok ? <Added added={result.added.added} warnings={result.warnings} /> : <p role="alert" className="mt-3 alert p-3 text-sm">{result.added.message}</p>)}
+          {result && (result.added.ok ? <Added added={result.added.added} warnings={result.warnings} openTlc={result.openTlc} /> : <p role="alert" className="mt-3 alert p-3 text-sm">{result.added.message}</p>)}
         </div>
       )}
     </section>

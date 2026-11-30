@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { SourceTag } from '../Marks';
 
 /**
@@ -15,6 +16,7 @@ export function ReviewField({
   checkLabel = 'Check this field',
   flagIcon = false,
   error,
+  hint,
   onChange,
 }: {
   id: string;
@@ -28,10 +30,12 @@ export function ReviewField({
   checkLabel?: string;
   flagIcon?: boolean;
   error?: string;
+  /** a standing hint under the field, announced as its description (BFD-R3 / FAX-R3) */
+  hint?: ReactNode;
   onChange: (value: string) => void;
 }) {
   const check = !edited && confidence < low;
-  const describedBy = [check ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ');
+  const describedBy = [check ? `${id}-hint` : '', hint ? `${id}-tip` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ');
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -61,6 +65,11 @@ export function ReviewField({
       {check && (
         <span id={`${id}-hint`} className="sr-only">
           Low confidence {confidence.toFixed(2)}. {checkLabel}.
+        </span>
+      )}
+      {hint && (
+        <span id={`${id}-tip`} className="mt-1 block text-xs text-muted">
+          {hint}
         </span>
       )}
       {error && (

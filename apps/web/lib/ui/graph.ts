@@ -50,7 +50,7 @@ export interface DisplayGraph {
 
 export const COL_W = 224;
 export const ROW_H = 128;
-export const STORE_ROW_H = 76;
+export const STORE_ROW_H = 84;
 /** Store-group card (≈85 px) plus its "Show n stores" toggle at the largest size SupplyMap scales it to (TOGGLE_MAX_H). */
 export const GROUP_ROW_H = 168;
 

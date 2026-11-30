@@ -3,11 +3,14 @@
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import type { CanonicalEvent } from '@lotzero/core';
-import { confirmCsv, confirmFax, extractFax, ingestX12, previewCsv, type CsvPreviewResponse } from '@/lib/ui/api';
+import { confirmCsv, confirmFax, extractFax, getTrace, ingestX12, previewCsv, type CsvPreviewResponse } from '@/lib/ui/api';
 import { formatDay, formatInt, plural } from '@/lib/ui/format';
 import { useApi } from '@/lib/ui/hooks';
-import { appendDelta, ensureSession, hasRows, useSession } from '@/lib/ui/session';
-import { Plate, SourceTag, Term, UncertainMark } from '../Marks';
+import { DEMO_EXTRACTION_LABEL, providerLabel } from '@/lib/ui/labels';
+import { lotToOpen } from '@/lib/ui/links';
+import { refMatchWarning } from '@/lib/ui/refcheck';
+import { appendDelta, ensureSession, getSession, hasRows, useSession } from '@/lib/ui/session';
+import { Abbr, Plate, SourceTag, Term, UncertainMark } from '../Marks';
 import { Ack997Draft } from './Ack997Draft';
 import { ChatIntake } from './ChatIntake';
 import { ReviewField } from './ReviewField';
@@ -140,7 +143,7 @@ function X12Card({ job, onDiscard }: { job: Job; onDiscard: () => void }) {
               Add {plural(res.data.events.length, 'event')} to the trace
             </button>
           )}
-          {added && (added.ok ? <Added added={added.added} /> : <ErrorBox message={added.message} onDiscard={onDiscard} />)}
+          {added && (added.ok ? <Added added={added.added} openTlc={lotToOpen(res.data.events)} /> : <ErrorBox message={added.message} onDiscard={onDiscard} />)}
           {res.data.ack997 && <Ack997Draft ack={res.data.ack997} />}
         </div>
       )}
@@ -153,7 +156,7 @@ function X12Card({ job, onDiscard }: { job: Job; onDiscard: () => void }) {
 function CsvCard({ job, fields, required, onDiscard }: { job: Job; fields: string[]; required: Record<'receive' | 'ship', string[]>; onDiscard: () => void }) {
   const [cte, setCte] = useState<'receive' | 'ship'>('receive');
   const [userMapping, setUserMapping] = useState<Record<string, string> | null>(null);
-  const [result, setResult] = useState<{ added: ReturnType<typeof appendDelta>; rowErrors: { row: number; message: string }[] } | { error: string } | null>(null);
+  const [result, setResult] = useState<{ added: ReturnType<typeof appendDelta>; rowErrors: { row: number; message: string }[]; openTlc?: string } | { error: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const key = `${job.id}:${cte}:${JSON.stringify(userMapping)}`;
   const preview = useApi(key, async () =>
@@ -175,7 +178,7 @@ function CsvCard({ job, fields, required, onDiscard }: { job: Job; fields: strin
     const r = await confirmCsv({ csv: await job.file.text(), fileName: job.fileName, cte, mapping, session: ensureSession() });
     setBusy(false);
     if (!r.ok) setResult({ error: r.error.message });
-    else setResult({ added: appendDelta({ locations: r.value.locations, lots: r.value.lots, events: r.value.events }), rowErrors: r.value.rowErrors });
+    else setResult({ added: appendDelta({ locations: r.value.locations, lots: r.value.lots, events: r.value.events }), rowErrors: r.value.rowErrors, openTlc: lotToOpen(r.value.events) });
   }
 
   const missing = data?.missingRequired ?? [];
@@ -267,7 +270,7 @@ function CsvCard({ job, fields, required, onDiscard }: { job: Job; fields: strin
         ('error' in result ? (
           <ErrorBox message={`The rows were not added: ${result.error}`} onDiscard={onDiscard} />
         ) : result.added.ok ? (
-          <Added added={result.added.added} warnings={result.rowErrors.map((e) => `Row ${e.row}: ${e.message}`)} />
+          <Added added={result.added.added} warnings={result.rowErrors.map((e) => `Row ${e.row}: ${e.message}`)} openTlc={result.openTlc} />
         ) : (
           <ErrorBox message={result.added.message} onDiscard={onDiscard} />
         ))}
@@ -281,7 +284,7 @@ function FaxCard({ job, order, low, onDiscard }: { job: Job; order: string[]; lo
   const ex = useApi(job.id, () => extractFax(job.file, job.fileName));
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [cteChoice, setCteChoice] = useState<'transform' | 'initial_pack'>('transform');
-  const [result, setResult] = useState<{ added: ReturnType<typeof appendDelta>; warnings: string[] } | { error: string } | null>(null);
+  const [result, setResult] = useState<{ added: ReturnType<typeof appendDelta>; warnings: string[]; openTlc?: string; notice?: string | null } | { error: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const data = ex.status === 'ok' ? ex.data : null;
   const keys = data ? order.filter((k) => data.fields[k]) : [];
@@ -299,7 +302,20 @@ function FaxCard({ job, order, low, onDiscard }: { job: Job; order: string[]; lo
     const r = await confirmFax({ jobId: data.jobId, documentType: data.documentType, ...(data.documentType === 'batch_card' ? { cteChoice } : {}), fields, session: ensureSession() });
     setBusy(false);
     if (!r.ok) setResult({ error: r.error.message });
-    else setResult({ added: appendDelta({ locations: r.value.locations, lots: r.value.lots, events: r.value.events }), warnings: r.value.warnings });
+    else {
+      const added = appendDelta({ locations: r.value.locations, lots: r.value.lots, events: r.value.events });
+      const openTlc = lotToOpen(r.value.events);
+      setResult({ added, warnings: r.value.warnings, openTlc });
+      // BFD-R3: does any other record on the lot's routes carry this reference number? (a misread BOL matches none)
+      const reference = fields.refDocNumber?.value;
+      if (added.ok && openTlc && reference) {
+        const t = await getTrace(openTlc, getSession());
+        if (t.ok) {
+          const notice = refMatchWarning({ reference, lot: openTlc, trace: t.value, ownEventIds: r.value.events.map((e) => e.id) });
+          setResult((cur) => (cur && 'added' in cur ? { ...cur, notice } : cur));
+        }
+      }
+    }
   }
 
   return (
@@ -315,9 +331,15 @@ function FaxCard({ job, order, low, onDiscard }: { job: Job; order: string[]; lo
             ) : (
               <p className="rounded-md border border-hairline p-4 text-sm text-muted">No preview for this file type. The extracted fields are on the right.</p>
             )}
-            <figcaption className="mt-2 text-sm">
-              <span className="text-muted">Read by: </span>
-              <span data-testid="fax-provider">{data.providerLabel ?? data.provider}</span>
+            {job.previewUrl && /^image\//.test(data.mediaType ?? 'image/') && (
+              <a href={job.previewUrl} target="_blank" rel="noopener noreferrer" className="link mt-2 inline-flex min-h-11 items-center text-sm">
+                Open the fax image full size
+              </a>
+            )}
+            <figcaption className="mt-1 text-sm">
+              {/* the demo label is a whole sentence; a real provider is named after "Read by:" */}
+              {providerLabel(data.providerLabel ?? data.provider) !== DEMO_EXTRACTION_LABEL && <span className="text-muted">Read by: </span>}
+              <span data-testid="fax-provider">{providerLabel(data.providerLabel ?? data.provider)}</span>
             </figcaption>
           </figure>
           <div>
@@ -354,6 +376,13 @@ function FaxCard({ job, order, low, onDiscard }: { job: Job; order: string[]; lo
                     edited={k in edits}
                     low={low}
                     disabled={!!result}
+                    hint={
+                      k === 'refDocNumber' ? (
+                        <>
+                          O and 0 are easy to misread — compare with the <Abbr term="BOL">BOL</Abbr> on the fax
+                        </>
+                      ) : undefined
+                    }
                     onChange={(v) => setEdits((e) => ({ ...e, [k]: v }))}
                   />
                 );
@@ -374,7 +403,7 @@ function FaxCard({ job, order, low, onDiscard }: { job: Job; order: string[]; lo
               ('error' in result ? (
                 <ErrorBox message={`The fields were not added: ${result.error}`} onDiscard={onDiscard} />
               ) : result.added.ok ? (
-                <Added added={result.added.added} warnings={result.warnings} />
+                <Added added={result.added.added} warnings={result.warnings} openTlc={result.openTlc} notice={result.notice} />
               ) : (
                 <ErrorBox message={result.added.message} onDiscard={onDiscard} />
               ))}
@@ -449,7 +478,7 @@ export function Intake({
         <Term themed="Séance Intake" plain="Upload records" />
       </h1>
       <p className="mt-2 max-w-[66ch] text-muted">
-        Add an X12 856 advance ship notice, a CSV receiving log or a faxed certificate. You review every file before it joins the trace. Confirmed records stay in this browser for 24 hours.
+        Add an <Abbr term="X12">X12</Abbr> <Abbr term="856">856</Abbr> advance ship notice, a CSV receiving log or a faxed certificate. You review every file before it joins the trace. Confirmed records stay in this browser for 24 hours.
       </p>
 
       <div className="mt-6 grid gap-6 md:grid-cols-3">
@@ -494,7 +523,7 @@ export function Intake({
           </div>
           {note && (
             <p role="alert" className="alert mt-3 p-3 text-sm">
-
+              {note}
             </p>
           )}
         </section>

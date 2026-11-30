@@ -65,16 +65,23 @@ test('FAX-R2.1, FAX-R3, EDI: 856 + corrected fax + CSV → new marks on the map 
   expect(faxEvents.length).toBeGreaterThan(0);
   for (const e of faxEvents) expect(e.confidence).toBeGreaterThanOrEqual(0.8);
 
+  // BFD-R7 / UI-R6.1: the link opens the lot just added (the first lot of the CSV rows), not the default lot
   await csv.getByRole('link', { name: 'See it on the map' }).click();
-  await expect(page).toHaveURL(/\/seance$/);
+  await expect(page).toHaveURL(/\/seance\?tlc=TLC-[A-Z]+-\d+$/);
+  const opened = new URL(page.url()).searchParams.get('tlc') ?? '';
+  await traceLoaded(page);
+  await expect(page.getByTestId('count-pounds')).toHaveText(/lb$/);
+  expect(await shownCounts(page)).toEqual(await apiCounts(page.request, opened, session));
+  for (const f of ['X12', 'FAX', 'CSV']) await expect(page.getByText(`New · ${f}`).first()).toBeVisible();
+
+  // the scenario lot, now over the merged records (the assertions this test always made)
+  await page.goto('/seance');
   await traceLoaded(page);
   await expect(page.getByTestId('count-pounds')).toHaveText(/lb$/);
   const after = await shownCounts(page);
   expect(after).toEqual(await apiCounts(page.request, undefined, session));
   expect(Number(after.locations)).toBeGreaterThan(Number(before.locations));
   expect(Number(after.stores)).toBeGreaterThan(Number(before.stores));
-
-  for (const f of ['X12', 'FAX', 'CSV']) await expect(page.getByText(`New · ${f}`).first()).toBeVisible();
 
   // the confirmed fax supplies the cooler's ship record, so that gap is gone
   await expect(gaps.getByRole('heading', { name: /In this trace/ })).toBeVisible({ timeout: 30_000 });

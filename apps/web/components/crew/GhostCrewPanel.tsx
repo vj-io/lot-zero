@@ -6,6 +6,7 @@ import { AuditorOutput, ScribeOutput, TracerOutput } from '@/lib/crew/agents';
 import { freshRun, reduceRun, takeFrames, type AgentView, type Audit, type CrewRun } from '@/lib/crew/view';
 import { exportFile, type ExportKind } from '@/lib/ui/api';
 import { formatInt, plural } from '@/lib/ui/format';
+import { crewModelLabel } from '@/lib/ui/labels';
 import { hasRows } from '@/lib/ui/session';
 import { Term } from '../Marks';
 
@@ -100,7 +101,13 @@ export function GhostCrewPanel({ tlc, session }: { tlc: string; session?: Sessio
       )}
       {run.model && (
         <p className="mt-3 text-sm text-muted">
-          Narrative and draft written by: <span className="mono text-text">{run.model}</span>
+          {run.model === crewModelLabel(run.model) ? (
+            <>
+              Narrative and draft written by: <span className="mono text-text">{run.model}</span>
+            </>
+          ) : (
+            crewModelLabel(run.model)
+          )}
         </p>
       )}
     </section>

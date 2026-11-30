@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { exportFile, type ExportFile, type ExportKind } from '@/lib/ui/api';
-import { elapsedMs, formatDuration, formatRemaining, freezeClock, resetClock, startClock, useClock } from '@/lib/ui/clock';
+import { elapsedMs, formatDuration, formatRemaining, freezeClock, getClock, IDLE_CLOCK, restartClock, setClockFiles, useClock, type ClockFile } from '@/lib/ui/clock';
 import { formatBytes, formatInt } from '@/lib/ui/format';
 import { getSession } from '@/lib/ui/session';
 import { Disclaimer, Term } from '../Marks';
@@ -11,11 +11,11 @@ import { Disclaimer, Term } from '../Marks';
 // times come from the X- headers; the clock freezes when all six have arrived. Downloads are
 // links the user clicks, never automatic.
 
-const KINDS: { kind: ExportKind; title: string; unit: string }[] = [
+const KINDS: { kind: ExportKind; title: string; unit: string; note?: string }[] = [
   { kind: 'csv', title: 'FDA sortable spreadsheet · CSV', unit: 'row' },
   { kind: 'xlsx', title: 'FDA sortable spreadsheet · XLSX', unit: 'row' },
-  { kind: 'fda-template', title: 'FDA template · one tab per CTE (XLSX)', unit: 'row' },
-  { kind: 'epcis', title: 'EPCIS 2.0 · JSON-LD', unit: 'event' },
+  { kind: 'fda-template', title: 'FDA template · one tab per CTE (XLSX)', unit: 'row', note: 'CTE: a critical tracking event such as cooling, shipping or receiving.' },
+  { kind: 'epcis', title: 'EPCIS 2.0 · JSON-LD', unit: 'event', note: 'EPCIS 2.0 is a GS1 standard format for supply chain events.' },
 ];
 
 // The hold lists card is one card backed by two files (RA-R7).
@@ -27,43 +27,44 @@ const FAILURE_TITLE: Partial<Record<ExportKind, string>> = { 'holds-csv': `${HOL
 /** Distinct link names, so the two XLSX downloads are told apart by screen readers too. */
 const DOWNLOAD_LABEL: Record<ExportKind, string> = { csv: 'CSV', xlsx: 'XLSX', 'fda-template': 'FDA template XLSX', epcis: 'JSON-LD', 'holds-csv': 'hold lists CSV', 'holds-html': 'printable hold lists' };
 
-type Run =
-  | { status: 'idle' }
-  | { status: 'busy' }
-  | { status: 'done'; files: { file: ExportFile; url: string }[] }
-  | { status: 'error'; failures: string[] };
+// The finished files live in the clock store (BFD-R1), so they survive leaving and returning to the workspace.
+type Run = { status: 'idle' } | { status: 'busy' } | { status: 'error'; failures: string[] };
 
-export function ExorcisePanel({ tlc, ready }: { tlc: string; ready: boolean }) {
-  const clock = useClock();
+export function ExorcisePanel({ tlc, clockKey, ready }: { tlc: string; clockKey: string; ready: boolean }) {
+  // a clock bound to another lot or session is not this panel's: show idle until the workspace binds it
+  const stored = useClock();
+  const clock = stored.key === clockKey ? stored : IDLE_CLOCK;
   const [run, setRun] = useState<Run>({ status: 'idle' });
-
-  useEffect(() => {
-    if (run.status !== 'done') return;
-    return () => run.files.forEach((f) => URL.revokeObjectURL(f.url));
-  }, [run]);
 
   async function exorcise() {
     setRun({ status: 'busy' });
+    const requestKey = getClock().key;
     const session = getSession();
     const results = await Promise.all(ALL_KINDS.map((kind) => exportFile(kind, tlc, session)));
     const failures = results.flatMap((r, i) => (r.ok ? [] : [`${FAILURE_TITLE[ALL_KINDS[i] as ExportKind] ?? KINDS.find((k) => k.kind === ALL_KINDS[i])?.title ?? ''}: ${r.error.message}`]));
     const files = results.flatMap((r) => (r.ok ? [r.value] : []));
+    // the lot or the session changed while the files were being made: they belong to a request that no longer shows
+    if (getClock().key !== requestKey) {
+      setRun({ status: 'idle' });
+      return;
+    }
     if (failures.length) {
       setRun({ status: 'error', failures });
       return;
     }
     const reported = files.map((f) => f.generationMs).filter((n): n is number => n !== undefined);
+    setClockFiles(files.map((file) => ({ file, url: URL.createObjectURL(file.blob) })));
     freezeClock(reported.length ? Math.max(...reported) : undefined);
-    setRun({ status: 'done', files: files.map((file) => ({ file, url: URL.createObjectURL(file.blob) })) });
+    setRun({ status: 'idle' });
   }
 
   function newRequest() {
-    resetClock();
-    startClock();
+    restartClock();
     setRun({ status: 'idle' });
   }
 
   const frozen = clock.phase === 'frozen';
+  const done: ClockFile[] = frozen ? clock.files : [];
   return (
     <section aria-labelledby="clock-title" className="panel p-4 md:p-5">
       <h2 id="clock-title" className="text-sm font-medium text-muted">
@@ -118,13 +119,14 @@ export function ExorcisePanel({ tlc, ready }: { tlc: string; ready: boolean }) {
             </button>
           </div>
         )}
-        {run.status === 'done' && (
+        {done.length > 0 && (
           <ul className="flex flex-col gap-2" aria-label="Export files">
-            {run.files.filter(({ file }) => !HOLD_KINDS.includes(file.kind)).map(({ file, url }, idx) => {
+            {done.filter(({ file }) => !HOLD_KINDS.includes(file.kind)).map(({ file, url }, idx) => {
               const k = KINDS.find((x) => x.kind === file.kind);
               return (
                 <li key={file.kind} className="rounded-md border border-hairline bg-surface-2 p-3">
                   <p className="font-semibold">{k?.title}</p>
+                  {k?.note && <p className="text-xs text-muted">{k.note}</p>}
                   <p className="mono mt-0.5 text-xs text-muted">
                     {file.count !== undefined ? `${formatInt(file.count)} ${file.count === 1 ? k?.unit : `${k?.unit}s`}` : 'count not reported'}
                     {' · '}
@@ -150,7 +152,7 @@ export function ExorcisePanel({ tlc, ready }: { tlc: string; ready: boolean }) {
                 </li>
               );
             })}
-            <HoldCard files={run.files.filter(({ file }) => HOLD_KINDS.includes(file.kind))} />
+            <HoldCard files={done.filter(({ file }) => HOLD_KINDS.includes(file.kind))} />
           </ul>
         )}
         {frozen && (

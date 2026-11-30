@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { RadarMatch, RadarReport, RadarResponse } from '@lotzero/core';
 import { getRadar } from '@/lib/ui/api';
 import { plural } from '@/lib/ui/format';
+import { orderCandidates } from '@/lib/ui/links';
 import { useApi } from '@/lib/ui/hooks';
 import { Plate } from '../Marks';
 
@@ -28,8 +29,9 @@ const SOURCE: Record<RadarResponse['source'], { label: string; note: string; cls
 };
 
 /** The candidate lots (up to 100) travel to the map as switchable chips (RR-R3.1). */
-function traceHref(m: RadarMatch): string {
-  const lots = m.candidateTlcs.slice(0, 100);
+function traceHref(m: RadarMatch, patientZero: string): string {
+  // Patient Zero first when it is a candidate (BFD-R7 / RR-R3.1), then the engine's order
+  const lots = orderCandidates(m.candidateTlcs, patientZero).slice(0, 100);
   return `/seance?tlc=${encodeURIComponent(lots[0] ?? '')}&lots=${encodeURIComponent(lots.join(','))}`;
 }
 
@@ -53,7 +55,7 @@ function ReportFacts({ r }: { r: RadarReport }) {
   );
 }
 
-function MatchCard({ m }: { m: RadarMatch }) {
+function MatchCard({ m, patientZero }: { m: RadarMatch; patientZero: string }) {
   const field = m.matchedField === 'recallingFirm' ? 'recalling firm' : 'product description';
   return (
     <li className="panel p-4 md:p-5">
@@ -73,7 +75,7 @@ function MatchCard({ m }: { m: RadarMatch }) {
       <div className="mt-3 flex flex-wrap items-center gap-3">
         {m.candidateTlcs.length > 0 ? (
           <>
-            <Link className="btn btn-primary" href={traceHref(m)}>
+            <Link className="btn btn-primary" href={traceHref(m, patientZero)}>
               Trace matching lots
             </Link>
             <span className="text-sm text-muted">
@@ -89,7 +91,7 @@ function MatchCard({ m }: { m: RadarMatch }) {
   );
 }
 
-export function Radar() {
+export function Radar({ patientZero }: { patientZero: string }) {
   const radar = useApi('radar', () => getRadar());
   return (
     <main id="main" className="mx-auto max-w-[1100px] px-4 pb-16 pt-6 md:px-6">
@@ -111,9 +113,14 @@ export function Radar() {
         <>
           <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm" data-testid="radar-source">
             <span className={`rounded-md border-2 px-2 py-0.5 font-semibold ${SOURCE[radar.data.source].cls}`}>{SOURCE[radar.data.source].label}</span>
-            <span>openFDA · public FDA data</span>
+            <span>
+              openFDA · public FDA data ·{' '}
+              <a className="link inline-flex min-h-11 items-center" href="https://open.fda.gov/terms/" target="_blank" rel="noopener noreferrer">
+                openFDA terms
+              </a>
+            </span>
             <span className="text-muted">
-              Fetched {utc(radar.data.fetchedAt)} · reports since {ymd(radar.data.since)} · {SOURCE[radar.data.source].note}
+              Fetched {utc(radar.data.fetchedAt)} · reports since {ymd(radar.data.since)} · {SOURCE[radar.data.source].note}. The data does not imply FDA endorsement of LOT ZERO.
             </span>
           </div>
           {radar.data.error && <p className="mt-2 text-sm text-muted">Note from the fetch: {radar.data.error}</p>}
@@ -125,7 +132,7 @@ export function Radar() {
             {radar.data.matches.length ? (
               <ul className="mt-3 flex flex-col gap-4">
                 {radar.data.matches.map((m) => (
-                  <MatchCard key={m.report.recallNumber} m={m} />
+                  <MatchCard key={m.report.recallNumber} m={m} patientZero={patientZero} />
                 ))}
               </ul>
             ) : (
@@ -141,7 +148,7 @@ export function Radar() {
             {radar.data.sample.matches.length ? (
               <ul className="mt-3 flex flex-col gap-4">
                 {radar.data.sample.matches.map((m) => (
-                  <MatchCard key={m.report.recallNumber} m={m} />
+                  <MatchCard key={m.report.recallNumber} m={m} patientZero={patientZero} />
                 ))}
               </ul>
             ) : (
