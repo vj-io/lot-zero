@@ -131,12 +131,12 @@ Constraints for every task: use only dependencies already declared in the worksp
     - In the existing `apps/web/lib/ui/api` test file (create `api.test.ts` beside it if none): mocked `fetch` checks URL, method and `format` for both kinds, count header parsing, filename fallback, and `getHoldLists` rejecting an invalid body
     - _Requirements: 7.3, 8.1_
 
-- [ ] 13. Exorcise panel hold lists card (RA-R7, FX-R7.1)
+- [x] 13. Exorcise panel hold lists card (RA-R7, FX-R7.1) (evidence: docs/kiro-evidence/23-fda-auditor-spec-close.md)
   - [x] 13.1 Add the hold lists card to `apps/web/components/seance/ExorcisePanel.tsx` (RA-R7.1–7.6, FX-R7.1)
     - `HOLD_KINDS`, `HOLD_TITLE = 'Hold lists · per store (CSV + printable)'`; `Promise.all` over six kinds; failures named `${HOLD_TITLE} (CSV|printable): …` in the existing list; retry reruns all six; clock freezes at max `generationMs`; fifth `<li>` with `{n} locations · generated in {ms}` and links `Download hold lists CSV` (`data-export="holds-csv"`) and `Download printable hold lists` (`data-export="holds-html"`); existing card classes and tokens only; updated busy line; `<Disclaimer />` kept
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6_
 
-- [ ] 14. Who pulls what table (RA-R8)
+- [x] 14. Who pulls what table (RA-R8) (evidence: docs/kiro-evidence/23-fda-auditor-spec-close.md)
   - [x] 14.1 Create `apps/web/components/seance/PullTable.tsx` (RA-R8.1–8.6)
     - Loading, error (`role="alert"` + `Retry the pull list`), empty and table states as in design; wrapper `role="region"`, `aria-labelledby="pull-caption"`, `tabIndex={0}`; caption `Who pulls what`; `th scope="col"` Location, Type, Lots, Pounds; lot codes and pounds in `mono`, selectable; "pounds incomplete" text label; tokens only
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6_

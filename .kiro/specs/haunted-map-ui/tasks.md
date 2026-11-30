@@ -12,5 +12,5 @@
 - [x] UI-10 Loading, empty, not-found, error states; `ResetDemo`. _(UI-R7)_
 - [x] UI-11 Responsive pass at 375 / 768 / 1280; keyboard and focus pass. _(UI-R8)_
 - [x] UI-12 Playwright flow A (normal, keyboard-only, reduced-motion, mobile) + axe scans in both themes. _(UI-R1, UI-R6.2, UI-R8)_
-- [ ] UI-13 Deploy to production; verify first paint budget; set keep-alive. _(UI-R1.3)_
+- [x] UI-13 Deploy to production; verify first paint budget; set keep-alive. _(UI-R1.3)_ (evidence: docs/kiro-evidence/24-first-paint.md)
 - [x] UI-14 `/about` page with statistic sources and Kiro usage summary. _(UI-R7.3)_
