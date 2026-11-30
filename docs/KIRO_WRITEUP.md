@@ -28,9 +28,9 @@ from Kiro's work carry a `Built-with: Kiro CLI` or `Built-with: Kiro Web` traile
 
 | Kiro's share (git) | Kiro | All | Share |
 |---|---:|---:|---:|
-| Commits | 24 | 90 | 27% <!-- from SUMMARY.md --> |
-| Code lines added (`.ts .tsx .mjs .js .cjs .css`) | 14,935 | 32,564 | 46% <!-- from SUMMARY.md --> |
-| Property tests added (`fc.assert(` calls in test files) | 102 | 118 | 86% <!-- from SUMMARY.md --> |
+| Commits | 25 | 94 | 27% <!-- from SUMMARY.md --> |
+| Code lines added (`.ts .tsx .mjs .js .cjs .css`) | 16,638 | 34,270 | 49% <!-- from SUMMARY.md --> |
+| Property tests added (`fc.assert(` calls in test files) | 107 | 123 | 87% <!-- from SUMMARY.md --> |
 | SHALL lines in the specs' `requirements.md` (Kiro: the 9 specs Kiro created) | 434 | 537 | 81% <!-- from SUMMARY.md --> |
 
 These count this repository only; the Recall Warden's own repository (`vj-io/lotzero-crew`) has its Kiro commits too.
@@ -45,7 +45,7 @@ These count this repository only; the Recall Warden's own repository (`vj-io/lot
 | Requirements | 537 SHALL lines in the 16 specs' `requirements.md`, 434 of them in the 9 specs Kiro created <!-- from SUMMARY.md --> | `.kiro/specs/*/requirements.md` |
 | Spec tasks | 300 ticked in the 8 spec-mode specs <!-- from SUMMARY.md --> + 14 in `edi-997-ack`; every task of every spec is ticked except fax-ingest FAX-6, which needs a real vision-model extraction. The ledger has 232 rows <!-- from SUMMARY.md -->, none of them written by its hook | `tasks.md` files, `docs/KIRO_LEDGER.md` |
 | Sub-agent calls | 75 <!-- from SUMMARY.md -->: 26 spec-writing · 20 spec-task runs completed · 22 spec-task runs that failed to start · 6 runs of Kiro Crew's worker agent · 1 failed call to `fda-auditor` from Kiro Web | `SUMMARY.md` "Totals" |
-| Property-based tests | 118 `fc.assert` properties, 102 added by Kiro <!-- from SUMMARY.md -->; 9 were planned at the start | `**/*.pbt.test.ts`, `docs/PBT_PLAN.md`, `docs/PBT_FINDINGS.md` |
+| Property-based tests | 123 `fc.assert` properties, 107 added by Kiro <!-- from SUMMARY.md -->; 9 were planned at the start | `**/*.pbt.test.ts`, `docs/PBT_PLAN.md`, `docs/PBT_FINDINGS.md` |
 | Hooks | 7 in 6 files — fired 912 times <!-- from SUMMARY.md -->; 8 tool calls blocked by the golden guard (one of them a false positive) and 1 task refused by the requirement-ID check <!-- from SUMMARY.md --> | `SUMMARY.md` "Totals" |
 | Steering files | 7 (4 always-on, 3 file-matched) | `.kiro/steering/*` |
 | Custom agents | 3, all used: `fda-auditor` (sessions 01, 10, 15, 23), `edi-necromancer` (07, 17), `costume-designer` (08, 14b, 18r); their permission rules refused 3 calls <!-- from SUMMARY.md --> | `.kiro/agents/*` |
@@ -187,7 +187,7 @@ hooks still did not, because no task ran through the executor.
 
 ## 7. Property-based testing
 
-- 118 properties, 102 of them added in Kiro sessions <!-- from SUMMARY.md -->, from 9 planned at the start: round-trips (X12, EPCIS, 997, batch cards), totality (parsers never throw), set relations (trace duality,
+- 123 properties, 107 of them added in Kiro sessions <!-- from SUMMARY.md -->, from 9 planned at the start: round-trips (X12, EPCIS, 997, batch cards), totality (parsers never throw), set relations (trace duality,
   closure, scope monotonicity, exactly-once tab placement, exactly-once hold scope), conservation (mass balance, hold
   quantities, template rows), security (webhook signatures reject any one-byte change).
 - Found in Kiro sessions: the 997 mutation sweep found two property gaps (session 07); the X12 parser sweep found 88
@@ -208,7 +208,7 @@ the Playwright power on its own (`power::playwright::overview`) and drove the sa
 
 *Draft — edit into your own words.*
 
-- Start in Kiro on day one. The first build was made with Claude Code, so Kiro's commits hold 46% of the code lines
+- Start in Kiro on day one. The first build was made with Claude Code, so Kiro's commits hold 49% of the code lines
   <!-- from SUMMARY.md --> rather than all of them, and the seven original specs never ran through Kiro's spec workflow.
 - Check every hook's real payload and reach in a ten-minute probe before relying on it: `PostTaskExec` passes no task,
   and write-tool hooks never see shell writes — we found both late.

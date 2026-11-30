@@ -71,7 +71,7 @@ Kiro Crew's own agent turns and the Kiro IDE leave no transcript here, so they a
 | bugfix-core-audit-2026-11-30 | 21 / 21 | yes | yes | yes | 35 |
 | bugfix-design-review-2026-11-30 | 16 / 16 | no | yes | yes | 42 |
 | bugfix-reaudit-2026-11-30 | 19 / 19 | yes | yes | yes | 37 |
-| bugfix-rescore-2026-11-30 | 68 / 68 | yes | yes | no | 39 |
+| bugfix-rescore-2026-11-30 | 68 / 68 | yes | yes | yes | 39 |
 | chat-intake | 70 / 70 | yes | yes | yes | 85 |
 | edi-997-ack | 14 / 14 | no | no | yes | 33 |
 | edi-ingest | 9 / 9 | no | no | no | 14 |
@@ -91,11 +91,11 @@ Kiro Crew's own agent turns and the Kiro IDE leave no transcript here, so they a
 
 ## Kiro's share
 
-Counted on commit `2d7e623` (merge commits add no lines of their own). A commit is Kiro's when its message carries a `Built-with: Kiro CLI …` or `Built-with: Kiro Web …` trailer.
+Counted on commit `969423e` (merge commits add no lines of their own). A commit is Kiro's when its message carries a `Built-with: Kiro CLI …` or `Built-with: Kiro Web …` trailer.
 
 | What | Kiro | All | Kiro's share |
 |---|---:|---:|---:|
-| Commits | 24 | 90 | 27% |
-| Code lines added (`.ts .tsx .mjs .js .cjs .css`) | 14,935 | 32,564 | 46% |
-| Property tests added (`fc.assert(` calls in `*.test.ts` files) | 102 | 118 | 86% |
+| Commits | 25 | 94 | 27% |
+| Code lines added (`.ts .tsx .mjs .js .cjs .css`) | 16,638 | 34,270 | 49% |
+| Property tests added (`fc.assert(` calls in `*.test.ts` files) | 107 | 123 | 87% |
 | SHALL lines in requirements.md (Kiro: the 9 specs with a spec-mode marker or created in a Kiro commit) | 434 | 537 | 81% |

@@ -91,8 +91,8 @@ spreadsheets and chat photos. LOT ZERO starts from what actually arrives and kee
   which ended in merged pull requests, including a live check of the deployed app in a headless browser. Kiro Crew: the
   Recall Warden on a live gateway: running it exposed three real bugs that we fixed, and its full drill then ran end to
   end with the owner's approvals. Kiro's commits added
-  46% of the code lines and 102 of the 118 property tests <!-- from SUMMARY.md -->. Details: `docs/KIRO_WRITEUP.md`.
-- 16 specs (537 SHALL requirement lines <!-- from SUMMARY.md -->), 118 property-based tests <!-- from SUMMARY.md -->,
+  49% of the code lines and 107 of the 123 property tests <!-- from SUMMARY.md -->. Details: `docs/KIRO_WRITEUP.md`.
+- 16 specs (537 SHALL requirement lines <!-- from SUMMARY.md -->), 123 property-based tests <!-- from SUMMARY.md -->,
   1,066 Vitest tests in all (unit, route and property) <!-- from pnpm test, 30 Nov -->, 112 Playwright tests.
 
 ## How Kiro was used
@@ -114,7 +114,7 @@ spreadsheets and chat photos. LOT ZERO starts from what actually arrives and kee
   FDA sheet has 82 rows (every transformation input included) and the EPCIS file round-trips losslessly.
 - Lot-level recall: 2,544 lb at 25 stores instead of 76,704 lb at 40 stores for a SKU + date-range recall — 96.7% less
   food recalled.
-- 118 property-based tests <!-- from SUMMARY.md -->; a real counterexample found and fixed in the first build (an
+- 123 property-based tests <!-- from SUMMARY.md -->; a real counterexample found and fixed in the first build (an
   unpaired Unicode surrogate in a lot code broke the EPCIS round trip). Kiro's read-only auditor agent ran three audits
   through our own MCP server (6, 3 and 21 findings); Kiro bugfix specs fixed the first nine and 12 of the 21, and the
   other 9 are recorded as known limitations with reasons.

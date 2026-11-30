@@ -20,8 +20,8 @@ power and a Kiro Crew app, so a QA team can trace a lot from chat.
 - **Use it from Kiro:** [lot-zero.onrender.com/kiro](https://lot-zero.onrender.com/kiro) — the LOT ZERO power and the hosted MCP server
 - **How Kiro was used:** [`docs/KIRO_WRITEUP.md`](docs/KIRO_WRITEUP.md) · evidence in [`docs/kiro-evidence/`](docs/kiro-evidence/).
   The first build was made with Claude Code; Kiro then audited, extended and hardened it in 28 sessions
-  <!-- from SUMMARY.md --> on the Kiro CLI, Kiro Web and Kiro Crew, and its commits added 46% of the code lines and 102 of
-  the 118 property tests <!-- from SUMMARY.md --> (counted from git in [`SUMMARY.md`](docs/kiro-evidence/SUMMARY.md);
+  <!-- from SUMMARY.md --> on the Kiro CLI, Kiro Web and Kiro Crew, and its commits added 49% of the code lines and 107 of
+  the 123 property tests <!-- from SUMMARY.md --> (counted from git in [`SUMMARY.md`](docs/kiro-evidence/SUMMARY.md);
   disclosure in [`docs/PRIOR_WORK_DISCLOSURE.md`](docs/PRIOR_WORK_DISCLOSURE.md)).
 
 > Demonstration software with synthetic data. Not legal or regulatory advice.
