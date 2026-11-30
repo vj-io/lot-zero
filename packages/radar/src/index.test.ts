@@ -80,3 +80,47 @@ describe('RR-R1/R4/R5 searchRadar', () => {
     expect(r.ok && r.value.matches.length + r.value.others.length).toBe(1);
   });
 });
+
+describe('review M4: since is clamped and the cache is bounded', () => {
+  const NOW = Date.parse('2026-11-30T12:00:00Z');
+  const counting = () => {
+    const urls: string[] = [];
+    const f: typeof fetch = async (u) => {
+      urls.push(String(u));
+      return new Response(JSON.stringify({ results: [rec({})] }));
+    };
+    return { urls, f };
+  };
+
+  it('RR-R5.1: since older than 365 days, in the future, or not a calendar date is clamped before fetching', async () => {
+    const cases: [string, string][] = [
+      ['19990101', '20251130'], // 365 days before NOW
+      ['20991231', '20261130'], // today
+      ['20261399', '20261031'], // not a date: the 30-day default
+      ['20260230', '20261031'],
+      ['20261101', '20261101'], // in range: unchanged
+    ];
+    for (const [since, want] of cases) {
+      clearCache();
+      const { urls, f } = counting();
+      const r = await searchRadar({ since, dataset, fetch: f, now: NOW });
+      expect(r.ok && r.value.since, since).toBe(want);
+      expect(urls[0], since).toContain(`report_date:[${want}+TO+`);
+    }
+  });
+
+  it('RR-R1.2: the cache keeps at most 10 dates, evicting the least recently used', async () => {
+    const { urls, f } = counting();
+    const day = (i: number) => `202611${String(i + 1).padStart(2, '0')}`;
+    for (let i = 0; i < 10; i++) await searchRadar({ since: day(i), dataset, fetch: f, now: NOW });
+    expect(urls).toHaveLength(10);
+    await searchRadar({ since: day(0), dataset, fetch: f, now: NOW }); // cached; now most recently used
+    expect(urls).toHaveLength(10);
+    await searchRadar({ since: day(10), dataset, fetch: f, now: NOW }); // 11th date evicts day(1), the LRU
+    expect(urls).toHaveLength(11);
+    await searchRadar({ since: day(0), dataset, fetch: f, now: NOW });
+    expect(urls).toHaveLength(11); // still cached
+    await searchRadar({ since: day(1), dataset, fetch: f, now: NOW });
+    expect(urls).toHaveLength(12); // evicted, fetched again
+  });
+});

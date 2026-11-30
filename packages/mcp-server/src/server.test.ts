@@ -118,6 +118,27 @@ describe('lotzero-mcp tools (in-memory client)', () => {
     expect(text(r)).toContain('ISA_TOO_SHORT at segment 0');
   });
 
+  it('EDI-9: ingest_edi returns the first 100 warnings and the total count', async () => {
+    const sample = readFileSync('samples/asn_856_synthetic.edi', 'utf8');
+    const noisy = sample.replace('HL*1**S~', `HL*1**S~\n${'ZZZ*1~\n'.repeat(250)}`);
+    const r = await client.callTool({ name: 'ingest_edi', arguments: { content: noisy } });
+    expect(r.isError, text(r)).toBeFalsy();
+    const out = IngestEdiResult.parse(r.structuredContent);
+    expect(out.warningCount).toBe(251); // 250 unknown segments + the SE count mismatch they cause
+    expect(out.warnings).toHaveLength(100);
+    expect(out.warnings.filter((w) => w.code === 'UNKNOWN_SEGMENT')).toHaveLength(99);
+    expect(out.events.length).toBeGreaterThan(0); // still mapped
+  });
+
+  it('EDI-9: ingest_edi surfaces the parser TOO_LARGE error as an isError result', async () => {
+    const sample = readFileSync('samples/asn_856_synthetic.edi', 'utf8');
+    const huge = sample.replace('HL*1**S~', `HL*1**S~${'ZZZ*1~'.repeat(50_001)}`);
+    const r = await client.callTool({ name: 'ingest_edi', arguments: { content: huge } });
+    expect(r.isError).toBe(true);
+    expect((r._meta as { parseError: { code: string } }).parseError.code).toBe('TOO_LARGE');
+    expect(text(r)).toMatch(/^TOO_LARGE at segment \d+: /);
+  });
+
   it('RR-R5.2: openfda_search exposes the radar response', async () => {
     clearCache();
     const report = {

@@ -48,3 +48,32 @@ export function ungroundedMentions(texts: readonly string[], known: ReadonlySet<
   }
   return [...flagged].sort();
 }
+
+// ponytail: scheme, www., mailto: or a bare host on a common TLD; extend the list if model text sneaks others past it.
+const LINK_RE = /\b[a-z][a-z0-9+.-]*:\/\/|\bwww\.|\bmailto:|\b[a-z0-9-]+\.(?:com|net|org|io|co|info|biz|app|dev|xyz|ly|me|gov|edu|us|uk|ru|cn)\b/i;
+const NUMBER_RE = /\d+(?:,\d{3})*(?:\.\d+)?/g;
+/** Numbers in text, normalised so 4,200 / 4200 and 0412 / 412 compare equal. */
+const numbersIn = (text: string): Set<string> => new Set([...text.matchAll(NUMBER_RE)].map((m) => String(Number(m[0].replace(/,/g, '')))));
+
+/** Every number a fact-bound text may state: those in the facts, in the code-written template, and every list's length. */
+function allowedNumbers(facts: unknown, template: string): Set<string> {
+  const out = new Set([...numbersIn(JSON.stringify(facts)), ...numbersIn(template)]);
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) out.add(String(v.length));
+    if (v && typeof v === 'object') Object.values(v).forEach(walk);
+  };
+  walk(facts);
+  return out;
+}
+
+/**
+ * Review M5: why model text must be discarded in favour of the template, if it must — a link, more than `maxChars`
+ * characters, or a number that is not in the facts.
+ */
+export function modelTextProblem(text: string, o: { facts: unknown; template: string; maxChars: number }): string | undefined {
+  if (text.length > o.maxChars) return `it is longer than ${o.maxChars} characters`;
+  if (LINK_RE.test(text)) return 'it contains a link';
+  const allowed = allowedNumbers(o.facts, o.template);
+  const extra = [...numbersIn(text)].filter((n) => !allowed.has(n));
+  return extra.length ? `it states numbers that are not in the facts (${extra.slice(0, 5).join(', ')})` : undefined;
+}

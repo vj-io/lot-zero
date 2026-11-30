@@ -67,13 +67,19 @@ export const IngestEdiResult = z.object({
   events: z.array(CanonicalEvent),
   newLocations: z.array(Location),
   referenceDocuments: z.array(z.record(z.string(), z.unknown())),
+  /** the first MAX_WARNINGS warnings */
   warnings: z.array(X12WarningOut),
+  /** every warning, including those not returned */
+  warningCount: z.number().int().nonnegative(),
   /** always false: a preview, nothing is stored */
   persisted: z.literal(false),
 });
 export type IngestEdiResult = z.infer<typeof IngestEdiResult>;
 
 const MAX_EDI_CHARS = 5 * 1024 * 1024; // .kiro/steering/security.md upload limit
+/** one warning per unknown segment adds up fast; same cap as POST /api/ingest/x12 */
+const MAX_WARNINGS = 100;
+const capped = <W>(warnings: W[]) => ({ warnings: warnings.slice(0, MAX_WARNINGS), warningCount: warnings.length });
 const PREVIEW_TENANT = 'mcp_preview';
 
 // Graph per dataset object (the seed's is built once; a merged session dataset gets its own).
@@ -223,7 +229,7 @@ export function createLotzeroServer(opts: LotzeroServerOpts): McpServer {
           events: [],
           newLocations: [],
           referenceDocuments: [{ type: 'PO', number: po.poNumber, date: po.date, lines: po.lines }],
-          warnings: doc.value.warnings,
+          ...capped(doc.value.warnings),
           persisted: false,
         } satisfies IngestEdiResult);
       }
@@ -234,7 +240,7 @@ export function createLotzeroServer(opts: LotzeroServerOpts): McpServer {
         events: mapped.events,
         newLocations: mapped.newLocations,
         referenceDocuments: [],
-        warnings: [...doc.value.warnings, ...mapped.warnings],
+        ...capped([...doc.value.warnings, ...mapped.warnings]),
         persisted: false,
       } satisfies IngestEdiResult);
     },

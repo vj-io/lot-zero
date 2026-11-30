@@ -5,6 +5,7 @@ import type { z } from 'zod';
 import { loadDataset } from '@/lib/server/dataset';
 import {
   affectedSets,
+  factsBlock,
   factsUsed,
   HERALD_SYSTEM,
   heraldFacts,
@@ -20,8 +21,8 @@ import {
   type ScribeOutput,
   type TracerOutput,
 } from './agents';
-import { compareSets, stringsIn, ungroundedMentions } from './checks';
-import { TEMPLATE_LABEL, type CrewModel } from './model';
+import { compareSets, modelTextProblem, stringsIn, ungroundedMentions } from './checks';
+import { BUDGET_REASON, takeModelCall, TEMPLATE_LABEL, type Completion, type CrewModel } from './model';
 import { AgentFailure, connectLotzero, toolRecorder, type ToolConnection, type ToolRecorder } from './tools';
 
 // GC-3: the fixed investigation pipeline (ghost-crew-agents design "Orchestration"):
@@ -29,6 +30,8 @@ import { AgentFailure, connectLotzero, toolRecorder, type ToolConnection, type T
 // The engine (through lotzero-mcp) decides every lot and location; agents copy, explain and cross-check.
 
 export const MAX_MODEL_TURNS = 6; // GC-R5.1, per investigation
+/** Longest model text kept (review M5); longer text is discarded for the template. */
+export const MAX_TEXT_CHARS = { Tracer: 1500, Herald: 2000 } as const;
 
 export interface RunDeps {
   /** absent → deterministic templates, labelled TEMPLATE_LABEL */
@@ -41,10 +44,14 @@ export interface RunDeps {
   dataset?: (session?: SessionData) => Dataset;
   /** per-investigation limits; default MAX_TOOL_CALLS and MAX_MODEL_TURNS */
   caps?: { toolCalls?: number; modelTurns?: number };
+  /** takes one call from the daily model budget; default takeModelCall (LOTZERO_MODEL_DAILY_CAP per instance) */
+  budget?: () => boolean;
+  /** the request's signal: aborting it (client gone) aborts any model call in flight */
+  signal?: AbortSignal;
 }
 
 type Emit = (e: CrewEvent) => void;
-type Write = (agent: AgentName, system: string, prompt: string, template: () => string) => Promise<string>;
+type Write = (agent: 'Tracer' | 'Herald', system: string, facts: unknown, template: () => string) => Promise<string>;
 
 /** Minimal async queue so the parallel agents can interleave their events into one stream. */
 function channel<T>() {
@@ -101,36 +108,69 @@ async function runAgent<T>(name: AgentName, emit: Emit, state: Partial<T>, steps
 }
 
 export async function* runInvestigation(tlc: string, session: SessionData | undefined, deps: RunDeps = {}): AsyncGenerator<CrewEvent> {
+  const ctl = new AbortController();
+  const stop = () => ctl.abort();
+  deps.signal?.addEventListener('abort', stop, { once: true });
+  if (deps.signal?.aborted) stop();
   const q = channel<CrewEvent>();
-  const work = investigate(tlc, session, deps, (e) => q.push(e))
+  const work = investigate(tlc, session, deps, (e) => q.push(e), ctl.signal)
     .catch((e: unknown) => {
       // setup failure (dataset or tool connection): no agent ran
       q.push({ type: 'error', agent: 'Tracer', message: `Investigation could not start: ${message(e)}` });
       q.push({ type: 'done', model: deps.model?.id ?? TEMPLATE_LABEL });
     })
     .finally(() => q.close());
-  yield* q.drain();
-  await work;
+  try {
+    yield* q.drain();
+    await work;
+  } finally {
+    // the consumer stopped early (stream cancelled) or the run ended: no model call may keep running
+    stop();
+    deps.signal?.removeEventListener('abort', stop);
+  }
 }
 
-async function investigate(tlc: string, session: SessionData | undefined, deps: RunDeps, emit: Emit): Promise<void> {
+async function investigate(tlc: string, session: SessionData | undefined, deps: RunDeps, emit: Emit, signal: AbortSignal): Promise<void> {
   const ds = (deps.dataset ?? ((s?: SessionData) => loadDataset(s).ds))(session);
-  const conn = await (deps.connect ?? ((d: Dataset) => connectLotzero(d, deps.exportBaseUrl)))(ds);
+  // export links point at the seed-only GET routes, so a session run (more rows) gets none; the UI exports via POST
+  const conn = await (deps.connect ?? ((d: Dataset) => connectLotzero(d, session ? undefined : deps.exportBaseUrl)))(ds);
   const tools = toolRecorder(conn, emit, deps.caps?.toolCalls);
   const maxTurns = deps.caps?.modelTurns ?? MAX_MODEL_TURNS;
   const served = new Set<string>();
+  /** agents whose text fell back to the template although a model is configured, and why */
+  const templated = new Map<AgentName, string>();
+  const budget = deps.budget ?? (() => takeModelCall());
   let turns = 0;
-  const write: Write = async (agent, system, prompt, template) => {
+  const write: Write = async (agent, system, facts, template) => {
     if (!deps.model) return template();
     if (turns >= maxTurns) throw new AgentFailure(`Model-turn cap reached (${maxTurns} per investigation)`);
+    if (signal.aborted) throw new AgentFailure('Investigation cancelled');
+    if (!budget()) {
+      templated.set(agent, BUDGET_REASON);
+      return template();
+    }
     turns += 1;
+    let c: Completion;
     try {
-      const c = await deps.model.complete(system, prompt);
-      served.add(c.model);
-      return c.text;
+      c = await deps.model.complete(system, factsBlock(facts), signal);
     } catch (e) {
       throw new AgentFailure(`${agent} model call failed: ${message(e)}`);
     }
+    const fallback = template();
+    const problem = modelTextProblem(c.text, { facts, template: fallback, maxChars: MAX_TEXT_CHARS[agent] });
+    if (!problem) {
+      served.add(c.model);
+      return c.text;
+    }
+    emit({ type: 'error', agent, message: `Model text discarded: ${problem}. Showing the template instead.` });
+    templated.set(agent, 'model text discarded');
+    return fallback;
+  };
+  /** Who wrote the narrative and draft, exactly (CONTRACT decision 6: template text is never presented as model text). */
+  const writtenBy = (): string => {
+    if (!deps.model) return TEMPLATE_LABEL;
+    const parts = [...(served.size ? [[...served].join(', ')] : []), ...[...templated].map(([agent, why]) => `${agent}: template (${why})`)];
+    return parts.length ? parts.join('; ') : deps.model.id;
   };
 
   try {
@@ -149,7 +189,7 @@ async function investigate(tlc: string, session: SessionData | undefined, deps: 
   } finally {
     await conn.close();
   }
-  emit({ type: 'done', model: deps.model ? (served.size ? [...served].join(', ') : deps.model.id) : TEMPLATE_LABEL });
+  emit({ type: 'done', model: writtenBy() });
 }
 
 async function runTracer(tlc: string, tools: ToolRecorder, emit: Emit, write: Write) {
@@ -170,7 +210,7 @@ async function runTracer(tlc: string, tools: ToolRecorder, emit: Emit, write: Wr
     const lists = tracerLists(t, gaps.gaps);
     Object.assign(state, lists);
     const facts = tracerFacts(t, lists);
-    state.narrative = await write('Tracer', TRACER_SYSTEM, JSON.stringify(facts), () => tracerTemplate(facts));
+    state.narrative = await write('Tracer', TRACER_SYSTEM, facts, () => tracerTemplate(facts));
     emit({ type: 'text', agent: 'Tracer', delta: state.narrative });
   });
   return { ...r, trace };
@@ -193,7 +233,7 @@ async function runHerald(trace: TraceSummary, emit: Emit, write: Write) {
   return runAgent('Herald', emit, state, async () => {
     const facts = heraldFacts(trace);
     const template = heraldTemplate(facts);
-    const text = await write('Herald', HERALD_SYSTEM, `FACTS (factsAllowed):\n${JSON.stringify(facts)}`, () => `Subject: ${template.subject}\n\n${template.body}`);
+    const text = await write('Herald', HERALD_SYSTEM, facts, () => `Subject: ${template.subject}\n\n${template.body}`);
     const draft = parseHeraldDraft(text, facts);
     const violation = heraldViolation(draft.body);
     if (violation) throw new AgentFailure(`Draft discarded: ${violation}`);

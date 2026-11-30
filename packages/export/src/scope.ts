@@ -29,7 +29,12 @@ export function scopeShrink(g: LotGraph, tlc: string, windowDays = 3): Result<Sc
   const madeOn = new Map<string, number[]>();
   for (const e of ds.events) {
     if (e.cteType !== 'transform') continue;
-    for (const l of e.lots) if (l.role === 'output') madeOn.set(l.tlc, [...(madeOn.get(l.tlc) ?? []), dayOf(e.eventTime)]);
+    for (const l of e.lots) {
+      if (l.role !== 'output') continue;
+      const days = madeOn.get(l.tlc);
+      if (days) days.push(dayOf(e.eventTime));
+      else madeOn.set(l.tlc, [dayOf(e.eventTime)]);
+    }
   }
 
   const lotLevel = [...fwd.value.lots.keys()].filter((t) => finishedSku(t) !== undefined);

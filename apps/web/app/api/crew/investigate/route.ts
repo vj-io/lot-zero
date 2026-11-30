@@ -17,7 +17,7 @@ export async function POST(req: Request): Promise<Response> {
   if (limited) return limited;
   const body = await readJson(req, Body);
   if (!body.ok) return body.error;
-  const events = runInvestigation(body.value.tlc, body.value.session, { model: modelFromEnv(), exportBaseUrl: new URL(req.url).origin });
+  const events = runInvestigation(body.value.tlc, body.value.session, { model: modelFromEnv(), exportBaseUrl: new URL(req.url).origin, signal: req.signal });
   const enc = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async pull(controller) {

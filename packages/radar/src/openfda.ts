@@ -31,6 +31,20 @@ export interface FetchOpts {
 }
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10).replaceAll('-', '');
+const DAY_MS = 86_400_000;
+
+/**
+ * `since` as a real calendar date (UTC) within the last 365 days and not in the future; anything that is not a
+ * calendar date becomes the 30-day default. Bounds what one request can make openFDA return and the cache keys (review M4).
+ */
+export function clampSince(since: string, now = Date.now()): string {
+  const m = /^(\d{4})(\d{2})(\d{2})$/.exec(since);
+  const valid = m !== null && ymd(new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])))) === since;
+  if (!valid) return ymd(new Date(now - 30 * DAY_MS));
+  const earliest = ymd(new Date(now - 365 * DAY_MS));
+  const latest = ymd(new Date(now));
+  return since < earliest ? earliest : since > latest ? latest : since;
+}
 
 /** Newest-first enforcement reports with report_date in [since, until]. A 404 "No matches found!" is an empty list. */
 export async function fetchEnforcement(since: string, opts: FetchOpts = {}): Promise<Result<RadarReport[], FetchError>> {

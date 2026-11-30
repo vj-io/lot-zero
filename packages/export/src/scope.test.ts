@@ -97,4 +97,21 @@ describe('scopeShrink (FX-7)', () => {
   it('TE-R4.2: unknown TLC → err NOT_FOUND', () => {
     expect(scopeShrink(g, 'NOPE')).toEqual({ ok: false, error: { code: 'NOT_FOUND', message: expect.any(String) } });
   });
+
+  it('review L2: production dates are collected in linear time (many transforms of one lot)', () => {
+    // one finished lot made by 30,000 transforms: the old spread-per-event copy was quadratic (~4.5e8 element copies)
+    const n = 30_000;
+    const ds = dataset();
+    const big: Dataset = {
+      ...ds,
+      events: [...ds.events, ...Array.from({ length: n }, (_, i) => ev(`bx${i}`, 'transform', `2026-11-${String(10 + (i % 3)).padStart(2, '0')}T09:00:00-08:00`, 'X', [lb('R1', 1, 'input'), lb('K1', 1, 'output')], {}))],
+    };
+    const bg = buildGraph(big);
+    const t0 = performance.now();
+    const r = scopeShrink(bg, 'R1');
+    const ms = performance.now() - t0;
+    expect(r.ok && r.value.skuLevel.lots).toEqual(['K1', 'K2']); // same answer as the small dataset (dates 11-10..11-12)
+    // ponytail: a wall-clock bound; linear takes tens of ms here, the quadratic copy took seconds
+    expect(ms).toBeLessThan(1500);
+  });
 });

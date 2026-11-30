@@ -53,6 +53,41 @@ describe('POST /api/mcp (Streamable HTTP, stateless)', () => {
     expect(statuses[60]).toBe(429);
   });
 
+  it('review M3: a JSON-RPC batch is refused with a JSON-RPC error and runs nothing', async () => {
+    const headers = { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'x-forwarded-for': '10.0.1.4' };
+    const call = (id: number) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'export_fda_sheet', arguments: { tlc: SCENARIO_TLC, format: 'csv' } } });
+    const res = await POST(new Request(`${ORIGIN}/api/mcp`, { method: 'POST', headers, body: JSON.stringify([call(1), call(2), call(3)]) }));
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { jsonrpc: string; id: unknown; error: { code: number; message: string } };
+    expect(body).toMatchObject({ jsonrpc: '2.0', id: null, error: { code: -32600 } });
+    expect(body.error.message).toMatch(/batch/i);
+    // positive control: the same message sent alone is answered
+    const one = await POST(new Request(`${ORIGIN}/api/mcp`, { method: 'POST', headers, body: JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'ping' }) }));
+    expect(one.status).toBe(200);
+  });
+
+  it('review M3: request bodies over 1 MB are refused (413), with or without Content-Length', async () => {
+    const headers = { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'x-forwarded-for': '10.0.1.5' };
+    const big = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping', params: { pad: 'x'.repeat(1024 * 1024) } });
+    expect((await POST(new Request(`${ORIGIN}/api/mcp`, { method: 'POST', headers, body: big }))).status).toBe(413);
+    const bytes = new TextEncoder().encode(big);
+    const stream = new ReadableStream<Uint8Array>({
+      start(c) {
+        for (let i = 0; i < bytes.length; i += 64 * 1024) c.enqueue(bytes.slice(i, i + 64 * 1024));
+        c.close();
+      },
+    });
+    const chunked = new Request(`${ORIGIN}/api/mcp`, { method: 'POST', headers, body: stream, duplex: 'half' } as RequestInit);
+    expect((await POST(chunked)).status).toBe(413);
+  });
+
+  it('review M3: invalid JSON is a JSON-RPC parse error', async () => {
+    const headers = { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'x-forwarded-for': '10.0.1.6' };
+    const res = await POST(new Request(`${ORIGIN}/api/mcp`, { method: 'POST', headers, body: '{"jsonrpc":' }));
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { code: number } }).error.code).toBe(-32700);
+  });
+
   it('GET and DELETE answer 405 (no sessions, no standalone stream)', async () => {
     expect(GET().status).toBe(405);
     expect(DELETE().headers.get('Allow')).toBe('POST');

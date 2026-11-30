@@ -6,7 +6,7 @@ const SID = 'sess_00000000-0000-4000-8000-000000000413';
 
 describe('/api/network (TE-9, TE-8)', () => {
   it('GET returns the seed network with no trace flags', async () => {
-    const res = await GET();
+    const res = await GET(new Request('http://test/api/network'));
     expect(res.status).toBe(200);
     const m = MapGraph.parse(await res.json());
     expect(m.nodes).toHaveLength(47);
@@ -47,5 +47,16 @@ describe('/api/network (TE-9, TE-8)', () => {
   it('POST rejects an invalid session with 400', async () => {
     const res = await POST(new Request('http://test/api/network', { method: 'POST', body: JSON.stringify({ session: { id: 'sess_bad' } }) }));
     expect(res.status).toBe(400);
+  });
+
+  it('review L1: 120 requests per minute per IP across GET and POST, then 429', async () => {
+    const headers = { 'x-forwarded-for': '203.0.113.120' };
+    const statuses: number[] = [];
+    for (let i = 0; i < 119; i++) statuses.push((await GET(new Request('http://test/api/network', { headers }))).status);
+    statuses.push((await POST(new Request('http://test/api/network', { method: 'POST', headers, body: '{}' }))).status);
+    statuses.push((await GET(new Request('http://test/api/network', { headers }))).status);
+    expect(statuses.slice(0, 120).every((s) => s === 200)).toBe(true);
+    expect(statuses[120]).toBe(429);
+    expect((await POST(new Request('http://test/api/network', { method: 'POST', headers, body: '{}' }))).status).toBe(429);
   });
 });
