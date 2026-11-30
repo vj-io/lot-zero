@@ -1,11 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { useMemo } from 'react';
 import type { RadarMatch, RadarReport, RadarResponse } from '@lotzero/core';
-import { getRadar } from '@/lib/ui/api';
+import { categoryLeads, type CategoryLead } from '@lotzero/radar/category';
+import { getLots, getRadar } from '@/lib/ui/api';
 import { plural } from '@/lib/ui/format';
 import { orderCandidates } from '@/lib/ui/links';
 import { useApi } from '@/lib/ui/hooks';
+import { getSession } from '@/lib/ui/session';
 import { Plate } from '../Marks';
 
 // Recall Radar (RR-R1 … RR-R4, RR-6, RR-7): public openFDA food enforcement reports, possible
@@ -91,8 +94,29 @@ function MatchCard({ m, patientZero }: { m: RadarMatch; patientZero: string }) {
   );
 }
 
+const CATEGORY_LEAD_LABEL = 'Category lead — not a supplier match';
+
+/** BFS-R9: a report about a food you carry, from none of your partners. No trace link: there is no supplier to follow. */
+function LeadCard({ l }: { l: CategoryLead }) {
+  return (
+    <li className="panel border-dashed p-4 md:p-5">
+      <h3 className="font-semibold">
+        {CATEGORY_LEAD_LABEL}: {l.commodity}
+      </h3>
+      <p className="mt-1 text-sm text-muted">
+        The report names {l.commodity}, a food your products contain. It does not name any of your trading partners or products, so check whether you carry this firm&apos;s product.
+      </p>
+      <ReportFacts r={l.report} />
+    </li>
+  );
+}
+
 export function Radar({ patientZero }: { patientZero: string }) {
   const radar = useApi('radar', () => getRadar());
+  // the commodities come from the products in your records (seed and this browser's session)
+  const lots = useApi('radar-lots', () => getLots(getSession()));
+  const products = useMemo(() => (lots.status === 'ok' ? [...new Set(lots.data.lots.filter((l) => !l.isOrphan).map((l) => l.productName))].map((name) => ({ name })) : null), [lots]);
+  const leads = useMemo(() => (radar.status === 'ok' && products ? categoryLeads(radar.data.others, products) : null), [radar, products]);
   return (
     <main id="main" className="mx-auto max-w-[1100px] px-4 pb-16 pt-6 md:px-6">
       <Plate>Plate V · The Radar</Plate>
@@ -139,6 +163,26 @@ export function Radar({ patientZero }: { patientZero: string }) {
               <p className="mt-2 text-muted">No report in this window names one of your trading partners or products.</p>
             )}
           </section>
+
+          {leads && (
+            <section aria-labelledby="leads-title" className="double-rule mt-10 pt-8">
+              <h2 id="leads-title" className="display text-2xl font-semibold">
+                Category leads <span className="mono text-lg text-muted">({leads.length})</span>
+              </h2>
+              <p className="mt-1 max-w-[66ch] text-sm text-muted">
+                {CATEGORY_LEAD_LABEL}. These {SOURCE[radar.data.source].label.toLowerCase()} reports name a food your products contain, from a firm that is none of your trading partners. They are listed apart from the possible matches above and never counted with them.
+              </p>
+              {leads.length ? (
+                <ul className="mt-3 flex flex-col gap-4">
+                  {leads.map((l) => (
+                    <LeadCard key={l.report.recallNumber} l={l} />
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-muted">No report in this window names a food your products contain.</p>
+              )}
+            </section>
+          )}
 
           <section aria-labelledby="sample-title" className="double-rule mt-10 pt-8">
             <h2 id="sample-title" className="display text-2xl font-semibold">

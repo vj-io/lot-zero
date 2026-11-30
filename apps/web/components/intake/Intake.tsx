@@ -478,7 +478,7 @@ export function Intake({
         <Term themed="Séance Intake" plain="Upload records" />
       </h1>
       <p className="mt-2 max-w-[66ch] text-muted">
-        Add an <Abbr term="X12">X12</Abbr> <Abbr term="856">856</Abbr> advance ship notice, a CSV receiving log or a faxed certificate. You review every file before it joins the trace. Confirmed records stay in this browser for 24 hours.
+        Add an <Abbr term="X12">X12</Abbr> <Abbr term="856">856</Abbr> advance ship notice, a CSV receiving log, a faxed certificate or a chat message with a photo. You review every file before it joins the trace. Confirmed records stay in this browser for 24 hours.
       </p>
 
       <div className="mt-6 grid gap-6 md:grid-cols-3">

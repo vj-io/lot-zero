@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-export const REQ = /\b(TE|EDI|FAX|FXT|FX|UI|RR|GC|SCAF|SEED|CHAT|RA|ACK|BFA|BFR|BFD|BFC)-R?\d+(\.\d+)?\b/;
+export const REQ = /\b(TE|EDI|FAX|FXT|FX|UI|RR|GC|SCAF|SEED|CHAT|RA|ACK|BFA|BFR|BFD|BFC|BFS)-R?\d+(\.\d+)?\b/;
 export const MESSAGE =
   'Task does not cite a requirement ID (e.g. TE-R5, EDI-R3.1, FX-12). Add one before running the task.';
 

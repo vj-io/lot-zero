@@ -1,11 +1,12 @@
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { CrewEvent, Dataset, SessionData } from '@lotzero/core';
-import { buildRows, scopeEvents, scopeShrink } from '@lotzero/export';
+import { buildRows, holdLists, scopeEvents, scopeShrink } from '@lotzero/export';
 import type { ToolName, TraceSummary } from '@lotzero/mcp-server';
 import { getSeedDataset, SCENARIO_TLC } from '@lotzero/seed';
 import { buildGraph, trace } from '@lotzero/trace';
-import { DRAFT_FOOTER, HERALD_SYSTEM, heraldFacts, TRACER_SYSTEM } from './agents';
+import { formatLb, formatShrinkPct } from '@lotzero/trace/text';
+import { DRAFT_FOOTER, HERALD_SYSTEM, TRACER_SYSTEM } from './agents';
 import { TEMPLATE_LABEL, type CrewModel } from './model';
 import { runInvestigation, type RunDeps } from './run';
 import { AgentFailure, connectLotzero, MAX_TOOL_CALLS, toolRecorder, type RawToolResult, type ToolConnection } from './tools';
@@ -54,11 +55,29 @@ const STUB_DS: Dataset = {
     { id: 'loc-s', tenantId: 'demo', name: 'Store S', type: 'store' },
     { id: 'loc-o', tenantId: 'demo', name: 'Store Other', type: 'store' },
   ],
-  lots: [],
-  events: [],
+  lots: [{ tenantId: 'demo', tlc: 'TLC-T-2', productName: 'Leaf kit', isOrphan: false }],
+  // BFS-R10: Store S received 2 cases of TLC-T-2, so its hold list (and its Herald draft) has one line
+  events: [
+    {
+      id: 'ev-stub-1',
+      tenantId: 'demo',
+      cteType: 'receive',
+      epcisType: 'ObjectEvent',
+      eventTime: '2026-11-27T06:40:00-08:00',
+      locationId: 'loc-s',
+      fromLocationId: 'loc-f',
+      toLocationId: 'loc-s',
+      lots: [{ tlc: 'TLC-T-2', role: 'subject', quantity: 2, uom: 'CA', quantityLb: 10 }],
+      kdes: { tlc_source: 'loc-f', ref_doc_type: 'BOL', ref_doc_number: 'B-1' },
+      sourceFormat: 'seed',
+      confidence: 1,
+    },
+  ],
   products: [],
   partners: [],
 };
+/** A Herald cover note that obeys the rules: no lot, no quantity (BFS-R10). */
+const COVER = 'As a precaution while we review a supplier lot, please find and hold the lots listed below.';
 const stubModel = (texts: { tracer?: string | Error; herald?: string | Error }): CrewModel => ({
   id: 'claude-requested',
   async complete(system) {
@@ -71,7 +90,7 @@ const stubDeps = (over: Partial<RunDeps> = {}): RunDeps => ({ connect: stubConne
 
 describe('runInvestigation with stubbed tools and model', () => {
   it('GC-R1.1, GC-3: emits the fixed pipeline in order and labels the served model', async () => {
-    const events = await collect('TLC-T-1', undefined, stubDeps({ model: stubModel({ tracer: 'TLC-T-1 from Farm F reached Store S as TLC-T-2.', herald: `Subject: Hold TLC-T-2\n\nPlease hold TLC-T-2 at Store S.\n\n${DRAFT_FOOTER}` }) }));
+    const events = await collect('TLC-T-1', undefined, stubDeps({ model: stubModel({ tracer: 'TLC-T-1 from Farm F reached Store S as TLC-T-2.', herald: COVER }) }));
     expect(events.slice(0, 5).map((e) => [e.type, 'agent' in e ? e.agent : '', 'tool' in e ? e.tool : ''])).toEqual([
       ['agent_start', 'Tracer', ''],
       ['tool_call', 'Tracer', 'trace_lot'],
@@ -93,7 +112,14 @@ describe('runInvestigation with stubbed tools and model', () => {
     expect(calls.every((c) => c.ok && typeof c.durationMs === 'number' && c.args !== undefined)).toBe(true);
     expect(of(events, 'error')).toEqual([]);
     expect(of(events, 'audit')[0]).toEqual({ type: 'audit', agree: true, onlyTracer: [], onlyAuditor: [], ungrounded: [] });
-    expect(endOf(events, 'Herald')).toMatchObject({ status: 'ok', subject: 'Hold TLC-T-2', factsUsed: ['TLC-T-2', 'Store S'] });
+    expect(endOf(events, 'Herald')).toMatchObject({
+      status: 'ok',
+      skippedLocations: 0,
+      drafts: [{ locationId: 'loc-s', name: 'Store S', type: 'store', subject: 'Draft hold request for Store S: 1 lot', lines: [{ tlc: 'TLC-T-2', product: 'Leaf kit', quantity: 2, uom: 'CA', lb: 10 }], sent: false }],
+    });
+    const draft = of(events, 'text').find((e) => e.agent === 'Herald')?.delta ?? '';
+    expect(draft).toContain(COVER);
+    expect(draft).toContain('- TLC-T-2 — Leaf kit — 2 CA (10 lb)');
   });
 
   it('GC-R2.1: Tracer lists are copied from tool results; only gaps on the trace path are kept', async () => {
@@ -108,6 +134,16 @@ describe('runInvestigation with stubbed tools and model', () => {
     });
     expect(endOf(events, 'Scribe')).toMatchObject({ files: [{ kind: 'fda_csv', rowCount: 4 }, { kind: 'fda_xlsx', rowCount: 4 }, { kind: 'epcis', rowCount: 3 }] });
     expect(String(endOf(events, 'Auditor').notes)).toContain('10 lb at 1 stores');
+  });
+
+  it('BFS-R7 / 2.18, 2.19: the Tracer step says it is its own engine call; the Auditor note uses the one percentage rule', async () => {
+    const events = await collect('TLC-T-1', undefined, stubDeps());
+    const step = of(events, 'tool_call').find((c) => c.agent === 'Tracer' && c.tool === 'trace_lot');
+    expect(step?.summary).toBe("2 lots, 2 locations; the Tracer's own engine call took 1.5 ms, cold or warm");
+    expect(String(endOf(events, 'Auditor').notes)).toContain(`is ${formatShrinkPct(75)} fewer pounds`);
+    expect(String(endOf(events, 'Auditor').notes)).toContain('75.0% fewer pounds');
+    const scope = of(events, 'tool_call').find((c) => c.agent === 'Auditor' && c.tool === 'scope_shrink');
+    expect(scope?.summary).toBe('75.0% smaller than a SKU recall');
   });
 
   it('GC-R3: without a model key the texts are templates, the Herald draft ends with the footer, and done says template', async () => {
@@ -125,8 +161,27 @@ describe('runInvestigation with stubbed tools and model', () => {
   });
 
   it('GC-R2.3: the Herald draft is grounding-checked too', async () => {
-    const events = await collect('TLC-T-1', undefined, stubDeps({ model: stubModel({ tracer: 'TLC-T-1 reached Store S.', herald: `Subject: Hold\n\nPlease hold TLC-T-2 at Store Other.\n\n${DRAFT_FOOTER}` }) }));
+    const events = await collect('TLC-T-1', undefined, stubDeps({ model: stubModel({ tracer: 'TLC-T-1 reached Store S.', herald: 'Please also check with Store Other before you reply.' }) }));
     expect(of(events, 'audit')[0]?.ungrounded).toEqual(['Store Other']);
+  });
+
+  it('BFS-R10 / 2.24: a model cover note that names a lot or a quantity is replaced by the template cover; the lines stay code-written', async () => {
+    const prompts: string[] = [];
+    const model: CrewModel = {
+      id: 'claude-requested',
+      async complete(system) {
+        prompts.push(system);
+        return { text: system === HERALD_SYSTEM ? 'Please hold the 2 CA of TLC-T-2 you received.' : 'TLC-T-1 reached Store S.', model: 'claude-served' };
+      },
+    };
+    const events = await collect('TLC-T-1', undefined, stubDeps({ model }));
+    expect(prompts).toContain(HERALD_SYSTEM);
+    expect(HERALD_SYSTEM).toContain('cover note');
+    expect(of(events, 'error')).toEqual([{ type: 'error', agent: 'Herald', message: 'Model text discarded: it names a lot code (TLC-T-2). Showing the template instead.' }]);
+    const draft = of(events, 'text').find((e) => e.agent === 'Herald')?.delta ?? '';
+    expect(draft).not.toContain('Please hold the 2 CA');
+    expect(draft).toContain('- TLC-T-2 — Leaf kit — 2 CA (10 lb)');
+    expect(events.at(-1)).toEqual({ type: 'done', model: 'claude-served; Herald: template (model text discarded)' });
   });
 
   it('GC-R4.2: a failed model call stops that agent, keeps its engine lists, and the others carry on', async () => {
@@ -148,7 +203,7 @@ describe('runInvestigation with stubbed tools and model', () => {
   });
 
   it('GC-R3: a model draft with a health claim is discarded, not shown', async () => {
-    const events = await collect('TLC-T-1', undefined, stubDeps({ model: stubModel({ herald: 'Subject: x\n\nPossible Listeria in TLC-T-2.' }) }));
+    const events = await collect('TLC-T-1', undefined, stubDeps({ model: stubModel({ herald: 'Possible Listeria found in a supplier lot.' }) }));
     expect(of(events, 'error')).toEqual([{ type: 'error', agent: 'Herald', message: 'Draft discarded: the draft made a health claim ("Listeria")' }]);
     expect(of(events, 'text').some((e) => e.agent === 'Herald')).toBe(false);
   });
@@ -160,7 +215,7 @@ describe('runInvestigation with stubbed tools and model', () => {
 });
 
 describe('review M5: model output, prompt and cost guards', () => {
-  const herald = `Subject: Hold TLC-T-2\n\nPlease hold TLC-T-2 at Store S.\n\n${DRAFT_FOOTER}`;
+  const herald = COVER;
   const TEMPLATE_START = /^TLC-T-1 \(Raw leaf\) was traced back and forward/;
 
   it('Tracer text with a link, an unknown number or too many characters is replaced by the template, with an error event and label', async () => {
@@ -184,7 +239,7 @@ describe('review M5: model output, prompt and cost guards', () => {
     const long = `Subject: Hold\n\n${'Please hold TLC-T-2 at Store S. '.repeat(70)}`;
     const events = await collect('TLC-T-1', undefined, stubDeps({ model: stubModel({ tracer: 'TLC-T-1 reached Store S.', herald: long }) }));
     expect(of(events, 'error')).toEqual([{ type: 'error', agent: 'Herald', message: 'Model text discarded: it is longer than 2000 characters. Showing the template instead.' }]);
-    expect(of(events, 'text').find((e) => e.agent === 'Herald')?.delta).toMatch(/^Subject: Draft hold request: 1 lot \(Leaf kit\)\n\n/);
+    expect(of(events, 'text').find((e) => e.agent === 'Herald')?.delta).toMatch(/^Subject: Draft hold request for Store S: 1 lot\n\n/);
     expect(events.at(-1)).toEqual({ type: 'done', model: 'claude-served; Herald: template (model text discarded)' });
   });
 
@@ -334,17 +389,29 @@ describe('runInvestigation over lotzero-mcp (seed)', () => {
     ]);
     const scope = scopeShrink(g, SCENARIO_TLC, 3);
     if (!scope.ok) throw new Error('scope failed');
-    expect(String(endOf(events, 'Auditor').notes)).toContain(`${scope.value.lotLevel.lbs} lb at ${scope.value.lotLevel.stores} stores`);
+    expect(String(endOf(events, 'Auditor').notes)).toContain(`${formatLb(scope.value.lotLevel.lbs)} at ${scope.value.lotLevel.stores} stores`);
+    // BFS-R6 / 2.13, 2.14: crew sentences carry separators and no internal record ids
+    expect(String(endOf(events, 'Auditor').notes)).not.toMatch(/\b\d{4,} lb\b/);
+    const narrative = of(events, 'text').find((e) => e.agent === 'Tracer')?.delta ?? '';
+    expect(narrative).not.toMatch(/\bevt?-[\w-]+/);
+    expect(narrative).toContain('1,734 lb out of 1,640 lb in');
 
-    const herald = of(events, 'text').find((e) => e.agent === 'Herald')?.delta ?? '';
-    for (const l of heraldFacts({ ...engine.value, durationMs: 0 }).lots) expect(herald).toContain(l.tlc);
-    // addressed to DCs and stores only; lots listed are the ones those locations actually received
-    const customers = engine.value.locations.filter((l) => l.side === 'forward' && (l.type === 'dc' || l.type === 'store'));
-    for (const c of customers) expect(herald).toContain(c.name);
-    for (const l of engine.value.locations.filter((x) => x.type !== 'dc' && x.type !== 'store')) expect(herald).not.toContain(l.name);
-    const listed = [...herald.matchAll(/^- (TLC-\S+) — /gm)].map((m) => m[1]).sort();
-    expect(listed).toEqual([...new Set(customers.flatMap((c) => c.tlcs))].sort());
-    expect(herald.endsWith(DRAFT_FOOTER)).toBe(true);
+    // BFS-R10 / 2.24, 2.25: one draft per hold list with lines, each naming only its own lots, never sent
+    const lists = holdLists(engine.value, g.dataset).filter((l) => l.lines.length > 0);
+    const drafts = endOf(events, 'Herald').drafts as { locationId: string; name: string; body: string; lines: { tlc: string }[]; sent: boolean }[];
+    expect(drafts.map((d) => d.locationId)).toEqual(lists.map((l) => l.locationId));
+    const texts = of(events, 'text').filter((e) => e.agent === 'Herald').map((e) => e.delta);
+    expect(texts).toHaveLength(lists.length);
+    for (const [i, d] of drafts.entries()) {
+      const own = new Set(lists[i]?.lines.map((x) => x.tlc));
+      expect(new Set(d.body.match(/TLC-[A-Z]+-\d+/g) ?? [])).toEqual(own);
+      expect(d.body).toContain(d.name);
+      expect(d.body.endsWith(DRAFT_FOOTER)).toBe(true);
+      expect(d.sent).toBe(false);
+      expect(texts[i]).toContain(d.body);
+    }
+    // addressed to DCs and stores only
+    for (const l of engine.value.locations.filter((x) => x.type !== 'dc' && x.type !== 'store')) for (const t of texts) expect(t).not.toContain(l.name);
     expect(of(events, 'audit')).toEqual([{ type: 'audit', agree: true, onlyTracer: [], onlyAuditor: [], ungrounded: [] }]);
     expect(of(events, 'tool_call').length).toBeLessThanOrEqual(MAX_TOOL_CALLS);
     expect(events.at(-1)).toEqual({ type: 'done', model: TEMPLATE_LABEL });
@@ -426,7 +493,8 @@ describe('runInvestigation over lotzero-mcp (seed)', () => {
     const files = endOf(events, 'Scribe').files as { url?: string; rowCount: number }[];
     expect(files).toHaveLength(3);
     expect(files.every((f) => f.url === undefined)).toBe(true);
-    expect(of(events, 'text').find((e) => e.agent === 'Herald')?.delta).toContain('Session Corner Shop');
+    // BFS-R10: one draft per location; the session store gets its own
+    expect(of(events, 'text').filter((e) => e.agent === 'Herald').some((e) => e.delta.includes('To the receiving and quality teams at Session Corner Shop.'))).toBe(true);
     expect(of(events, 'audit')[0]).toMatchObject({ agree: true, ungrounded: [] });
   });
 });

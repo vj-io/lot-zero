@@ -56,13 +56,13 @@ test.describe('BFD-R1 (A) the clock follows the lot and the session', () => {
     await expect(page.getByRole('timer')).toHaveAttribute('data-phase', 'frozen');
     await expect(page.getByRole('list', { name: 'Export files' })).toBeVisible();
 
-    // another candidate lot: a fresh request, not the stale "Exported in" panel of the first lot
+    // another candidate lot: a fresh request, not the stale "files generated" panel of the first lot
     const chips = page.getByRole('group', { name: 'Lots from the radar match' });
     await chips.getByRole('button', { pressed: false }).filter({ hasText: /^TLC-/ }).first().click();
     await traceLoaded(page);
     await expect(page.getByRole('timer')).toHaveAttribute('data-phase', 'running');
     await expect(page.getByRole('button', { name: /Generate FDA export/ })).toBeVisible();
-    await expect(page.getByText(/(Exorcised|Exported) in \d/)).toHaveCount(0);
+    await expect(page.getByTestId('export-headline')).toHaveCount(0);
     await expect(page.getByRole('list', { name: 'Export files' })).toHaveCount(0);
   });
 
@@ -80,7 +80,7 @@ test.describe('BFD-R1 (A) the clock follows the lot and the session', () => {
     await traceLoaded(page);
     await expect(page.getByRole('timer')).toHaveAttribute('data-phase', 'running');
     await expect(page.getByRole('button', { name: /Generate FDA export/ })).toBeVisible();
-    await expect(page.getByText(/(Exorcised|Exported) in \d/)).toHaveCount(0);
+    await expect(page.getByTestId('export-headline')).toHaveCount(0);
   });
 
   test('BFD-R1 / UI-R4: returning to the same lot and session still shows the downloads and the frozen clock', async ({ page }) => {

@@ -8,6 +8,7 @@ import { matchReports } from './match';
 
 export * from './openfda';
 export * from './match';
+export * from './category';
 export { clearCache, FRESH_MS } from './cache';
 
 export const SAMPLE_REPORT: RadarReport = RadarReport.parse(sampleJson);

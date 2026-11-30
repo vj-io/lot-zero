@@ -1,9 +1,11 @@
 import { z } from 'zod';
-import { DataGap, type TraceLocation } from '@lotzero/core';
+import { DataGap, type HoldList, type TraceLocation } from '@lotzero/core';
 import type { TraceSummary } from '@lotzero/mcp-server';
+import { formatLb } from '@lotzero/trace/text';
 
 // GC-2: agent definitions — output schemas, prompts, and the deterministic templates used without a model key.
-// Lists are always copied from tool results by code; a model writes only the Tracer narrative and the Herald draft.
+// Lists are always copied from tool and engine results by code; a model writes only the Tracer narrative and the
+// Herald's shared cover note (BFS-R10: never a lot or a quantity).
 
 export const DRAFT_FOOTER = 'Draft — review before sending.';
 
@@ -27,9 +29,6 @@ export const ScribeFile = z.object({
 });
 export const ScribeOutput = z.object({ files: z.array(ScribeFile) });
 export type ScribeOutput = z.infer<typeof ScribeOutput>;
-
-export const HeraldOutput = z.object({ subject: z.string(), body: z.string(), factsUsed: z.array(z.string()) });
-export type HeraldOutput = z.infer<typeof HeraldOutput>;
 
 export const AuditorOutput = z.object({ affectedLots: z.array(z.string()), affectedLocations: z.array(z.string()), notes: z.string() });
 export type AuditorOutput = z.infer<typeof AuditorOutput>;
@@ -121,11 +120,11 @@ export function tracerTemplate(f: TracerFacts): string {
   });
   const downstream = f.affectedLots.length - 1;
   const parts = [
-    `${f.rootTlc}${f.product ? ` (${f.product})` : ''} was traced back and forward by the engine in ${f.engineMs} ms.`,
+    `${f.rootTlc}${f.product ? ` (${f.product})` : ''} was traced back and forward by the engine in ${f.engineMs} ms (the Tracer's own engine call).`,
     `Source: ${list(f.sources.map((s) => `${s.tlc}${s.location ? ` from ${s.location}` : ''}`))}.`,
     `Spread: ${plural(f.affectedLots.length, 'affected lot')}${downstream > 0 ? ` (${downstream} made from it downstream)` : ''} at ${counts.length ? list(counts) : 'no recorded locations'}.`,
     f.massBalanceFlags.length
-      ? `Mass balance: ${plural(f.massBalanceFlags.length, 'transformation')} over tolerance (${f.massBalanceFlags.map((m) => `${m.eventId} at ${m.location}, ${m.outputLb} lb out of ${m.inputLb} lb in`).join('; ')}).`
+      ? `Mass balance: ${plural(f.massBalanceFlags.length, 'transformation')} over tolerance (${f.massBalanceFlags.map((m) => `the transformation at ${m.location}, ${formatLb(m.outputLb)} out of ${formatLb(m.inputLb)} in`).join('; ')}).`
       : f.massBalanceUnknown > 0
         ? `Mass balance: no transformation over tolerance; ${f.massBalanceUnknown} could not be checked (missing pounds).`
         : 'Mass balance: every transformation on this path is within tolerance.',
@@ -149,33 +148,82 @@ export function heraldFacts(t: TraceSummary) {
 }
 export type HeraldFacts = ReturnType<typeof heraldFacts>;
 
+// BFS-R10: the Herald drafts one hold request per Hold Location. Code writes everything specific to a location — the
+// To line, its lot lines with quantities (copied from the engine's hold lists) and the footer. A model, when one is
+// configured, writes only one shared cover note, which may name no lot and no quantity.
+
+export const HeraldLine = z.object({ tlc: z.string(), product: z.string(), quantity: z.number(), uom: z.string(), lb: z.number().nullable() });
+export const HeraldDraft = z.object({
+  locationId: z.string(),
+  name: z.string(),
+  type: z.enum(['dc', 'store']),
+  subject: z.string(),
+  body: z.string(),
+  lines: z.array(HeraldLine),
+  /** a draft for a person to review; nothing in LOT ZERO sends it */
+  sent: z.literal(false),
+});
+export type HeraldDraft = z.infer<typeof HeraldDraft>;
+
+export const HeraldOutput = z.object({ drafts: z.array(HeraldDraft), skippedLocations: z.number().int().nonnegative(), factsUsed: z.array(z.string()) });
+export type HeraldOutput = z.infer<typeof HeraldOutput>;
+
 export const HERALD_SYSTEM = [
-  'You are the Herald of a food-traceability investigation crew. Draft a short hold request to the receiving and quality teams of the customer locations listed in the facts.',
+  'You are the Herald of a food-traceability investigation crew. Write the cover note of a hold request to the receiving and quality teams of DCs and stores: 2 to 4 plain sentences.',
   DATA_RULE,
-  'Use only those facts (factsAllowed): name only those TLCs, products and locations; do not invent reasons, dates, quantities, contacts, phone numbers or links.',
-  'Make no health claims: do not mention illness, pathogens, contamination, safety or medical advice. Ask them to locate and hold the lots and reply with the quantity they hold.',
-  'Start with one line "Subject: ..." then a blank line, then the body in plain text.',
-  `End with exactly this line: ${DRAFT_FOOTER}`,
+  'The code adds, after your note, the list of lots and quantities each location received, so do not name any lot code (TLC), quantity, unit, date, location, contact, phone number or link.',
+  'Use only those facts; do not invent reasons. Make no health claims: do not mention illness, pathogens, contamination, safety or medical advice. Ask them to locate and hold the lots listed below and reply with the quantity they hold.',
+  'No subject line, no greeting with a name, no signature.',
 ].join(' ');
 
-export function heraldSubject(f: HeraldFacts): string {
-  const products = [...new Set(f.lots.map((l) => l.product))];
-  return f.lots.length ? `Draft hold request: ${plural(f.lots.length, 'lot')} (${products.join(', ')})` : `Draft: no customer notice needed for ${f.rootTlc}`;
+/** The cover note used without a model, or when the model's note is discarded. Names no lot and no quantity. */
+export function heraldCoverTemplate(f: HeraldFacts): string {
+  return `As a precaution while we review a supplier lot${f.rootProduct ? ` of ${f.rootProduct}` : ''}, please find and hold the lots listed below for your location. Do not sell, ship or use them until we confirm next steps.`;
 }
 
-export function heraldTemplate(f: HeraldFacts): Omit<HeraldOutput, 'factsUsed'> {
-  const subject = heraldSubject(f);
-  if (!f.lots.length || !f.recipients.length) {
-    return { subject, body: `Our trace found no DC or store that received lots made from ${f.rootTlc}, so no customer notice is needed.\n\n${DRAFT_FOOTER}` };
-  }
-  const body = [
-    `To the receiving and quality teams at: ${f.recipients.map((r) => r.name).join(', ')}.`,
-    `As a precaution while we review supplier lot ${f.rootTlc}${f.rootProduct ? ` (${f.rootProduct})` : ''}, please find and hold the lots below. Do not sell, ship or use them until we confirm next steps.`,
-    f.lots.map((l) => `- ${l.tlc} — ${l.product}`).join('\n'),
-    'Our traceability records show these lots were shipped to or received at your locations. Please reply with the quantity of each lot you are holding.',
-    DRAFT_FOOTER,
-  ].join('\n\n');
-  return { subject, body };
+/** The note shown when the trace reached no DC or store. */
+export function heraldNoNotice(f: HeraldFacts): string {
+  return `Our trace found no DC or store that received lots made from ${f.rootTlc}, so no customer notice is needed.\n\n${DRAFT_FOOTER}`;
+}
+
+/** Model text → cover note: a stray subject line and the draft footer are dropped (code adds its own). */
+export function parseCover(text: string): string {
+  return text.replace(/^\s*Subject:[^\n]*\n+/, '').replace(DRAFT_FOOTER, '').trim();
+}
+
+const TLC_IN_TEXT = /\bTLC-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*/;
+const QUANTITY_IN_TEXT = /\b\d+(?:[.,]\d+)*\s*(?:CA|EA|LB|LBS|KG|cases?|cartons?|units?|each|lbs?|pounds?|kg|oz)\b/i;
+
+/** BFS-R10: why a model cover note must be discarded — it names a lot code or a quantity, which only code may write. */
+export function coverViolation(text: string, f: HeraldFacts): string | undefined {
+  const tlc = TLC_IN_TEXT.exec(text)?.[0] ?? f.lots.find((l) => text.includes(l.tlc))?.tlc;
+  if (tlc) return `it names a lot code (${tlc})`;
+  const qty = QUANTITY_IN_TEXT.exec(text);
+  return qty ? `it names a quantity (${qty[0]})` : undefined;
+}
+
+const lineText = (l: z.infer<typeof HeraldLine>): string =>
+  `- ${l.tlc} — ${l.product} — ${l.quantity} ${l.uom} (${l.lb === null ? 'pounds not recorded' : formatLb(l.lb)})`;
+
+/**
+ * One draft per hold list that has lines, in hold-list order (DCs first, then stores by name). Each draft carries exactly
+ * that location's lines, copied from `lists` (holdLists over the engine's trace), and ends with the draft footer.
+ */
+export function heraldDrafts(f: HeraldFacts, lists: readonly HoldList[], cover: string): HeraldDraft[] {
+  return lists
+    .filter((l) => l.lines.length > 0)
+    .map((l) => {
+      const lines = l.lines.map((x) => ({ tlc: x.tlc, product: x.product, quantity: x.quantity, uom: x.uom, lb: x.lb }));
+      const lots = new Set(lines.map((x) => x.tlc)).size;
+      const body = [
+        `To the receiving and quality teams at ${l.name}.`,
+        cover,
+        lines.map(lineText).join('\n'),
+        `Our traceability records show these lots were shipped to or received at ${l.name}. Please reply with the quantity of each lot you are holding.`,
+        DRAFT_FOOTER,
+      ].join('\n\n');
+      return { locationId: l.locationId, name: l.name, type: l.type, subject: `Draft hold request for ${l.name}: ${plural(lots, 'lot')}`, body, lines, sent: false as const };
+    });
 }
 
 const HEALTH_CLAIM = /\b(ill|illness\w*|sick\w*|disease\w*|pathogen\w*|bacteri\w*|listeria|salmonella|e\.?\s?coli|contaminat\w*|outbreak\w*|hospital\w*|deaths?|died|unsafe|hazard\w*|poison\w*|infect\w*)\b/i;
@@ -184,15 +232,6 @@ const HEALTH_CLAIM = /\b(ill|illness\w*|sick\w*|disease\w*|pathogen\w*|bacteri\w
 export function heraldViolation(body: string): string | undefined {
   const m = HEALTH_CLAIM.exec(body);
   return m ? `the draft made a health claim ("${m[0]}")` : undefined;
-}
-
-/** Model text → subject + body ending with the draft footer. */
-export function parseHeraldDraft(text: string, f: HeraldFacts): Omit<HeraldOutput, 'factsUsed'> {
-  const m = /^\s*Subject:\s*(.+)\n+([\s\S]*)$/.exec(text);
-  const subject = m?.[1]?.trim() || heraldSubject(f);
-  let body = (m?.[2] ?? text).trim();
-  if (!body.endsWith(DRAFT_FOOTER)) body = `${body}\n\n${DRAFT_FOOTER}`;
-  return { subject, body };
 }
 
 export function factsUsed(text: string, f: HeraldFacts): string[] {

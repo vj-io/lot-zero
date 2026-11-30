@@ -310,7 +310,8 @@ describe('dataGaps (GC-8)', () => {
         const i = idx(x.eventId);
         return { ...x, ...(i ? { eventId: i } : {}), message: x.eventId && i ? x.message.replaceAll(x.eventId, i) : x.message };
       });
-    const shipKde = { kind: 'missing_kde', eventId: '#12', locationId: 'F', tlc: 'a', partnerId: 'tp-f', message: 'ship event #12 at Name F is missing ref_doc_type, ref_doc_number' };
+    // BFS-R6 / 2.14: the record is named in words; its id (#12) stays in eventId
+    const shipKde = { kind: 'missing_kde', eventId: '#12', locationId: 'F', tlc: 'a', partnerId: 'tp-f', message: 'Shipping of Product a (a) at Name F on 1 Nov 2026 is missing ref_doc_type, ref_doc_number' };
     const noUpstream = { kind: 'no_upstream_events', tlc: 'car', partnerId: 'tp-root', message: 'car (Product car) has no harvest, cooling, packing, shipping or receiving records from supplier Root Supplier' };
     expect(norm(dataGaps(d))).toEqual([
       { kind: 'orphan_lot', tlc: 'k2', eventId: '#9', locationId: 'P', message: 'k2 is an orphan lot: referenced by 1 event(s) (first at Name P) with no known origin' },
@@ -320,7 +321,7 @@ describe('dataGaps (GC-8)', () => {
       { kind: 'missing_ship', tlc: 'k', eventId: '#8', locationId: 'D', message: 'Name S2 received k from Name D, but no ship record from Name D exists' },
       { kind: 'missing_ship', tlc: 'ghost', eventId: '#10', locationId: 'D', message: 'Name S1 received ghost from Name D, but no ship record from Name D exists' },
       noUpstream,
-      { kind: 'mass_balance', eventId: '#11', locationId: 'P', message: 'Transformation #11 at Name P produced 20 lb from 10 lb of inputs (over the 2% tolerance)' },
+      { kind: 'mass_balance', eventId: '#11', locationId: 'P', message: 'The transformation at Name P on 1 Nov 2026 produced 20 lb from 10 lb of inputs (over the 2% tolerance)' },
     ]);
     expect(norm(dataGaps(d, 'tp-f'))).toEqual([shipKde]);
     expect(norm(dataGaps(d, 'tp-root'))).toEqual([noUpstream]);
@@ -384,7 +385,8 @@ describe('BFA exploration: trace and gap bug conditions', () => {
     const unknown = dataGaps(d).filter((x) => String(x.kind) === 'mass_balance_unknown');
     expect(unknown).toHaveLength(1);
     expect(unknown[0]).toMatchObject({ eventId: e.id, locationId: 'P', tlc: 'b' });
-    expect(unknown[0]?.message).toContain(e.id);
+    // BFS-R6 / 2.14: the record id is the gap's eventId, not part of its sentence
+    expect(unknown[0]?.message).not.toContain(e.id);
     expect(unknown[0]?.message).toContain('Name P');
     expect(unknown[0]?.message).toContain('b');
   });

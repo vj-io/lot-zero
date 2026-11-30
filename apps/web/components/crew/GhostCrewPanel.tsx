@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, type AgentName, type SessionData } from '@lotzero/core';
-import { AuditorOutput, ScribeOutput, TracerOutput } from '@/lib/crew/agents';
+import { AuditorOutput, HeraldDraft, ScribeOutput, TracerOutput } from '@/lib/crew/agents';
 import { freshRun, reduceRun, takeFrames, type AgentView, type Audit, type CrewRun } from '@/lib/crew/view';
 import { exportFile, type ExportKind } from '@/lib/ui/api';
 import { formatInt, plural } from '@/lib/ui/format';
@@ -16,7 +16,7 @@ import { Term } from '../Marks';
 const AGENTS: { name: AgentName; job: string }[] = [
   { name: 'Tracer', job: 'Finds the source and the spread, and names data gaps.' },
   { name: 'Scribe', job: 'Produces the FDA spreadsheet and the EPCIS file.' },
-  { name: 'Herald', job: 'Drafts the customer hold notice. Nothing is sent.' },
+  { name: 'Herald', job: 'Drafts a hold notice for each location from its hold list. Nothing is sent.' },
   { name: 'Auditor', job: 'Re-traces on its own and checks the Tracer.' },
 ];
 const FILE_LABEL: Record<ScribeOutput['files'][number]['kind'], { title: string; kind: ExportKind; unit: string }> = {
@@ -185,7 +185,7 @@ function AgentCard({ name, job, view, tlc, session }: { name: AgentName; job: st
             <li key={i} className={`tag flex-wrap whitespace-normal ${s.ok ? '' : 'border-text'}`}>
               <span className="font-semibold">{s.tool}</span>
               <span className="text-muted">({argText(s.args)})</span>
-              <span>· {formatInt(Math.round(s.durationMs))} ms</span>
+              <span>· {formatInt(Math.round(s.durationMs))} ms tool call</span>
               {s.ok ? <span className="text-ok">· ✓ ok</span> : <span className="mark-warn">· ✕ failed</span>}
               {s.summary && <span className="text-muted">· {s.summary}</span>}
             </li>
@@ -198,7 +198,7 @@ function AgentCard({ name, job, view, tlc, session }: { name: AgentName; job: st
       </ol>
       {name === 'Tracer' && <TracerBody view={view} />}
       {name === 'Scribe' && <ScribeBody view={view} tlc={tlc} session={session} />}
-      {name === 'Herald' && view.text && <DraftBox text={view.text} />}
+      {name === 'Herald' && <HeraldBody view={view} />}
       {name === 'Auditor' && <AuditorBody view={view} />}
     </section>
   );
@@ -267,6 +267,39 @@ function ScribeBody({ view, tlc, session }: { view: AgentView; tlc: string; sess
       <p className="mt-1 text-xs text-muted" aria-live="polite">
         {note}
       </p>
+    </div>
+  );
+}
+
+/**
+ * BFS-R10: one draft per location, its lots copied by code from the hold lists. Each opens on its own; none is sent.
+ * A summary without drafts (an older server, or the no-notice case) falls back to the single text box.
+ */
+function HeraldBody({ view }: { view: AgentView }) {
+  const parsed = HeraldDraft.array().safeParse(view.summary?.drafts);
+  const drafts = parsed.success ? parsed.data : [];
+  if (!drafts.length) return view.text ? <DraftBox text={view.text} /> : null;
+  return (
+    <div className="mt-2">
+      <p className="text-sm font-semibold">
+        Drafts for {plural(drafts.length, 'location')} — not sent
+      </p>
+      <p className="text-xs text-muted">Each lists only the lots and quantities that location received, as recorded. Review and send them yourself; LOT ZERO sends nothing.</p>
+      <ul className="mt-2 flex flex-col gap-1">
+        {drafts.map((d) => (
+          <li key={d.locationId}>
+            <details className="rounded-md border border-hairline bg-bg px-2">
+              <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+                <span className="font-semibold">{d.name}</span>
+                <span className="text-muted">
+                  {d.type === 'dc' ? 'DC' : 'Store'} · {plural(new Set(d.lines.map((l) => l.tlc)).size, 'lot')}
+                </span>
+              </summary>
+              <DraftBox text={`Subject: ${d.subject}\n\n${d.body}`} />
+            </details>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

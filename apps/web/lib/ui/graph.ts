@@ -161,3 +161,46 @@ export function buildDisplayGraph(mapNodes: MapNode[], mapEdges: MapEdge[], expa
 
   return { nodes, edges, steps: markedTiers.length };
 }
+
+export interface GroupView {
+  zoom: number;
+  /** the flow coordinate to put at the centre of the frame (React Flow setCenter) */
+  centerX: number;
+  centerY: number;
+}
+
+/** Share of the frame left free around a fitted group, as React Flow's own fit padding. */
+export const GROUP_FIT_MARGIN = 0.08;
+/** When an opened group is too tall to fit, its card stays this many screen pixels from the pane edge (BFS-R5.2). */
+export const GROUP_EDGE_PX = 12;
+
+/**
+ * Viewport for a just-opened store group (BFS-R5 / 2.12). The zoom never goes below `minZoom` (the user pans rather than
+ * reads 4 px labels) and never above 1. If the group node and its stores fit the frame at that zoom their bounds are
+ * centred. Otherwise the frame is clamped into the members' extent around the group card, so the card with its Collapse
+ * control is in view (GROUP_EDGE_PX from the edge) and the rest of the frame shows the group's own stores (BFS-R5.2); the far
+ * stores are reached by panning. Pure; `null` when the DC has no group node in the graph.
+ */
+export function groupView(graph: DisplayGraph, dcId: string, frame: { w: number; h: number }, minZoom: number, nodeSize: { w: number; h: number }): GroupView | null {
+  const group = graph.nodes.find((n) => n.id === groupId(dcId));
+  if (!group || frame.w <= 0 || frame.h <= 0) return null;
+  const members = [group, ...graph.nodes.filter((n) => n.kind === 'location' && n.node?.type === 'store' && (n.node.parentId ?? 'unassigned') === dcId)];
+  const heightOf = (n: DisplayNode) => (n.kind === 'group' ? GROUP_ROW_H : Math.max(STORE_ROW_H, nodeSize.h));
+  const left = Math.min(...members.map((n) => n.x));
+  const right = Math.max(...members.map((n) => n.x + nodeSize.w));
+  const top = Math.min(...members.map((n) => n.y));
+  const bottom = Math.max(...members.map((n) => n.y + heightOf(n)));
+  const free = 1 - 2 * GROUP_FIT_MARGIN;
+  const fit = Math.min((frame.w * free) / (right - left), (frame.h * free) / (bottom - top));
+  const zoom = Math.max(minZoom, Math.min(1, fit));
+  // half the frame in flow units, less the edge margin; a centre clamped into [lo + half, hi - half] keeps the frame
+  // inside [lo, hi] up to that margin, so the card end gets a 12 px gap and the rest of the frame shows the group's stores
+  const halfW = Math.max(0, frame.w / 2 - GROUP_EDGE_PX) / zoom;
+  const halfH = Math.max(0, frame.h / 2 - GROUP_EDGE_PX) / zoom;
+  const clamp = (want: number, lo: number, hi: number, half: number) => (hi - lo <= 2 * half ? (lo + hi) / 2 : Math.min(Math.max(want, lo + half), hi - half));
+  return {
+    zoom,
+    centerX: clamp(group.x + nodeSize.w / 2, left, right, halfW),
+    centerY: clamp(group.y + GROUP_ROW_H / 2, top, bottom, halfH),
+  };
+}

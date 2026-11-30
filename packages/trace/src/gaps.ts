@@ -3,6 +3,7 @@
 // mass-balance flags, and transforms whose mass balance could not be checked (mass_balance_unknown).
 import { err, ok, type CanonicalEvent, type CteType, type DataGap, type Dataset, type Lot, type Result, type TradingPartner } from '@lotzero/core';
 import { buildGraph, DEFAULT_TOLERANCE, massBalanceRow, type TraceError } from './index';
+import { cteLabel, formatDay, formatLb } from './text';
 
 /**
  * KDE keys each CTE needs (.kiro/steering/fsma204-glossary.md "KDEs we store, by CTE"). Product, quantity,
@@ -54,6 +55,17 @@ function gapsOf(ds: Dataset, partnerId?: string): Result<DataGap[], TraceError> 
     return undefined;
   };
   const pid = (p: TradingPartner | undefined) => (p ? { partnerId: p.id } : {});
+  const productOf = new Map(g.dataset.lots.map((l) => [l.tlc, l.productName]));
+  /**
+   * A record in words, for a sentence: "Receiving of Garden Kit 10 oz (TLC-GDK-0999) at Lantern Market #23 on 27 Nov 2026".
+   * The record id stays in the gap's eventId (shown as a detail), never in the sentence (BFS-R6 / 2.14).
+   */
+  const describe = (e: CanonicalEvent): string => {
+    const tlc = e.lots[0]?.tlc;
+    const product = tlc === undefined ? undefined : productOf.get(tlc);
+    const what = tlc === undefined ? '' : ` of ${product && product !== tlc ? `${product} (${tlc})` : tlc}`;
+    return `${cteLabel(e.cteType)}${what} at ${where(e.locationId)} on ${formatDay(e.eventTime)}`;
+  };
   const gaps: DataGap[] = [];
 
   for (const lot of g.lots.values()) {
@@ -82,7 +94,7 @@ function gapsOf(ds: Dataset, partnerId?: string): Result<DataGap[], TraceError> 
       locationId: e.locationId,
       ...(e.lots[0] ? { tlc: e.lots[0].tlc } : {}),
       ...pid(partnerAt.get(e.locationId)),
-      message: `${e.cteType} event ${e.id} at ${where(e.locationId)} is missing ${missing.join(', ')}`,
+      message: `${describe(e)} is missing ${missing.join(', ')}`,
     });
   }
 
@@ -118,7 +130,8 @@ function gapsOf(ds: Dataset, partnerId?: string): Result<DataGap[], TraceError> 
         eventId: e.id,
         locationId: e.locationId,
         ...pid(partnerAt.get(e.locationId)),
-        message: `${where(e.locationId)} received ${tlc} (${e.id}), but no cool record for it at ${where(e.locationId)} exists`,
+        // ends with a period: the workspace adds "Add the cooling record" after it (BFS-R6 / 2.15)
+        message: `${where(e.locationId)} received ${tlc} on ${formatDay(e.eventTime)}, but no cool record for it at ${where(e.locationId)} exists.`,
       });
     }
   }
@@ -149,7 +162,7 @@ function gapsOf(ds: Dataset, partnerId?: string): Result<DataGap[], TraceError> 
         locationId: e.locationId,
         ...(tlcs[0] !== undefined ? { tlc: tlcs[0] } : {}),
         ...pid(partnerAt.get(e.locationId)),
-        message: `Mass balance of transformation ${e.id} at ${where(e.locationId)} could not be checked: ${row.unknownReason ?? `no pounds for ${tlcs.join(', ')}`}`,
+        message: `Mass balance of the transformation at ${where(e.locationId)} on ${formatDay(e.eventTime)} could not be checked: ${row.unknownReason ?? `no pounds for ${tlcs.join(', ')}`}`,
       });
       continue;
     }
@@ -159,7 +172,7 @@ function gapsOf(ds: Dataset, partnerId?: string): Result<DataGap[], TraceError> 
       eventId: e.id,
       locationId: e.locationId,
       ...pid(partnerAt.get(e.locationId)),
-      message: `Transformation ${e.id} at ${where(e.locationId)} produced ${row.outputLb} lb from ${row.inputLb} lb of inputs (over the ${DEFAULT_TOLERANCE * 100}% tolerance)`,
+      message: `The transformation at ${where(e.locationId)} on ${formatDay(e.eventTime)} produced ${formatLb(row.outputLb)} from ${formatLb(row.inputLb)} of inputs (over the ${DEFAULT_TOLERANCE * 100}% tolerance)`,
     });
   }
 

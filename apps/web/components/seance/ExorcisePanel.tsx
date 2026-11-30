@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { exportFile, type ExportFile, type ExportKind } from '@/lib/ui/api';
-import { elapsedMs, formatDuration, formatRemaining, freezeClock, getClock, IDLE_CLOCK, restartClock, setClockFiles, useClock, type ClockFile } from '@/lib/ui/clock';
+import { elapsedMs, filesGenerated, formatDuration, formatRemaining, freezeClock, getClock, IDLE_CLOCK, restartClock, setClockFiles, useClock, type ClockFile } from '@/lib/ui/clock';
 import { formatBytes, formatInt } from '@/lib/ui/format';
 import { getSession } from '@/lib/ui/session';
 import { Disclaimer, Term } from '../Marks';
@@ -40,7 +40,9 @@ export function ExorcisePanel({ tlc, clockKey, ready }: { tlc: string; clockKey:
     setRun({ status: 'busy' });
     const requestKey = getClock().key;
     const session = getSession();
+    const clicked = performance.now();
     const results = await Promise.all(ALL_KINDS.map((kind) => exportFile(kind, tlc, session)));
+    const exportMs = performance.now() - clicked;
     const failures = results.flatMap((r, i) => (r.ok ? [] : [`${FAILURE_TITLE[ALL_KINDS[i] as ExportKind] ?? KINDS.find((k) => k.kind === ALL_KINDS[i])?.title ?? ''}: ${r.error.message}`]));
     const files = results.flatMap((r) => (r.ok ? [r.value] : []));
     // the lot or the session changed while the files were being made: they belong to a request that no longer shows
@@ -54,7 +56,7 @@ export function ExorcisePanel({ tlc, clockKey, ready }: { tlc: string; clockKey:
     }
     const reported = files.map((f) => f.generationMs).filter((n): n is number => n !== undefined);
     setClockFiles(files.map((file) => ({ file, url: URL.createObjectURL(file.blob) })));
-    freezeClock(reported.length ? Math.max(...reported) : undefined);
+    freezeClock(reported.length ? Math.max(...reported) : undefined, exportMs);
     setRun({ status: 'idle' });
   }
 
@@ -82,16 +84,29 @@ export function ExorcisePanel({ tlc, clockKey, ready }: { tlc: string; clockKey:
         )}
         {frozen && (
           <>
+            {/* BFS-R4: the headline is the server's generation time; the reader's time comes second, labelled */}
             <p className="text-base">
-              <Term themed="Exorcised" plain="Exported" /> in <span className="mono font-semibold">{formatDuration(elapsedMs(clock))}</span>
+              <span className="themed-only">
+                <span className="whitespace-nowrap">Exorcised ·</span>{' '}
+              </span>
+              <span data-testid="export-headline">
+                {filesGenerated(clock.files.length)}
+                {clock.serverMs !== undefined && (
+                  <>
+                    {' '}
+                    in <span className="mono font-semibold">{formatDuration(clock.serverMs)}</span>
+                  </>
+                )}
+              </span>
             </p>
             <p className="text-muted">
-              {clock.serverMs !== undefined ? (
+              {clock.serverMs !== undefined ? 'On the server, for the slowest of the files, which are made in parallel. ' : 'The server did not report its generation time. '}
+              Since the FDA request arrived: <span className="mono">{formatDuration(elapsedMs(clock))}</span>.
+              {clock.exportMs !== undefined && (
                 <>
-                  Measured in this browser from request to the last file. Server generation: <span className="mono">{formatDuration(clock.serverMs)}</span> for the slowest file.
+                  {' '}
+                  From your click to the last file: <span className="mono">{formatDuration(clock.exportMs)}</span>.
                 </>
-              ) : (
-                'Measured in this browser from request to the last file. The server did not report its generation time.'
               )}
             </p>
           </>

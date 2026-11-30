@@ -93,6 +93,14 @@ describe('applyMapping on the sample', () => {
     const r = applyMapping(parsed.rows.slice(0, 1), shipMap, { ...opts, cte: 'ship' });
     expect(r[0]?.ok && r[0].value.event).toMatchObject({ cteType: 'ship', locationId: 'loc-northgate-dc', toLocationId: 'loc-lantern-market-07' });
   });
+  it('BFS-R1 / 2.1: a receive is at its receiving location (toLocationId) and a ship at its shipping location (fromLocationId)', () => {
+    const events = out.flatMap((r) => (r.ok ? [r.value.event] : []));
+    for (const e of events) expect(e).toMatchObject({ toLocationId: e.locationId, fromLocationId: 'loc-northgate-dc' });
+    const shipMap = { ...mapping, toLocation: 'Store', location: 'Supplier / From' };
+    const ships = applyMapping(parsed.rows, shipMap, { ...opts, cte: 'ship' }).flatMap((r) => (r.ok ? [r.value.event] : []));
+    expect(ships).toHaveLength(6);
+    for (const e of ships) expect(e.fromLocationId).toBe(e.locationId);
+  });
 });
 
 // review 2026-11-30 H2 (parse cost was columns x rows) and M2 (per-row location/lot rescans)

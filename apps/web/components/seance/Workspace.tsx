@@ -5,10 +5,13 @@ import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type Rea
 import type { MapGraph, SessionData, TraceResult } from '@lotzero/core';
 import { getGaps, getHoldLists, getLots, getNetwork, getScope, getTrace, resetDemo } from '@/lib/ui/api';
 import { bindClock, restartClock } from '@/lib/ui/clock';
+import { afterTrace } from '@/lib/ui/gate';
 import { buildDisplayGraph, groupId } from '@/lib/ui/graph';
-import { useApi, usePossession, useWide } from '@/lib/ui/hooks';
+import { useApi, usePossession, useReducedMotion, useWide } from '@/lib/ui/hooks';
 import { getSession, resetSession, useSession } from '@/lib/ui/session';
+import { detailNeedsScroll, scrollBehavior } from '@/lib/ui/viewport';
 import { FORMAT_LABEL, LOW_CONFIDENCE, Plate, tagText, Term, type EdgeTag } from '../Marks';
+import type { MapFocus } from './SupplyMap';
 import { ExorcisePanel } from './ExorcisePanel';
 import { Guide } from './Guide';
 import { PullTable } from './PullTable';
@@ -81,12 +84,16 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
   const [tlc, setTlc] = useState(initialTlc);
   const traceKey = `${tlc}|${sessionKey}`;
   const trace = useApi(traceKey, () => getTrace(tlc, getSession()));
-  const scope = useApi(traceKey, () => getScope(tlc, getSession()));
-  const holds = useApi(traceKey, () => getHoldLists(tlc, getSession()));
+  // BFS-R8 / 2.20: scope and hold lists only once the trace for this key answered, so an unknown lot (404) asks for neither
+  const scopeKey = afterTrace(trace, traceKey);
+  const scope = useApi(scopeKey, () => getScope(tlc, getSession()));
+  const holds = useApi(scopeKey, () => getHoldLists(tlc, getSession()));
   const network = useApi(sessionKey, () => getNetwork(getSession()));
   const lots = useApi(`lots|${sessionKey}`, () => getLots(getSession()));
   const gaps = useApi(`gaps|${sessionKey}`, () => getGaps(getSession()));
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const [focus, setFocus] = useState<MapFocus | null>(null);
+  const reduced = useReducedMotion();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tab, setTab] = useState<'table' | 'map'>('table');
   const [fresh] = useState(() => freshSince(getSession()));
@@ -126,20 +133,38 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
     (id: string) => {
       setSelectedId(id);
       const n = graphData?.nodes.find((x) => x.id === id);
-      if (n?.type === 'store') setExpanded((s) => new Set([...s, groupId(n.parentId ?? 'unassigned')]));
-      // on narrow screens the detail panel sits below the table: bring it into view
-      if (!wide) requestAnimationFrame(() => document.getElementById('detail-title')?.scrollIntoView({ block: 'start' }));
+      if (n?.type === 'store') {
+        const gid = groupId(n.parentId ?? 'unassigned');
+        if (!expanded.has(gid)) {
+          setExpanded((s) => new Set([...s, gid]));
+          setFocus((f) => ({ dcId: n.parentId ?? 'unassigned', nonce: (f?.nonce ?? 0) + 1 }));
+        }
+      }
+      // BFS-R5 / 2.11: bring the detail into view once it shows the new location (two frames: render, then layout),
+      // unless its heading already sits in the upper half of the viewport; never smooth with reduced motion
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const heading = document.getElementById('detail-title');
+          if (heading && detailNeedsScroll(heading.getBoundingClientRect().top, window.innerHeight)) heading.scrollIntoView({ block: 'start', behavior: scrollBehavior(reduced) });
+        }),
+      );
     },
-    [graphData, wide],
+    [graphData, expanded, reduced],
   );
-  const toggleGroup = useCallback((gid: string) => {
-    setExpanded((s) => {
-      const next = new Set(s);
-      if (next.has(gid)) next.delete(gid);
-      else next.add(gid);
-      return next;
-    });
-  }, []);
+  const toggleGroup = useCallback(
+    (gid: string) => {
+      const opening = !expanded.has(gid);
+      setExpanded((s) => {
+        const next = new Set(s);
+        if (next.has(gid)) next.delete(gid);
+        else next.add(gid);
+        return next;
+      });
+      // BFS-R5 / 2.12: an opened group is brought into the pane; closing one returns to fitting the whole map
+      setFocus((f) => (opening ? { dcId: gid.slice('group:'.length), nonce: (f?.nonce ?? 0) + 1 } : null));
+    },
+    [expanded],
+  );
 
   const pick = useCallback((next: string) => {
     setTlc(next);
@@ -155,6 +180,7 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
     writeSeen(null);
     restartClock();
     setExpanded(new Set());
+    setFocus(null);
     setSelectedId(null);
     pick(scenarioTlc);
     return res.ok ? 'Demo reset. The seed records and the scenario lot are back.' : `Cleared this browser's records. The server reset did not answer: ${res.error.message}`;
@@ -169,12 +195,13 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
     return [...m.values()].sort((a, b) => a.tlc.localeCompare(b.tlc));
   }, [candidates, lotList, t]);
 
-  // product names for the SKU codes the scope text mentions, from the lot list
+  // product names for the SKU codes the scope text mentions: from the trace's own lots first (they arrive with the
+  // trace, before the lot list), then the lot list (BFS-R6 / 2.17)
   const skuNames = useMemo(() => {
     const m = new Map<string, string>();
-    for (const l of lotList ?? []) if (l.sku && !m.has(l.sku)) m.set(l.sku, l.productName);
+    for (const l of [...(t?.lots ?? []), ...(lotList ?? [])]) if (l.sku && !l.isOrphan && !m.has(l.sku)) m.set(l.sku, l.productName);
     return m;
-  }, [lotList]);
+  }, [lotList, t]);
 
   const root = t?.lots.find((l) => l.side === 'root');
   const notFound = trace.status === 'error' && trace.error.code === 'NOT_FOUND';
@@ -214,7 +241,8 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
             </>
           ) : (
             <>
-              Traced in <span className="mono">{t.durationMs < 1000 ? Math.max(1, Math.round(t.durationMs)) : (t.durationMs / 1000).toFixed(2)}</span> {t.durationMs < 1000 ? 'ms' : 's'} on the server · all{' '}
+              {/* BFS-R7 / 2.18: this page's own trace request, timed on the server (the Ghost Crew Tracer makes its own call) */}
+              Page trace request: <span className="mono">{t.durationMs < 1000 ? Math.max(1, Math.round(t.durationMs)) : (t.durationMs / 1000).toFixed(2)}</span> {t.durationMs < 1000 ? 'ms' : 's'} on the server · all{' '}
               <span className="mono">{graph.steps}</span> tiers marked
               {t.truncated && ' · the trace hit its depth limit; some lots may be missing'}
             </>
@@ -237,6 +265,7 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
           onToggleGroup={toggleGroup}
           edgeTags={edgeTags}
           expandedCount={expanded.size}
+          focus={focus}
           newEdges={fresh.edges}
           newNodes={fresh.nodes}
         />
@@ -343,15 +372,18 @@ export default function Workspace({ initialTlc, scenarioTlc, candidates }: { ini
               </div>
             </div>
           )}
-          <section aria-labelledby="pull-title">
-            <PullTable holds={holds} />
-          </section>
+          {trace.status !== 'error' && (
+            <section aria-labelledby="pull-title">
+              <PullTable holds={holds} />
+            </section>
+          )}
           {/* Ghost Crew: agents that explain and audit the trace; the engine still decides what is affected */}
           <GhostCrewPanel key={tlc} tlc={tlc} session={session} />
         </div>
 
         <div className="flex min-w-0 flex-col gap-4 md:grid md:grid-cols-2 md:items-stretch lg:col-start-3 lg:row-start-2 lg:flex lg:items-stretch">
-          <ScopeMeter scope={scope} skuNames={skuNames} />
+          {/* BFS-R8: scope and hold lists wait for the trace; when it failed there is nothing to compare */}
+          {trace.status !== 'error' && <ScopeMeter scope={scope} skuNames={skuNames} />}
           <NodeDetail selectedId={selectedId} nodes={graphData?.nodes ?? []} edges={graphData?.edges ?? []} trace={t} sessionEvents={session?.events ?? []} onSelect={select} />
           {t && <AffectedLots trace={t} />}
           {t && <DataGaps trace={t} gaps={gaps} sessionEvents={session?.events ?? []} />}
