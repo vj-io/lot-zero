@@ -10,9 +10,15 @@
 
 ## AI assistance
 
-- **Kiro** — ⟨fill from `docs/KIRO_LEDGER.md`: specs run, hooks, custom agents, MCP, CLI/Web/Crew use⟩.
-- **Claude Code (Anthropic)** — used to build the first implementation of the packages, routes and UI from the specs and
-  steering in `.kiro/`, with parallel subagents. Build briefs and the shared contract are in `docs/build/`.
+- **Kiro** (CLI 3.7.1, Crew 0.13.1) — 13 headless Kiro CLI sessions on 30 Nov 2026 on the hackathon's `kiroween26`
+  credits (971.18 of 4,000 used): two audits by the `fda-auditor` custom agent through `lotzero-mcp`, five specs run end
+  to end in Kiro's spec mode, the `edi-necromancer` and `costume-designer` agents, the LOT ZERO Kiro Power, and the
+  production hardening. Transcripts, findings and counts: `docs/kiro-evidence/`, `docs/KIRO_LEDGER.md`,
+  `docs/KIRO_WRITEUP.md`. Commits made from Kiro's work carry a `Built-with: Kiro CLI` trailer.
+- **Claude Code (Anthropic)** — built the first implementation of the packages, routes and UI from the specs and
+  steering in `.kiro/` (parallel subagents; briefs and the shared contract are in `docs/build/`), ran the Kiro sessions,
+  reviewed and verified Kiro's output, and applied the human-only steps (golden-file changes, moving the agent's spec
+  draft). Commits from this work carry a `Co-Authored-By: Claude` trailer.
 - **Claude (vision / text), optional at runtime** — fax extraction and Ghost Crew narrative when `ANTHROPIC_API_KEY` is
   set; without it, labelled fallbacks are used.
 

@@ -26,7 +26,8 @@ The `lotzero` MCP server of this power is the hosted LOT ZERO engine (`https://l
 | A GS1 EPCIS 2.0 JSON-LD document for a trading partner or a system | `export_epcis` | `tlc` |
 | Missing KDEs, orphan lots, receipts with no ship record, lots with no upstream events, Transformations over mass-balance tolerance | `list_data_gaps` | optional `partnerId` (for example `tp-coldharbour-cooling`) |
 | Recent FDA food enforcement reports that match our partners or products | `openfda_search` | `since` as `YYYYMMDD`, optional `query`; report the `source` field (live, cached or sample) |
-| Check what an X12 856 (ship notice) or 850 (purchase order) contains | `ingest_edi` | `content`: the raw interchange. Preview only; nothing is stored |
+| Check what an X12 856 (ship notice) or 850 (purchase order) contains, and draft the 997 acknowledgement | `ingest_edi` | `content`: the raw interchange. Preview only; nothing is stored or sent; the result carries a draft `ack997` |
+| What each affected DC and store must pull (lots, quantities, pounds, the BOL it arrived on) | `hold_lists` | `tlc`, `format`: `csv` or `html` (printable "Hold and segregate" sheets, one per location); the result also lists locations and lines |
 
 ### Reading `trace_lot`
 
@@ -42,7 +43,8 @@ The `lotzero` MCP server of this power is the hosted LOT ZERO engine (`https://l
 2. `scope_shrink` — pounds and stores, lot-level vs SKU/date-range.
 3. `list_data_gaps` — then filter to the partners that appear in the trace.
 4. `export_fda_sheet` with `format: "fda-template"` (or `csv`/`xlsx` if asked) — report the row count, file name and download URL.
-5. Optionally `export_epcis` for trading partners.
+5. `hold_lists` — what each affected DC and store must pull.
+6. Optionally `export_epcis` for trading partners.
 
 ## Example prompts
 
