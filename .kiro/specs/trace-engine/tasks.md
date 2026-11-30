@@ -1,7 +1,7 @@
 # Tasks — Trace Engine
 
 - [x] SCAF-1 Scaffold pnpm monorepo, TypeScript strict, Vitest, fast-check, ESLint (incl. jsx-a11y), Playwright. Pin versions into `.kiro/steering/tech.md`. _(TE-R6)_ (evidence: .kiro/steering/tech.md)
-- [ ] SCAF-2 `packages/core`: canonical types, Zod schemas, `Result`, `units.ts` (LB, KG, CA, EA → pounds via product master). _(TE-R2, TE-R3)_
+- [x] SCAF-2 `packages/core`: canonical types, Zod schemas, `Result`, `units.ts` (LB, KG, CA, EA → pounds via product master). _(TE-R2, TE-R3)_ (evidence: docs/kiro-evidence/23-fda-auditor-spec-close.md)
 - [x] SCAF-3 `scripts/hooks/`: `run-pbt-for-file.mjs`, `guard-golden.mjs` (exit 2 on `fixtures/golden/**`), `check-task-cites-requirement.mjs`, `append-ledger.mjs`. _(TE-R7)_ (evidence: scripts/hooks/guard-golden.test.mjs)
 - [x] SEED-1 Apply `0001_init.sql`. Build `packages/seed` per `docs/SEED_DATA_SPEC.md`; deterministic by seed; writes `fixtures/golden/scenario-0412.json` once. _(TE-R6, TE-R4)_
 - [x] TE-1 `buildGraph` from events. Unit tests: linear, fan-in, fan-out, diamond. _(TE-R1, TE-R2)_
