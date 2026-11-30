@@ -20,7 +20,7 @@ export function SiteHeader() {
         <Link href="/" className="display flex min-h-11 items-center gap-2 text-lg tracking-[0.18em] text-text no-underline">
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22">
             <circle cx="11" cy="11" r="9" fill="none" stroke="currentColor" strokeWidth="1.5" />
-            <circle cx="11" cy="11" r="2.5" fill="var(--danger)" />
+            <circle cx="11" cy="11" r="2.5" fill="var(--accent)" />
           </svg>
           LOT ZERO
         </Link>

@@ -49,7 +49,8 @@ const MapCtx = createContext<MapContextValue | null>(null);
 // the toggle never outgrows its layout slot (GROUP_ROW_H); below ≈0.6× (phones) the table twin and the zoom
 // buttons are the full-size route.
 const TARGET_PX = 44;
-const TOGGLE_MAX_H = 72;
+const TOGGLE_MAX_H = 74;
+const STORE_BUTTON_MAX_H = 76;
 const EDGE_HIT_MIN = 14;
 const EDGE_HIT_MAX = 72;
 /** Node-unit size that renders as `TARGET_PX` at `zoom`, within [min, max]. */
@@ -111,6 +112,8 @@ function LocationNode({ data }: NodeProps<LocationNodeT>) {
   const ctx = useMapCtx();
   const { selectedId, onSelect } = ctx;
   const badges = useContext(BadgeCtx);
+  // a store row renders at least 44 px at the fit zoom (UI-R2), within its layout slot (STORE_ROW_H)
+  const storeH = atZoom(useContext(FitZoomCtx), TARGET_PX, STORE_BUTTON_MAX_H);
   const d = data.d;
   const n = d.node;
   if (!n) return null;
@@ -124,7 +127,8 @@ function LocationNode({ data }: NodeProps<LocationNodeT>) {
       <Handle type="source" position={Position.Right} isConnectable={false} />
       <button
         type="button"
-        className={`nodrag block w-full text-left ${isStore ? 'min-h-11 px-3 py-1.5' : 'min-h-[88px] px-3 py-2'}`}
+        className={`nodrag block w-full text-left ${isStore ? 'px-3 py-1.5' : 'min-h-[88px] px-3 py-2'}`}
+        style={isStore ? { minHeight: storeH } : undefined}
         aria-pressed={selected}
         onClick={() => onSelect(n.id)}
       >
@@ -363,7 +367,7 @@ export default function SupplyMap({ graph, spreadKey, expandedCount, ...ctx }: S
           onEdgeMouseEnter={(_, e) => setHover(e.id)}
           onEdgeMouseLeave={() => setHover(null)}
         >
-          <Controls showInteractive={false} position="bottom-right" orientation="horizontal" />
+          <Controls showInteractive={false} position="top-left" orientation="horizontal" />
           <FitOnChange fitKey={fitKey} minZoom={fitMinZoom} onFit={setFitZoom} />
         </ReactFlow>
       </ReactFlowProvider>

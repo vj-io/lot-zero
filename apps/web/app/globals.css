@@ -125,6 +125,13 @@
   :root[data-theme="lights"] .themed-only {
     display: none !important;
   }
+  /* Lights On keeps the layout (UI-R6.1): the copperplate label and rule give up their ink, not their space, so the
+     content below does not move when the theme changes. Both are decorative and aria-hidden. */
+  :root[data-theme="lights"] .themed-only.plate-label,
+  :root[data-theme="lights"] .themed-only.double-rule {
+    display: block !important;
+    visibility: hidden;
+  }
   :root:not([data-theme="lights"]) .lights-only {
     display: none !important;
   }
@@ -133,6 +140,8 @@
   .lights-state::after {
     content: ": " attr(data-state);
     font-weight: 500;
+    /* the pseudo-element is a flex item, so .btn's gap would separate the colon from the label: cancel it */
+    margin-inline-start: -0.5rem;
   }
 
   /* ---- copperplate accents (haunted only) ---- */

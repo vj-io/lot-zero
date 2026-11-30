@@ -6,7 +6,7 @@ import type { CanonicalEvent } from '@lotzero/core';
 import { confirmCsv, confirmFax, extractFax, getTrace, ingestX12, previewCsv, type CsvPreviewResponse } from '@/lib/ui/api';
 import { formatDay, formatInt, plural } from '@/lib/ui/format';
 import { useApi } from '@/lib/ui/hooks';
-import { providerLabel } from '@/lib/ui/labels';
+import { DEMO_EXTRACTION_LABEL, providerLabel } from '@/lib/ui/labels';
 import { lotToOpen } from '@/lib/ui/links';
 import { refMatchWarning } from '@/lib/ui/refcheck';
 import { appendDelta, ensureSession, getSession, hasRows, useSession } from '@/lib/ui/session';
@@ -337,7 +337,8 @@ function FaxCard({ job, order, low, onDiscard }: { job: Job; order: string[]; lo
               </a>
             )}
             <figcaption className="mt-1 text-sm">
-              <span className="text-muted">Read by: </span>
+              {/* the demo label is a whole sentence; a real provider is named after "Read by:" */}
+              {providerLabel(data.providerLabel ?? data.provider) !== DEMO_EXTRACTION_LABEL && <span className="text-muted">Read by: </span>}
               <span data-testid="fax-provider">{providerLabel(data.providerLabel ?? data.provider)}</span>
             </figcaption>
           </figure>

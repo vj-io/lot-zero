@@ -119,7 +119,7 @@ export default function About() {
       <section className="double-rule mt-14 pt-10">
         <p className="text-muted">
           Open source under the MIT licence.{' '}
-          <Link className="link" href="/seance">
+          <Link className="link inline-flex min-h-11 items-center" href="/seance">
             Open the workspace
           </Link>
         </p>

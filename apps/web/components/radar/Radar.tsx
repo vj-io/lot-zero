@@ -115,7 +115,7 @@ export function Radar({ patientZero }: { patientZero: string }) {
             <span className={`rounded-md border-2 px-2 py-0.5 font-semibold ${SOURCE[radar.data.source].cls}`}>{SOURCE[radar.data.source].label}</span>
             <span>
               openFDA · public FDA data ·{' '}
-              <a className="link" href="https://open.fda.gov/terms/" target="_blank" rel="noopener noreferrer">
+              <a className="link inline-flex min-h-11 items-center" href="https://open.fda.gov/terms/" target="_blank" rel="noopener noreferrer">
                 openFDA terms
               </a>
             </span>
