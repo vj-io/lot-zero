@@ -82,7 +82,7 @@ function Section({ id, n, themed, plain, children }: { id: string; n: string; th
       <h2 id={id} className="display text-2xl font-semibold">
         <span className="mono mr-2 text-base text-muted" aria-hidden="true">
           {n}
-        </span>
+        </span>{' '}
         <Term themed={themed} plain={plain} wrap />
       </h2>
       {children}
