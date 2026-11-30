@@ -15,5 +15,7 @@ export default defineConfig({
     exclude: ['**/node_modules/**', 'apps/web/e2e/**'],
     setupFiles: ['./vitest.setup.ts'],
     testTimeout: 60_000,
+    // PGlite (SQL parity, TE-R7) can take >10 s to boot when the whole suite runs in parallel.
+    hookTimeout: 60_000,
   },
 });
