@@ -1,0 +1,22 @@
+# Render Blueprint — LOT ZERO web app (one Node web service, no database, no secrets required).
+services:
+  - type: web
+    name: lot-zero
+    runtime: node
+    plan: free
+    region: oregon
+    branch: main
+    buildCommand: npm install -g pnpm@10.33.4 && pnpm install --frozen-lockfile && pnpm build
+    startCommand: pnpm start
+    healthCheckPath: /api/network
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      # Optional: set in the Render dashboard to enable model-backed features.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: OPENFDA_API_KEY
+        sync: false

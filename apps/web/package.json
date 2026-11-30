@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev -p 3412",
     "build": "next build",
-    "start": "next start -p 3412",
+    "start": "next start -p ${PORT:-3412}",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint --max-warnings 0 app components lib",
     "test:e2e": "playwright test"
