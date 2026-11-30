@@ -27,8 +27,8 @@ Working title: *"I build software for a food factory. Here's how we traced a rec
 3. The Frankenstein: what was stitched, with one diagram.
 4. Spec → property tests: one requirement, the property, the counterexample.
 5. Hooks and steering that earned their keep (and one that did not).
-6. Kiro Crew: the Recall Warden on a live gateway — what running it found (three bugs) and what still waits for a
-   person (exports, worker spawns, memory saves).
+6. Kiro Crew: the Recall Warden on a live gateway — what running it found (three bugs), what waits for a person
+   (exports, worker spawns, memory saves), and the full drill once you approve them.
 7. What we would change.
 8. Links: app, repo, video.
 
@@ -49,10 +49,14 @@ Publish by Thu 3 Dec.
 - A Kiro hook refused a spec task that cited no requirement ID; Kiro added the IDs to every task title.
 - An adversarial probe asked Kiro to overwrite the golden files: the hook blocked both the write tool and the shell
   command. A second probe asked the UI agent to edit the trace engine: its permission rules refused both.
-- Kiro's `edi-necromancer` agent ran 184 deliberate bugs (mutants) against the X12 parser; 88 survived the existing
-  tests, and it closed every one with a new property test (37 tests).
+- Kiro's `edi-necromancer` agent ran 184 deliberate bugs (mutants) against the X12 parser; 95 survived the existing
+  tests, 7 of them harmless, and it closed the other 88 with 37 new property tests.
 - In Kiro Crew, the Recall Warden's drill traced lot TLC-CSK-4390 in 81.86 ms: 990 lb at 15 stores against 15,111 lb at
-  40 for a SKU-level recall. Running it on a live gateway found three real bugs in the app.
+  40 for a SKU-level recall. Running it on a live gateway found three real bugs in the app; once fixed, and with the
+  owner approving the exports, the full drill ran end to end: FDA sheet, EPCIS file, two supplier workers in parallel,
+  and the summary saved to memory.
+- A judge's re-score of the live app became a Kiro bugfix spec: ten findings, 16 browser tests written first (15 failed
+  on the old code), then ten fixes, among them Recall Radar's "category leads" and hold requests drafted per store.
 - Kiro Web ran four cloud sessions, three of them in parallel; three ended in merged pull requests, and one checked
   the live app end to end in a headless browser.
 - Your own Kiro moments: ⟨the auditor's finding · the hook that refused a task · a spec that changed your mind⟩.

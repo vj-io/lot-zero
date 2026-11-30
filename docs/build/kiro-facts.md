@@ -196,4 +196,20 @@ Observed in sessions 13–22 (`docs/kiro-evidence/13-…` to `20-…`, `22-crew-
 - **Powers in Kiro Web.** Kiro activated the Playwright power on its own (`power::playwright::overview`) to drive the
   sandbox's headless Chrome (sessions 20 and 21).
 - **Usage.** Kiro Crew shows credits per agent turn in its own UI; those turns leave no Kiro CLI transcript, so the
-  account dashboard (1,365.5 / 4,000 on 30 Nov) is above the transcripts' metered sum.
+  account dashboard (1,365.5 / 4,000 in a screenshot on 30 Nov, taken before sessions 24 and 25) was then about 10
+  credits above the transcripts' metered sum for sessions 01–22.
+
+## Verified in use (round 3: Kiro CLI 3.7.1, Kiro Crew 0.13.1 — 2026-11-30)
+
+Observed in sessions 23–25 (`docs/kiro-evidence/23-…`, `24-…`, `25-bugfix-rescore.md`) and the Crew drill
+(`22b-crew-full-drill.png`, `22c-crew-dashboard.png`):
+
+- **Spec mode can lack write tools.** In session 25 (`--mode spec`) the main agent had only read, search and shell; the
+  spec documents were written by its `bugfix-workflow` sub-agents, and the code was written in resumed `--mode default`
+  runs, where the spec-task executor "isn't registered". Write hooks fired in those runs; the task hooks did not.
+- **The spec-task runner can work.** In session 24, on an existing spec whose requirements, design and tasks were
+  already approved, spec mode went straight to task execution and one `spec-task-execution` sub-agent ran the task.
+  Everywhere else after session 02b it answered "child is not ready" (22 failures in all).
+- **Crew with approvals.** With the owner answering the dashboard's approval bell, the Recall Warden's cron drill ran end
+  to end: exports, two `supplier-worker` sub-agents in parallel, a `learn_add` memory save and the record line the
+  dashboard reads from Crew's cron history.

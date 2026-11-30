@@ -5,7 +5,7 @@ Re-read the Official Rules yourself before submitting; this list is a working ai
 ## Eligibility
 
 - [ ] Every team member is above the age of majority where they live
-- [ ] Every member's **country of residence** is eligible (excluded list includes the UAE, Italy, Philippines, Brazil, Argentina, Quebec, Russia, Australia and sanctioned regions — check the current list). Residence, not current location, is what counts; Devpost profile country matches.
+- [ ] Every member's **country of residence** is eligible (excluded list includes the UAE, Italy, Philippines, Brazil, Argentina, Quebec, Russia and sanctioned regions; Australia was added as eligible on 16 Nov, per `docs/build/DEVPOST_RULES.md` — check the current list). Residence, not current location, is what counts; Devpost profile country matches.
 - [ ] Not entering through an entity domiciled in an excluded country
 - [ ] Team of three or fewer
 - [ ] Kiro credits requested for each member before Tue 1 Dec, 12:00 PM PT
@@ -59,3 +59,12 @@ Re-read the Official Rules yourself before submitting; this list is a working ai
 - [ ] Every number in the video and write-up was measured
 - [ ] Synthetic data is labelled synthetic
 - [ ] No claim of "first" or of regulatory compliance; disclaimer visible in the app
+
+## Human-only (Claude Code cannot do these for you)
+
+- [ ] One session in the Kiro IDE: import the LOT ZERO power as `/kiro` instructs, and run the IDE's Correctness
+      (property-based testing) check on one spec, for example recall-action-pack
+- [ ] One Kiro session you drive yourself, in your own words
+- [ ] Rewrite the two "Draft — edit into your own words" sections of `docs/KIRO_WRITEUP.md`, and fill the ⟨…⟩ own-words
+      lines in `docs/DEVPOST_SUBMISSION.md`
+- [ ] Record the video, and write the social post and the blog yourself

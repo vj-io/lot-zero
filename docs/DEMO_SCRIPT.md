@@ -24,7 +24,7 @@ Target **2:50**. Hard limit 3:00; judges need not watch past it. Public on YouTu
 | Affected lots / locations | 7 / 30 |
 | FDA sheet rows · EPCIS events | 82 · 72 |
 | Scope shrink | 2,544 lb at 25 stores vs 76,704 lb at 40 stores → 96.7% |
-| Exorcise time | measured live by the Doom Clock (≈ 2 s in a local production build) — use the number on screen in your take |
+| Exorcise time | the panel's headline "Six files generated in …" is the server's time for the slowest file (152 ms in a local production build, `25-bugfix-rescore.md`); its second line gives the time since the FDA request and from your click — use the numbers on screen in your take |
 | PBT finding to mention | EPCIS round-trip broke on an unpaired Unicode surrogate in a lot code; fixed (`docs/PBT_FINDINGS.md`; found in the first build, before Kiro) — or the 997 property gaps the `edi-necromancer` agent's mutation sweep found in a Kiro session |
 
 The Kiro segment (2:15–2:42) must be real Kiro captures from your sessions (`docs/kiro-evidence/`, `docs/KIRO_PLAYBOOK.md`).

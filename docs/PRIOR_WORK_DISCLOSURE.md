@@ -13,18 +13,21 @@
 
 ## AI assistance
 
-- **Kiro** (CLI 3.7.1, Kiro Web, Crew 0.13.1) — on 30 Nov 2026, on the hackathon's `kiroween26` credits: 25 Kiro
-  sessions in 34 runs <!-- from SUMMARY.md --> (21 on the Kiro CLI, 4 Kiro Web cloud sessions), 1,355.00 credits by the
-  transcripts' own metering <!-- from SUMMARY.md -->; the account dashboard showed 1,365.5 of 4,000 used on 30 Nov
-  (`docs/kiro-evidence/credits-2026-11-30-round2.png`), the difference being Kiro Crew's own agent turns and background
-  sessions, which leave no transcript here.
+- **Kiro** (CLI 3.7.1, Kiro Web, Crew 0.13.1) — on 30 Nov 2026, on the hackathon's `kiroween26` credits: 28 Kiro
+  sessions in 40 runs <!-- from SUMMARY.md --> (24 on the Kiro CLI, 4 Kiro Web cloud sessions), 1,566.72 credits by the
+  transcripts' own metering <!-- from SUMMARY.md -->. The account dashboard showed 1,365.5 of 4,000 used in a screenshot
+  on 30 Nov taken before sessions 24 and 25 (`docs/kiro-evidence/credits-2026-11-30-round2.png`); Kiro Crew's own agent
+  turns and background sessions add to the dashboard but leave no transcript here.
   - **Round 1 (sessions 01–12):** two audits by the `fda-auditor` custom agent through `lotzero-mcp`, five specs written
     by Kiro's spec-workflow sub-agents, the `edi-necromancer` and `costume-designer` agents, the LOT ZERO Kiro Power and the
     production hardening.
   - **Round 2 (sessions 13–22):** the golden-guard hardening and its adversarial probe, the core audit and its bugfix
-    spec, the X12 mutation sweep, the design-review bugfix spec and second review, four Kiro Web cloud sessions (merged
-    as pull requests) and the Recall Warden's runtime fix in Kiro Crew (session 22, in `vj-io/lotzero-crew`). Kiro wrote
-    the code in these sessions.
+    spec, the X12 mutation sweep, the design-review bugfix spec and second review, four Kiro Web cloud sessions (three
+    merged as pull requests) and the Recall Warden's runtime fix in Kiro Crew (session 22, in `vj-io/lotzero-crew`). Kiro
+    wrote the code in these sessions.
+  - **Round 3 (sessions 23–25):** the `fda-auditor` confirmed open spec tasks, the first-paint budget was measured on the
+    live demo through the spec workflow, and a bugfix spec fixed ten findings from a judge's re-score of the live app.
+    Kiro wrote the code; the golden-file change it proposed was applied by hand.
   - Transcripts, findings and counts: `docs/kiro-evidence/`, `docs/KIRO_LEDGER.md`, `docs/KIRO_WRITEUP.md`. Commits made
     from Kiro's work carry a `Built-with: Kiro CLI` or `Built-with: Kiro Web` trailer; Kiro's share of commits, code
     lines, property tests and requirements is counted from git in `docs/kiro-evidence/SUMMARY.md` ("Kiro's share").
@@ -34,7 +37,9 @@
   fixes), merged it, and applied the human-only steps (golden-file changes, moving the agent's spec draft). In round 2
   three small commits are Claude Code's own: `c00625a` in `vj-io/lotzero-crew` (the agents name the MCP server
   `@lotzero-crew:lotzero`), `2a2bba1` (the requirement-ID hook accepts every spec's prefix) and `50d6b4e` (the trace
-  engine's not-found message). Commits from Claude Code carry a `Co-Authored-By: Claude` trailer, except a few
+  engine's not-found message). In round 3: `8ebfad1` (the hook accepts the `BFS` prefix), `992e7d7` (RA-R5.9 amended to
+  the shipped export limit of 60 a minute, and its task ticked), `2d7e623` (the Crew drill evidence), and the golden
+  patch from Kiro's `25-golden-patch.diff`, applied in the merge `d807d56`. Commits from Claude Code carry a `Co-Authored-By: Claude` trailer, except a few
   housekeeping commits (the initial import, ledger and docs refreshes) that carry neither trailer. Some round-2 Kiro
   commits carry both trailers because Claude Code made the commit after reviewing Kiro's work; the `Built-with` trailer
   marks the code as Kiro's.

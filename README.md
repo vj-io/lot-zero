@@ -19,7 +19,7 @@ power and a Kiro Crew app, so a QA team can trace a lot from chat.
 - **Kiro Crew app:** [github.com/vj-io/lotzero-crew](https://github.com/vj-io/lotzero-crew)
 - **Use it from Kiro:** [lot-zero.onrender.com/kiro](https://lot-zero.onrender.com/kiro) — the LOT ZERO power and the hosted MCP server
 - **How Kiro was used:** [`docs/KIRO_WRITEUP.md`](docs/KIRO_WRITEUP.md) · evidence in [`docs/kiro-evidence/`](docs/kiro-evidence/).
-  The first build was made with Claude Code; Kiro then audited, extended and hardened it in 25 sessions
+  The first build was made with Claude Code; Kiro then audited, extended and hardened it in 28 sessions
   <!-- from SUMMARY.md --> on the Kiro CLI, Kiro Web and Kiro Crew, and its commits added 46% of the code lines and 102 of
   the 118 property tests <!-- from SUMMARY.md --> (counted from git in [`SUMMARY.md`](docs/kiro-evidence/SUMMARY.md);
   disclosure in [`docs/PRIOR_WORK_DISCLOSURE.md`](docs/PRIOR_WORK_DISCLOSURE.md)).
@@ -33,11 +33,11 @@ power and a Kiro Crew app, so a QA team can trace a lot from chat.
 | | |
 |---|---|
 | Patient Zero | `TLC-ROM-0412` — romaine harvested at Marrow Field, 4,200 lb |
-| Trace (back + forward) | 7 affected lots · 30 locations · both DCs · **25 of 40 stores** — engine time ≈ 5–30 ms |
+| Trace (back + forward) | 7 affected lots · 30 locations · both DCs · **25 of 40 stores** — the page's trace request, timed on the server: about 10 ms on a local production build, 189 ms on the live free-tier host ([`20-web-live-check.md`](docs/kiro-evidence/20-web-live-check.md)) |
 | FDA sortable spreadsheet | **82 rows** (one per event × lot × role × unit, every transformation input included), CSV + XLSX, plus **FDA's own template** (one tab per CTE) |
 | Hold lists | **2 DCs + 25 stores**, each with the lots, quantities and BOLs to pull — CSV and printable "Hold and segregate" sheets |
 | EPCIS 2.0 JSON-LD | **72 events**, lossless round-trip (verified on all 5,269 seed events) |
-| Scope shrink | lot-level recall **2,544 lb at 25 stores** vs SKU + date-range recall **76,704 lb at 40 stores** → **96.7 % less food recalled** |
+| Scope shrink | lot-level recall **2,544 lb at 25 stores** vs SKU + date-range recall **76,704 lb at 40 stores** → **96.7% less food recalled** |
 | Honest imperfections | 1 mass-balance flag (5.7 % over-yield), 1 orphan lot, a missing shipment and a missing cooling record that the sample fax fills, a carrot supplier with no upstream records |
 
 Every number in the UI, the exports and this table is computed at runtime by the deterministic engine. Nothing is
@@ -65,12 +65,12 @@ hard-coded; `fixtures/golden/scenario-0412.json` is written by the engine and gu
 | **Séance Intake** — X12 856 (ship notices) and 850 (POs), CSV with column mapping, faxes with confidence per field; nothing becomes a record until a person confirms. The public demo has no model key, so its sample fax uses a bundled, hand-labelled extraction (labelled on screen) | `/seance/intake`, `packages/x12`, `packages/ingest` |
 | **X12 997 acknowledgement** — every X12 file with a readable envelope gets a draft 997 (accepted, accepted with errors, rejected or partially accepted, with AK3/AK4 notes for the faulty segment) in the partner's own delimiters, downloadable from the X12 review; also returned by `ingest_edi`; never sent | `/seance/intake`, `packages/x12` |
 | **The Haunted Map** — farm → cooler → processor → DC → stores; "possession" spreads tier by tier; colour + icon + label; source chips (`X12 · ASN-…`, `FAX · 0.62`) on every edge; table twin | `/seance` |
-| **Doom Clock + Exorcise** — FDA request starts a 24:00:00 countdown; Exorcise generates the sortable spreadsheet (CSV, XLSX), **FDA's official template (one tab per CTE)**, EPCIS 2.0 and the hold lists in parallel and freezes the clock at the measured time | `/seance` |
+| **Doom Clock + Exorcise** — FDA request starts a 24:00:00 countdown; Exorcise generates the sortable spreadsheet (CSV, XLSX), **FDA's official template (one tab per CTE)**, EPCIS 2.0 and the hold lists in parallel, freezes the clock when all six files have arrived, and reports the server's time to make them ("Six files generated in …") | `/seance` |
 | **Hold lists · who pulls what** — for every affected DC and store: lots, quantities, pounds and the BOL they arrived on, as CSV and printable "Hold and segregate" sheets with a found / not found checklist | `/seance`, `/api/export/holds` |
 | **Spirit Line chat intake** — batch cards sent by Telegram or WhatsApp (signed webhooks) or as a simulated message on the Intake page; parsed with per-field confidence, confirmed by a person into a transformation record | `/seance/intake`, `/api/ingest/chat/*` |
-| **Scope Shrink** — lot-level vs SKU/date-range recall, pounds and stores | `/seance` |
-| **Recall Radar** — live openFDA food enforcement reports, cached fallback with its real fetch time, a clearly labelled sample record | `/seance/radar` |
-| **Ghost Crew** — Tracer, Scribe, Herald, Auditor over the same MCP tools; the Auditor re-traces independently and code compares the sets; Herald drafts are never sent. The public demo has no model key, so the narrative comes from templates (labelled on screen) | `/seance` |
+| **Scope Shrink** — lot-level vs SKU/date-range recall, pounds at stores and store counts | `/seance` |
+| **Recall Radar** — live openFDA food enforcement reports fuzzy-matched against your trading partners and products, cached fallback with its real fetch time, a clearly labelled sample record, and "category leads": live reports that name a food your products contain from a firm that is not your supplier, listed apart and never counted as matches | `/seance/radar` |
+| **Ghost Crew** — Tracer, Scribe, Herald, Auditor over the same MCP tools; the Auditor re-traces independently and code compares the sets; the Herald drafts one hold request per DC or store, never sent. The public demo has no model key, so the narrative comes from templates (labelled on screen) | `/seance` |
 | **Lights On** — removes every spooky element; identical layout; WCAG AA in both themes; reduced-motion respected | header toggle |
 | **Use with Kiro** — the LOT ZERO Kiro Power (hosted MCP + FSMA 204 skill), the MCP config for any client, the Recall Warden Crew app, and how Kiro built this repo | `/kiro`, `powers/lotzero/` |
 | **lotzero-mcp** — `trace_lot`, `scope_shrink`, `export_fda_sheet`, `export_epcis`, `list_data_gaps`, `openfda_search`, `ingest_edi`, `hold_lists`; stdio for Kiro, Streamable HTTP at `/api/mcp` | `packages/mcp-server` |

@@ -10,14 +10,16 @@ HTML comment come from that file and are refreshed by re-running the script.
 - **Product features, spec-first:** Spirit Line chat intake (Telegram/WhatsApp webhooks, batch-card parser, human
   confirmation), FDA's official template export (one tab per CTE), the recall action pack (per-store hold lists and
   printable "Hold and segregate" sheets), the X12 997 acknowledgement in the product, and the LOT ZERO Kiro Power.
-- **Audits and the fixes they drove:** a read-only `fda-auditor` agent audited the export path, re-audited it and then
-  audited the core through our own MCP server; four bugfix specs fixed what the audits and a design review found
-  (`BFA`, `BFR`, `BFC`, `BFD`).
+- **Audits and the fixes they drove:** a read-only `fda-auditor` agent audited the export path, re-audited it, audited
+  the core through our own MCP server and later confirmed open spec tasks; five bugfix specs fixed what the audits, a
+  design review and a judge's re-score found (`BFA`, `BFR`, `BFC`, `BFD`, `BFS`). The last one brought ten product fixes,
+  among them Recall Radar's "category leads" from live openFDA reports and Herald drafts per location.
 - **Guard rails and tests:** the golden-file guard extended to the shell and proven by an adversarial probe, shell
   allow-lists for the writing agents, a 184-mutant sweep of the X12 parser that added 37 property tests, two design and
   accessibility reviews, and production hardening (nightly property soak, live smoke checks).
 - **Beyond this machine:** Kiro Web cloud sessions that reconciled the specs with the code and checked the live app end
-  to end (merged as pull requests), and the Recall Warden's runtime fix in Kiro Crew.
+  to end (merged as pull requests), the first-paint budget measured on the live demo, and the Recall Warden's runtime
+  fix in Kiro Crew, after which its full drill ran there end to end.
 
 **Honest scope (disclosure).** The first implementation was written with Claude Code from the same `.kiro/` specs and
 steering (`docs/PRIOR_WORK_DISCLOSURE.md`). Kiro came in after that, on three surfaces: the Kiro CLI on this machine,
@@ -26,10 +28,10 @@ from Kiro's work carry a `Built-with: Kiro CLI` or `Built-with: Kiro Web` traile
 
 | Kiro's share (git) | Kiro | All | Share |
 |---|---:|---:|---:|
-| Commits | 21 | 83 | 25% <!-- from SUMMARY.md --> |
-| Code lines added (`.ts .tsx .mjs .js .cjs .css`) | 14,813 | 32,440 | 46% <!-- from SUMMARY.md --> |
+| Commits | 24 | 90 | 27% <!-- from SUMMARY.md --> |
+| Code lines added (`.ts .tsx .mjs .js .cjs .css`) | 14,935 | 32,564 | 46% <!-- from SUMMARY.md --> |
 | Property tests added (`fc.assert(` calls in test files) | 102 | 118 | 86% <!-- from SUMMARY.md --> |
-| SHALL lines in the specs' `requirements.md` (Kiro: the 8 specs Kiro created) | 395 | 498 | 79% <!-- from SUMMARY.md --> |
+| SHALL lines in the specs' `requirements.md` (Kiro: the 9 specs Kiro created) | 434 | 537 | 81% <!-- from SUMMARY.md --> |
 
 These count this repository only; the Recall Warden's own repository (`vj-io/lotzero-crew`) has its Kiro commits too.
 
@@ -37,17 +39,17 @@ These count this repository only; the Recall Warden's own repository (`vj-io/lot
 
 | Feature | Count | Evidence |
 |---|---|---|
-| Kiro sessions | 25 sessions in 34 runs <!-- from SUMMARY.md -->: Kiro CLI 21 sessions / 29 runs, Kiro Web 4 sessions / 5 runs <!-- from SUMMARY.md -->, plus one power-verification run without a stream-json transcript | `sessions/*.jsonl.gz`, `SUMMARY.md` "Surfaces" |
-| Credits | 1,355.00 <!-- from SUMMARY.md --> metered in the transcripts (CLI 1,325.80, Web 29.20 <!-- from SUMMARY.md -->), plus 0.95 for the power-verification run | The account dashboard showed 1,365.5 / 4,000 `kiroween26` credits on 30 Nov 2026 (`credits-2026-11-30-round2.png`). The difference is Kiro Crew's own agent turns (the first drill used 3.17 credits by Crew's count) and background sessions, which leave no Kiro CLI transcript here |
-| Specs | 15; 8 created in Kiro — 6 written by Kiro's spec-workflow sub-agents <!-- from SUMMARY.md -->, 1 written in spec mode through the shell (`bugfix-design-review`, session 18, including its `.config.kiro`), 1 by the `edi-necromancer` agent | `.kiro/specs/*`, `SUMMARY.md` "Specs" |
-| Requirements | 498 SHALL lines in the 15 specs' `requirements.md`, 395 of them in the 8 specs Kiro created <!-- from SUMMARY.md --> | `.kiro/specs/*/requirements.md` |
-| Spec tasks | 229 ticked in the 7 spec-mode specs <!-- from SUMMARY.md --> (one ledger row each) + 14 in `edi-997-ack` | `docs/KIRO_LEDGER.md`, `tasks.md` files |
-| Sub-agent calls | 63 <!-- from SUMMARY.md -->: 21 spec-writing · 19 spec-task runs completed · 16 spec-task runs that failed to start · 6 runs of Kiro Crew's worker agent · 1 failed call to `fda-auditor` from Kiro Web | `SUMMARY.md` "Totals" |
-| Property-based tests | 118 `fc.assert` properties in 24 test files, 102 added by Kiro <!-- from SUMMARY.md -->; 9 were planned at the start | `**/*.pbt.test.ts`, `docs/PBT_PLAN.md`, `docs/PBT_FINDINGS.md` |
-| Hooks | 7 in 6 files — fired 435 times <!-- from SUMMARY.md -->; 3 tool calls blocked by the golden guard (one of them a false positive) and 1 task refused by the requirement-ID check <!-- from SUMMARY.md --> | `SUMMARY.md` "Totals" |
+| Kiro sessions | 28 sessions in 40 runs <!-- from SUMMARY.md -->: Kiro CLI 24 sessions / 35 runs, Kiro Web 4 sessions / 5 runs <!-- from SUMMARY.md -->, plus one power-verification run without a stream-json transcript | `sessions/*.jsonl.gz`, `SUMMARY.md` "Surfaces" |
+| Credits | 1,566.72 <!-- from SUMMARY.md --> metered in the transcripts (CLI 1,537.51, Web 29.20 <!-- from SUMMARY.md -->), plus 0.95 for the power-verification run | The account dashboard showed 1,365.5 / 4,000 `kiroween26` credits in a screenshot on 30 Nov 2026 (`credits-2026-11-30-round2.png`), taken before sessions 24 and 25; at that point it was about 10 credits above the transcripts' 1,355.00 for sessions 01–22, the difference being Kiro Crew's own agent turns (the first drill used 3.17 credits by Crew's count) and background sessions, which leave no Kiro CLI transcript here |
+| Specs | 16; 9 created in Kiro — 7 written by Kiro's spec-workflow sub-agents <!-- from SUMMARY.md -->, 1 written in spec mode through the shell (`bugfix-design-review`, session 18, including its `.config.kiro`), 1 by the `edi-necromancer` agent | `.kiro/specs/*`, `SUMMARY.md` "Specs" |
+| Requirements | 537 SHALL lines in the 16 specs' `requirements.md`, 434 of them in the 9 specs Kiro created <!-- from SUMMARY.md --> | `.kiro/specs/*/requirements.md` |
+| Spec tasks | 300 ticked in the 8 spec-mode specs <!-- from SUMMARY.md --> + 14 in `edi-997-ack`; every task of every spec is ticked except fax-ingest FAX-6, which needs a real vision-model extraction. The ledger has 232 rows <!-- from SUMMARY.md -->, none of them written by its hook | `tasks.md` files, `docs/KIRO_LEDGER.md` |
+| Sub-agent calls | 75 <!-- from SUMMARY.md -->: 26 spec-writing · 20 spec-task runs completed · 22 spec-task runs that failed to start · 6 runs of Kiro Crew's worker agent · 1 failed call to `fda-auditor` from Kiro Web | `SUMMARY.md` "Totals" |
+| Property-based tests | 118 `fc.assert` properties, 102 added by Kiro <!-- from SUMMARY.md -->; 9 were planned at the start | `**/*.pbt.test.ts`, `docs/PBT_PLAN.md`, `docs/PBT_FINDINGS.md` |
+| Hooks | 7 in 6 files — fired 912 times <!-- from SUMMARY.md -->; 8 tool calls blocked by the golden guard (one of them a false positive) and 1 task refused by the requirement-ID check <!-- from SUMMARY.md --> | `SUMMARY.md` "Totals" |
 | Steering files | 7 (4 always-on, 3 file-matched) | `.kiro/steering/*` |
-| Custom agents | 3, all used: `fda-auditor` (sessions 01, 10, 15), `edi-necromancer` (07, 17), `costume-designer` (08, 14b, 18r); their permission rules refused 3 calls <!-- from SUMMARY.md --> | `.kiro/agents/*` |
-| MCP | 1 server, `lotzero-mcp`, 8 tools — 43 calls by Kiro over stdio <!-- from SUMMARY.md -->, over HTTP through the power and from Kiro Crew; Kiro Web drove a headless browser through Playwright MCP (48 calls) <!-- from SUMMARY.md --> | `packages/mcp-server`, `.kiro/settings/mcp.json`, `powers/lotzero/` |
+| Custom agents | 3, all used: `fda-auditor` (sessions 01, 10, 15, 23), `edi-necromancer` (07, 17), `costume-designer` (08, 14b, 18r); their permission rules refused 3 calls <!-- from SUMMARY.md --> | `.kiro/agents/*` |
+| MCP | 1 server, `lotzero-mcp`, 8 tools — 48 calls by Kiro over stdio <!-- from SUMMARY.md -->, over HTTP through the power and from Kiro Crew; Kiro Web drove a headless browser through Playwright MCP (48 calls) <!-- from SUMMARY.md --> | `packages/mcp-server`, `.kiro/settings/mcp.json`, `powers/lotzero/` |
 | Powers | 1 built and installed: the LOT ZERO power | `powers/lotzero/`, `docs/kiro-evidence/05-power-verification.md` |
 
 ## The Kiro sessions (what the credits bought)
@@ -59,7 +61,7 @@ These count this repository only; the Recall Warden's own repository (`vj-io/lot
 | 03 | FDA official template export | CLI · spec mode · 40 tasks · 8 properties | one tab per CTE with FDA's headers and order, `mm/dd/yyyy`; property: every sortable row lands on exactly one tab |
 | 04 | Spirit Line chat intake | CLI · spec mode · 70 tasks · 16 properties · tasks delegated to Kiro Crew's worker | Telegram/WhatsApp webhooks (constant-time signature checks), batch-card parser, authenticated inbox, public simulated-message demo, human confirmation |
 | 05 | LOT ZERO Kiro Power + `/kiro` page | CLI · powers · MCP | power installed with `kiro-cli powers install` in an empty folder and traced `TLC-ROM-0412` over the hosted MCP server — `05-power-verification.md` |
-| 06 | Recall action pack (hold lists) | CLI · spec mode · 9 properties · tasks delegated to Kiro Crew's worker | per-DC/store pull lists, CSV + printable sheets, `hold_lists` MCP tool; 44 of 47 tasks ticked <!-- from SUMMARY.md --> |
+| 06 | Recall action pack (hold lists) | CLI · spec mode · 9 properties · tasks delegated to Kiro Crew's worker | per-DC/store pull lists, CSV + printable sheets, `hold_lists` MCP tool; 47 of 47 tasks ticked <!-- from SUMMARY.md -->, the last five after the spec reconcile (19), the auditor's confirmations (23) and one amended requirement |
 | 07 | X12 997 acknowledgements | CLI · custom agent `edi-necromancer` (writes limited to `packages/x12`) · 10 properties | its permissions kept it out of `.kiro/`, so it drafted the spec in the package for a human to move; its own mutation sweep found and closed two test gaps |
 | 08 | Design and accessibility review | CLI · custom agent `costume-designer` (UI layer only) · Playwright | 17 findings fixed: red reserved for "affected", 44 px targets, one primary per panel — `08-design-review/` (the agent's summary says 18; its findings table has 17 rows) |
 | 09 | 997 in the product | CLI · default agent | draft 997 from the X12 route and MCP, download in the Intake review |
@@ -78,6 +80,9 @@ These count this repository only; the Recall Warden's own repository (`vj-io/lot
 | 20 | Live check of the deployed app | **Web** · Playwright MCP (headless Chrome) · hosted MCP | the judge path end to end on `lot-zero.onrender.com`, with screenshots and an MCP `trace_lot` matching golden; merged as `vj-io/lot-zero#2` — `20-web-live-check.md` |
 | 21 | Recall Warden history page | **Web** | the Crew dashboard reads drill history from Crew's cron routes; merged as `vj-io/lotzero-crew#1` |
 | 22 | Recall Warden runtime fix (in `vj-io/lotzero-crew`) | CLI · default agent | skills mapped as `skill://` resources, `learn_add` named, the four read-only lotzero tools pre-approved; the next drill's read-only steps ran with no prompt (`be69c9c`) |
+| 23 | Spec close-out by the auditor | CLI · `fda-auditor` · 5 live MCP calls | confirmed recall-action-pack 13, 14 and trace-engine SCAF-2, which were then ticked; did not confirm task 12 (RA-R5.9 said 30 exports a minute, the code has allowed 60 since round 1 because one Exorcise click makes six requests), so the requirement was amended to the shipped limit by hand (`992e7d7`) and the task ticked — `23-fda-auditor-spec-close.md` |
+| 24 | First paint on the live demo (UI-13) | CLI · spec mode · the spec-task runner ran the task | `scripts/fcp-live.mjs` measured first contentful paint on `lot-zero.onrender.com`: every warm median under the 3,000 ms budget in two runs, the highest 1,476 ms (`/`, CPU 4x); a cold start was not measured — `24-first-paint.md` |
+| 25 | Bugfix spec from a judge's re-score (`bugfix-rescore`) | CLI · spec mode for the spec, then default mode for the code · 14 tasks (68 checkboxes) · 5 properties · 16 new Playwright tests, run against the unfixed build first (15 failed, 1 preservation check passed) | ten product fixes (BFS-R1..R10): CSV receipts no longer raise false "missing ship_to" gaps, the scope tile says "Pounds at stores", Patient Zero's field is Block 7 everywhere (golden patch applied by a human), "Six files generated in …" times the server, the map keeps its detail and collapse control in view, unknown lots make only the trace request, Recall Radar lists category leads, and the Herald drafts one hold request per location — `25-bugfix-rescore.md` |
 
 Per-transcript credits, tool calls and hook fires are in `SUMMARY.md` ("Transcripts"). Property counts per session are the
 `fc.assert(` calls added in that session's commit; session 17's 37 tests hold 36 `fc.assert` calls.
@@ -86,7 +91,7 @@ Per-transcript credits, tool calls and hook fires are in `SUMMARY.md` ("Transcri
 
 | Surface | What we used it for | Best at | Fell short |
 |---|---|---|---|
-| CLI (v3, headless) | 21 sessions in 29 runs <!-- from SUMMARY.md -->: audits, spec mode, custom agents, the power, guard work and probes, the Crew runtime fix | repeatable, scriptable sessions whose full transcript is evidence; it loads the same steering, hooks, agents and MCP config as the IDE; resuming a session (`--resume-id`) carried review rounds | the spec-task runner failed to start 16 times <!-- from SUMMARY.md --> ("child is not ready": 02b 1, 03 7, 04 3, 06 3, 16 2) and completed tasks only in 02b; `PostTaskExec` passes no task; when Kiro wrote through the shell (sessions 16 and 18) the write-tool and task hooks did not fire; spec mode pauses after requirements even headless; the v2 engine cannot load workspace agents |
+| CLI (v3, headless) | 24 sessions in 35 runs <!-- from SUMMARY.md -->: audits, spec mode, custom agents, the power, guard work and probes, the Crew runtime fix, spec close-out and the re-score bugfix | repeatable, scriptable sessions whose full transcript is evidence; it loads the same steering, hooks, agents and MCP config as the IDE; resuming a session (`--resume-id`) carried review rounds | the spec-task runner failed to start 22 times <!-- from SUMMARY.md --> ("child is not ready": 02b 1, 03 7, 04 3, 06 3, 16 2, 25 6) and completed tasks only in 02b (19) and 24 (1); in session 25 spec mode gave the main agent no file-write tool, so the code was written in resumed default-mode runs, where the runner "isn't registered"; `PostTaskExec` passes no task; when Kiro wrote through the shell (sessions 16 and 18) the write-tool and task hooks did not fire; spec mode pauses after requirements even headless; the v2 engine cannot load workspace agents |
 | Web (cloud) | 4 cloud sessions in 5 runs <!-- from SUMMARY.md -->, started with `kiro-cli chat --cloud --repo`, three of them in parallel; three ended in pull requests we merged (`vj-io/lot-zero#1`, `#2`, `vj-io/lotzero-crew#1`), and the fourth (19a) was a 0.20-credit network probe with no pull request | long, self-contained jobs on a fresh clone, away from this machine: a spec-wide reconcile, and a live end-to-end check of the deployed app in the sandbox's headless Chrome, through the Playwright power Kiro activated itself (sessions 20 and 21), plus the hosted MCP server | the sandbox's default network ("Repository access only") blocked `registry.npmjs.org` until the owner allowed common dependencies and `lot-zero.onrender.com`; the repo's `.kiro/agents` are not callable as sub-agents (`Agent 'fda-auditor' not found in registry`); `next build` needs `fonts.googleapis.com`; the default pnpm store path is not writable (`--store-dir /tmp/pnpm-store`); background servers die between tool calls; no workspace hook fired in the four cloud sessions |
 | Crew | Kiro Crew 0.13.1 on a live gateway: the Recall Warden app, trusted by the owner on 30 Nov, with its crons registered. Earlier, when the spec-task runner would not start, Kiro handed spec tasks to Crew's worker agent: its 6 runs implemented chat-intake tasks 1–13 (session 04) and recall-action-pack tasks 1–16 (session 06) | a long-running bot with crons, approvals and a dashboard. The first drill (lot `TLC-ROM-0412`): trace 48.18 ms; 2,544 lb at 25 stores against a SKU-level recall of 76,704 lb at 40 stores (96.68% less); 54 data gaps; 3.17 credits by Crew's count. After the fix, a drill on `TLC-CSK-4390` ran its read-only steps with no prompt: trace 81.86 ms; 990 lb at 15 stores against 15,111 lb at 40 (93.45%) — `22-crew-drill-run.png`. With the owner approving the gated calls in the dashboard bell, the full drill ran end to end at 19:12 IST (lot `TLC-CSK-4390`): trace 301.57 ms, FDA sheet 47 rows, EPCIS 42 events, two `supplier-worker` sub-agents in parallel (Coldharbour Cooling 2 gaps, Fernhollow Root Co. 49), the summary saved with `learn_add`, and the record line `LZ-DRILL1|TLC-CSK-4390|301.57|2|19|93.45|54|ok`; the dashboard page (Kiro Web session 21) read it from the live cron history, and the daily radar watch ran too (0 new reports, 0 matches) — `22b-crew-full-drill.png`, `22c-crew-dashboard.png` | running it found three real bugs: Crew names an app's server `<app>:<server>`, so the agents' `@lotzero` was a dangling reference (fixed by Claude Code, `c00625a`); skills were not mapped as `skill://` resources and no memory tool was named; and every call waited for the owner (both fixed by Kiro session 22). Exports, worker spawns and memory saves still need the owner's approval and are denied after 180 s in an unattended cron; the 6 worker runs in sessions 04 and 06 could not reach Crew's work ledger (identity not verified) |
 | IDE | not used: the CLI's v3 engine loads the same `.kiro/` folder | — | because the IDE was not used, its "Correctness" panel for property-based tests was not used either. The CLI's spec mode does track property tests: in session 02b Kiro reported 4 property-test tasks as passing through its PBT status tool (a fifth update was refused because the task was not a PBT task) |
@@ -102,7 +107,9 @@ that can write also have shell allow-lists, because the shell tool bypassed thei
 - **`fda-auditor`** — read-only (`fs_write` denied everywhere), tools `read` + `@lotzero`. In session 01 it ran real
   traces through MCP and found that the FDA sheet dropped out-of-trace transform inputs — a compliance gap no unit test
   covered. Session 10 re-audited (5 of 6 fixed, 1 partly, 3 new). Session 15 audited the core with 33 live MCP calls
-  and found 21 issues, 12 of which a bugfix spec fixed. It could not run in Kiro Web, where repo agents are not callable.
+  and found 21 issues, 12 of which a bugfix spec fixed. In session 23 it confirmed three spec tasks left open
+  and flagged one requirement that disagreed with the shipped code. It could not run in Kiro Web, where repo agents are
+  not callable.
 - **`edi-necromancer`** — may write only `packages/x12/**`, `samples/**`, `docs/PBT_FINDINGS.md`. Building the 997
   (session 07), its own rules refused a write outside that scope, so it drafted the spec inside the package and said so.
   In session 17 it ran a 184-mutant sweep and added 37 property tests.
@@ -115,36 +122,42 @@ that can write also have shell allow-lists, because the shell tool bypassed thei
 
 | Hook | Trigger | What it automates | Fires <!-- from SUMMARY.md --> | What it did |
 |---|---|---|---:|---|
-| `guard-golden-fixtures` | `PreToolUse` on `write` | blocks writes under `fixtures/golden/` (exit 2) | 269 | ran before every write tool call; Kiro left the golden files alone as its prompts said, and wrote a patch for a human (session 02b). Its first real blocks came in the adversarial probe (14a) |
-| `guard-golden-fixtures-shell` | `PreToolUse` on `shell` | allows only read-only commands that touch `fixtures/golden/` (added in session 13) | 14 | blocked the probe's shell `cp` in 14a (3 blocked calls in all <!-- from SUMMARY.md --> with the write hook). Its block in session 13 was a false positive: Kiro appended test cases to `scripts/hooks/guard-golden.test.mjs` with a shell heredoc whose text contained `pnpm seed`, which the guard treats as a golden write |
-| `pbt-on-parser-save` | `PostFileSave` on `packages/(x12\|trace\|export)/src` | runs that package's property suite | 76 | every parser/engine edit through the write tool re-ran its properties |
-| `a11y-on-component` | `PostFileSave` on components | ESLint jsx-a11y on the saved file | 21 | UI sessions 02b, 04, 05, 08, 09, 12 |
-| `spec-drift-check` | `PreTaskExec` | refuses a task that cites no requirement ID | 20 | refused task 1 in session 02b (1 refused call <!-- from SUMMARY.md -->); Kiro then added the IDs to every task title. Its ID pattern was later widened to every spec's prefix (`2a2bba1`) |
-| `writeup-ledger` | `PostTaskExec` | appends to `docs/KIRO_LEDGER.md` | 18 | a failed experiment: all 18 fires were in session 02b, each with no task on stdin, so the hook wrote 0 of the 229 ledger rows <!-- from SUMMARY.md -->; every row was rebuilt from `tasks.md` after the sessions |
-| `fsma-vocab-inject` | `UserPromptSubmit` | glossary reminder (TLC, CTE, KDE) | 17 | fired on prompts outside spec mode, in this repository's CLI sessions |
+| `guard-golden-fixtures` | `PreToolUse` on `write` | blocks writes under `fixtures/golden/` (exit 2) | 535 | ran before every write tool call; Kiro left the golden files alone as its prompts said, and wrote patches for a human (sessions 02b and 25). Its one real block came in the adversarial probe (14a) |
+| `guard-golden-fixtures-shell` | `PreToolUse` on `shell` | allows only read-only commands that touch `fixtures/golden/` (added in session 13) | 153 | blocked the probe's shell `cp` in 14a and 5 shell commands in session 25 that named `fixtures/golden` without being read-only; nothing under `fixtures/golden/` was written (8 blocked calls in all <!-- from SUMMARY.md --> with the write hook). Its block in session 13 was a false positive: Kiro appended test cases to `scripts/hooks/guard-golden.test.mjs` with a shell heredoc whose text contained `pnpm seed`, which the guard treats as a golden write |
+| `pbt-on-parser-save` | `PostFileSave` on `packages/(x12\|trace\|export)/src` | runs that package's property suite | 99 | every parser/engine edit through the write tool re-ran its properties |
+| `a11y-on-component` | `PostFileSave` on components | ESLint jsx-a11y on the saved file | 65 | UI sessions 02b, 04, 05, 08, 09, 12 and 25 |
+| `spec-drift-check` | `PreTaskExec` | refuses a task that cites no requirement ID | 21 | refused task 1 in session 02b (1 refused call <!-- from SUMMARY.md -->); Kiro then added the IDs to every task title. It passed the one task run in session 24. Its ID pattern was later widened to every spec's prefix (`2a2bba1`, `8ebfad1`) |
+| `writeup-ledger` | `PostTaskExec` | appends to `docs/KIRO_LEDGER.md` | 18 | a failed experiment: all 18 fires were in session 02b, each with no task on stdin, so the hook wrote 0 of the 232 ledger rows <!-- from SUMMARY.md -->; every row was rebuilt from `tasks.md` after the sessions |
+| `fsma-vocab-inject` | `UserPromptSubmit` | glossary reminder (TLC, CTE, KDE) | 21 | fired on prompts outside spec mode, in this repository's CLI sessions |
 
 **The shell-write gap.** Hooks only see the tools they are attached to. In sessions 16 and 18 Kiro wrote most files
 through shell heredocs and Python and ticked `tasks.md` itself, so the write-tool hooks (property tests on save, a11y)
 and the task hooks (requirement-ID check, ledger) did not fire there — in session 18 no hook fired at all. The golden
-guard now covers the shell as well, which closes the gap for the one hook that protects data.
+guard now covers the shell as well, which closes the gap for the one hook that protects data. For session 25 the prompt
+required Kiro's write and replace tools, and the write hooks fired again (a11y 44, property tests on save 23); the task
+hooks still did not, because no task ran through the executor.
 
 ## 4. Spec-driven development
 
-- Fifteen specs; requirement IDs per spec (`TE-`, `EDI-`, `FX-`, `FXT-`, `UI-`, `RR-`, `GC-`, `FAX-`, `CHAT-`, `RA-`, `ACK-`,
-  and the bugfix specs' `BFA-`, `BFR-`, `BFC-`, `BFD-`), cited in task titles, test names and commit messages.
+- Sixteen specs; requirement IDs per spec (`TE-`, `EDI-`, `FX-`, `FXT-`, `UI-`, `RR-`, `GC-`, `FAX-`, `CHAT-`, `RA-`, `ACK-`,
+  and the bugfix specs' `BFA-`, `BFR-`, `BFC-`, `BFD-`, `BFS-`), cited in task titles, test names and commit messages.
+  Every task is ticked except fax-ingest FAX-6, which needs a real vision-model extraction we have not recorded; the last
+  open ones were confirmed by the auditor (session 23), measured on the live demo (session 24), or, for one, settled by
+  amending the requirement to the shipped behaviour (`992e7d7`).
 - One requirement end to end: the auditor's finding "transform inputs dropped" → `BFA-R1` (EARS) → design → task → a
   regression test that failed on the old code → property 6 made stricter (never weaker) → the golden CSV change applied
   by a human → confirmed by the auditor's re-audit (82 rows, the 4 input lots present).
 - The bugfix pattern scaled: every audit or review became a bugfix spec whose first task writes tests that fail on the
   old code — `BFC` (core audit: 24 bug-condition tests, 22 of them failing on the old code, then 12 fixes) and `BFD`
   (design review: the new Playwright tests ran against the unfixed build first, 33 failing and 5 preservation
-  controls passing; 51 new tests in the end).
+  controls passing; 51 new tests in the end) and `BFS` (a judge's re-score of the live app: ten findings, 16 new
+  Playwright tests run against the unfixed build first, 15 failing and 1 preservation check passing, then ten fixes).
 - An experiment that hit a wall: Kiro's spec-task runner ran all 19 tasks of the first bugfix spec (after one failed
-  start), then failed to start in every later attempt — 16 failures in all <!-- from SUMMARY.md --> (02b 1, 03 7, 04 3,
-  06 3, 16 2), each "The spec-task-execution child is not ready". Kiro did the
-  tasks in its main session instead (03, 11, 16, 18) or handed them to Kiro Crew's worker agent (04, 06), whose calls to Crew's
-  work ledger were refused for lack of a verified identity. The code shipped with its tests, but the per-task trail
-  from the runner exists only for session 02b.
+  start), then failed to start in sessions 03, 04, 06, 16 and 25 — 22 failures in all <!-- from SUMMARY.md --> (02b 1,
+  03 7, 04 3, 06 3, 16 2, 25 6), each "The spec-task-execution child is not ready". It ran once more in session 24, for
+  a single task of an existing spec. Kiro did the tasks in its main session instead (03, 11, 16, 18, 25) or handed them
+  to Kiro Crew's worker agent (04, 06), whose calls to Crew's work ledger were refused for lack of a verified identity.
+  The code shipped with its tests, but the per-task trail from the runner exists only for sessions 02b and 24.
 - Compared with vibe coding — *Draft — edit into your own words:* the spec-mode sessions that implemented a spec cost
   88.60–233.39 credits each, against 0.20–79.86 for the sessions outside spec mode, most of them under 50
   (`SUMMARY.md` "Transcripts") <!-- from SUMMARY.md -->. They bought traceability: every task names its
@@ -164,8 +177,9 @@ guard now covers the shell as well, which closes the gap for the one hook that p
 `lotzero-mcp` — `trace_lot`, `scope_shrink`, `export_fda_sheet` (csv, xlsx, fda-template), `export_epcis`,
 `list_data_gaps`, `openfda_search`, `ingest_edi` (with a draft 997), `hold_lists` — one server, five consumers:
 
-- Kiro over stdio (`.kiro/settings/mcp.json`): 43 calls in the three audits <!-- from SUMMARY.md -->, 33 of them in the
-  core audit (session 15), which fed hand-built X12 edge cases to `ingest_edi`;
+- Kiro over stdio (`.kiro/settings/mcp.json`): 48 calls in the `fda-auditor` sessions <!-- from SUMMARY.md -->, 33 of them
+  in the core audit (session 15), which fed hand-built X12 edge cases to `ingest_edi`, and 5 in the spec close-out
+  (session 23);
 - the LOT ZERO power over Streamable HTTP (`https://lot-zero.onrender.com/api/mcp`);
 - Kiro Web, which called the hosted server directly during the live check (session 20);
 - Kiro Crew, which mounts the hosted server for the Recall Warden as `@lotzero-crew:lotzero`;
@@ -173,8 +187,7 @@ guard now covers the shell as well, which closes the gap for the one hook that p
 
 ## 7. Property-based testing
 
-- 118 properties in 24 test files, 102 of them added in Kiro sessions <!-- from SUMMARY.md -->, from 9 planned at the
-  start: round-trips (X12, EPCIS, 997, batch cards), totality (parsers never throw), set relations (trace duality,
+- 118 properties, 102 of them added in Kiro sessions <!-- from SUMMARY.md -->, from 9 planned at the start: round-trips (X12, EPCIS, 997, batch cards), totality (parsers never throw), set relations (trace duality,
   closure, scope monotonicity, exactly-once tab placement, exactly-once hold scope), conservation (mass balance, hold
   quantities, template rows), security (webhook signatures reject any one-byte change).
 - Found in Kiro sessions: the 997 mutation sweep found two property gaps (session 07); the X12 parser sweep found 88
@@ -182,7 +195,7 @@ guard now covers the shell as well, which closes the gap for the one hook that p
   `docs/PBT_FINDINGS.md`.
 - Found before Kiro, in the Claude Code build (commit `cbd3f1a`): an unpaired Unicode surrogate in a lot code broke the
   EPCIS round trip (fixed in the exporter and the core schema).
-- Not suited to PBT: visual design and copy — covered by 96 Playwright tests and axe in both themes.
+- Not suited to PBT: visual design and copy — covered by 112 Playwright tests and axe in both themes.
 
 ## 8. Kiro powers
 

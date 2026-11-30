@@ -47,18 +47,20 @@ spreadsheets and chat photos. LOT ZERO starts from what actually arrives and kee
   `ANTHROPIC_API_KEY`, Claude's vision model reads your own faxes.
 - **Watch for recalls that touch your suppliers (Recall Radar).** Live openFDA food enforcement reports, fuzzy-matched
   against your suppliers and products. The demo's suppliers are invented, so its one match is a labelled sample; the live
-  reports are real.
+  reports are real. Live reports that name a food your products contain, from a firm that is not your supplier, are
+  listed apart as "category leads" (often none) and never counted as matches.
 - **Trace a lot both ways (The Haunted Map).** Pick a contaminated lot and red "possession" spreads farm → cooler →
   plant → distribution centres → stores. Every edge shows where its record came from (`X12 · ASN-…`, `FAX · 0.62`).
 - **Answer the FDA request on the clock (Doom Clock + Exorcise).** The request starts a 24:00:00 countdown; one click
   produces the FDA sortable spreadsheet (CSV, XLSX), the same data in **FDA's own template (one tab per CTE)**, an EPCIS
-  2.0 JSON-LD file and the **hold lists** — what every DC and store must pull, as printable "Hold and segregate" sheets —
-  and the clock freezes at the measured time.
+  2.0 JSON-LD file and the **hold lists** — what every DC and store must pull, as printable "Hold and segregate" sheets.
+  The clock freezes when all six files have arrived, and the panel reports the server's time to make them ("Six files
+  generated in …").
 - **Recall only what is affected (Scope Shrink).** Because LOT ZERO traces lots, not product names, the demo recall
   covers **2,544 lb at 25 stores instead of 76,704 lb at 40 stores — 96.7% less food recalled**.
 - **Get the trace explained and checked (Ghost Crew).** Four agents (Tracer, Scribe, Herald, Auditor) investigate over
-  the same MCP tools Kiro uses; the Auditor re-traces independently and code compares the results. The Herald's customer
-  notice is a draft, never sent. On the public demo, with no model key, the crew's narrative is written from templates
+  the same MCP tools Kiro uses; the Auditor re-traces independently and code compares the results. The Herald drafts one
+  hold request per DC or store, never sent. On the public demo, with no model key, the crew's narrative is written from templates
   (labelled on screen); the traces and the comparison are the engine's either way.
 - **Use it from Kiro (LOT ZERO power + hosted MCP server).** A Kiro Power and a hosted MCP server (8 tools) let a QA team
   trace a lot, draft the FDA sheet and get hold lists from Kiro chat with nothing to install — see `/kiro`.
@@ -78,17 +80,20 @@ spreadsheets and chat photos. LOT ZERO starts from what actually arrives and kee
 - One MCP server, `lotzero-mcp` (8 tools), used by Kiro during development, by the app's Ghost Crew and by the Kiro
   Crew app's drill.
 - The first implementation was built with Claude Code from the `.kiro/` specs and steering; then Kiro, on the hackathon
-  credits, ran 25 sessions in 34 runs <!-- from SUMMARY.md --> on three surfaces. The Kiro CLI: a read-only auditor agent
-  that found real FSMA gaps through our own MCP server in three audits, seven specs in spec mode (six written by Kiro's
-  spec-workflow sub-agents, one through the shell; 229 spec tasks <!-- from SUMMARY.md -->), an EDI agent and a design agent each confined to their part of the repo, a
-  mutation sweep that added 37 property tests, a Kiro Power we built and installed, and 435 hook fires
+  credits, ran 28 sessions in 40 runs <!-- from SUMMARY.md --> on three surfaces. The Kiro CLI: a read-only auditor agent
+  that found real FSMA gaps through our own MCP server in three audits and later confirmed open spec tasks, eight specs
+  in spec mode (seven written by Kiro's spec-workflow sub-agents, one through the shell; 300 spec tasks
+  <!-- from SUMMARY.md -->), including a bugfix spec for ten findings from a judge's re-score of the live app, an EDI
+  agent and a design agent each confined to their part of the repo, a mutation sweep that added 37 property tests, the
+  first-paint budget measured on the live demo, a Kiro Power we built and installed, and 912 hook fires
   <!-- from SUMMARY.md --> that re-ran property tests on save, enforced requirement IDs and guarded the golden files
   (an adversarial probe proved the guard blocks both a write and a shell command). Kiro Web: four cloud sessions, three of
   which ended in merged pull requests, including a live check of the deployed app in a headless browser. Kiro Crew: the
-  Recall Warden, run on a live gateway, where running it exposed three real bugs that we fixed. Kiro's commits added
+  Recall Warden on a live gateway: running it exposed three real bugs that we fixed, and its full drill then ran end to
+  end with the owner's approvals. Kiro's commits added
   46% of the code lines and 102 of the 118 property tests <!-- from SUMMARY.md -->. Details: `docs/KIRO_WRITEUP.md`.
-- 15 specs (498 SHALL requirement lines <!-- from SUMMARY.md -->), 118 property-based tests <!-- from SUMMARY.md -->,
-  1,017 Vitest tests in all (unit, route and property) <!-- from pnpm test, 30 Nov -->, 96 Playwright tests.
+- 16 specs (537 SHALL requirement lines <!-- from SUMMARY.md -->), 118 property-based tests <!-- from SUMMARY.md -->,
+  1,066 Vitest tests in all (unit, route and property) <!-- from pnpm test, 30 Nov -->, 112 Playwright tests.
 
 ## How Kiro was used
 
@@ -115,7 +120,7 @@ spreadsheets and chat photos. LOT ZERO starts from what actually arrives and kee
   other 9 are recorded as known limitations with reasons.
 - The live demo is checked against the golden files every 6 hours (8/8 checks passing) and the properties run 2,000
   times nightly.
-- 96 Playwright end-to-end tests for the judge path, intake and radar, keyboard-only, reduced motion, phone width and
+- 112 Playwright end-to-end tests for the judge path, intake and radar, keyboard-only, reduced motion, phone width and
   axe accessibility scans in both themes; a Kiro design review took small touch targets from 112 to 0.
 
 ## What we learned
@@ -141,7 +146,7 @@ playwright · exceljs · model-context-protocol · gs1-epcis · x12-edi · openf
 |---|---|
 | GitHub repo | https://github.com/vj-io/lot-zero (MIT in About, `.kiro/` at root) |
 | App URL | https://lot-zero.onrender.com |
-| Testing instructions (private) | "No login. Click *Start the Séance*: the contaminated lot is preselected and the map traces it. Click *Exorcise · Generate FDA export* for the CSV/XLSX, FDA-template, EPCIS and hold-list files. In *Upload records*, use the sample buttons (X12 — then download the draft 997; fax — retype the flagged BOL number, a letter O where a zero belongs, and confirm; CSV) and send the simulated Spirit Line chat message. *Recall Radar* shows live openFDA data and a labelled sample match. *Use with Kiro* shows how to call LOT ZERO from Kiro." |
+| Testing instructions (private) | "No login. Click *Start the Séance*: the contaminated lot is preselected and the map traces it. Click *Exorcise · Generate FDA export* for the CSV/XLSX, FDA-template, EPCIS and hold-list files. In *Upload records*, use the sample buttons (X12 — then download the draft 997; fax — retype the flagged BOL number, a letter O where a zero belongs, and confirm; CSV) and send the simulated Spirit Line chat message. *Recall Radar* shows live openFDA data, a labelled sample match and a separate category-leads section (empty when no live report names one of the demo's foods). *Use with Kiro* shows how to call LOT ZERO from Kiro." |
 | Video | ⟨public YouTube URL, under 3:00⟩ |
 | Crew app repo | https://github.com/vj-io/lotzero-crew — Recall Warden: a weekly mock-recall drill (cron), one worker per supplier for data gaps (parallel subagents), a daily openFDA radar watch and a dashboard; all actions are drafts. Run on a live Kiro Crew 0.13.1 gateway on 30 Nov: the read-only trace steps run unattended, while exports, worker spawns and memory saves wait for the owner's approval; with those approved, the full drill ran end to end (two supplier workers in parallel, the summary saved, the dashboard reading the run). |
 | Social post URL | ⟨post that starts with `#KiroweenHackathon26`⟩ |
