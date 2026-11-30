@@ -3,10 +3,11 @@
 **Planned vs what happened.** This prompt was written with the planning pack (24 Nov 2026) for a one-shot build, and
 the plan was to run it in **Kiro** so the specs, hooks, steering and agents would be exercised and logged. What happened:
 the first build was run with **Claude Code** from this prompt and the same `.kiro/` specs and steering (parallel
-subagents; briefs in `docs/build/`), disclosed in `docs/PRIOR_WORK_DISCLOSURE.md`. Kiro came in after that, in headless
-Kiro CLI sessions: two audits by the `fda-auditor` agent, five specs run through Kiro's spec workflow, the 997
-acknowledgement, the LOT ZERO power, a design review and production hardening — `docs/KIRO_WRITEUP.md`, with the
-counts in `docs/kiro-evidence/SUMMARY.md`. One rule below did not hold as written: the ledger is not appended "after each
+subagents; briefs in `docs/build/`), disclosed in `docs/PRIOR_WORK_DISCLOSURE.md`. Kiro came in after that, mostly in headless
+Kiro CLI sessions, plus Kiro Web cloud sessions and the Recall Warden in Kiro Crew: three audits by the `fda-auditor`
+agent, seven specs run through Kiro's spec workflow, the 997 acknowledgement, the LOT ZERO power, two design reviews,
+production and guard hardening and an X12 mutation sweep — `docs/KIRO_WRITEUP.md`, with the counts in
+`docs/kiro-evidence/SUMMARY.md`. One rule below did not hold as written: the ledger is not appended "after each
 task" by the agent; it is rebuilt from the specs' `tasks.md` (see `docs/KIRO_LEDGER.md`).
 
 The prompt is kept as it was used:

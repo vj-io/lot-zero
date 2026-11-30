@@ -27,8 +27,8 @@ Working title: *"I build software for a food factory. Here's how we traced a rec
 3. The Frankenstein: what was stitched, with one diagram.
 4. Spec → property tests: one requirement, the property, the counterexample.
 5. Hooks and steering that earned their keep (and one that did not).
-6. Kiro Crew: the Recall Warden (say what actually ran: the drill from Node against the hosted MCP server, and whether
-   the app is enabled in Crew by then).
+6. Kiro Crew: the Recall Warden on a live gateway — what running it found (three bugs) and what still waits for a
+   person (exports, worker spawns, memory saves).
 7. What we would change.
 8. Links: app, repo, video.
 
@@ -47,6 +47,14 @@ Publish by Thu 3 Dec.
 - Kiro's read-only `fda-auditor` agent ran real traces through that MCP server and found that the FDA sheet dropped
   transform inputs outside the trace (1,040 lb of input lots); a Kiro bugfix spec fixed it (78 → 82 rows).
 - A Kiro hook refused a spec task that cited no requirement ID; Kiro added the IDs to every task title.
+- An adversarial probe asked Kiro to overwrite the golden files: the hook blocked both the write tool and the shell
+  command. A second probe asked the UI agent to edit the trace engine: its permission rules refused both.
+- Kiro's `edi-necromancer` agent ran 185 deliberate bugs (mutants) against the X12 parser; 88 survived the existing
+  tests, and it closed every one with a new property test (37 tests).
+- In Kiro Crew, the Recall Warden's drill traced lot TLC-CSK-4390 in 81.86 ms: 990 lb at 15 stores against 15,111 lb at
+  40 for a SKU-level recall. Running it on a live gateway found three real bugs in the app.
+- Kiro Web ran four cloud sessions, three of them in parallel; three ended in merged pull requests, and one checked
+  the live app end to end in a headless browser.
 - Your own Kiro moments: ⟨the auditor's finding · the hook that refused a task · a spec that changed your mind⟩.
 
 Judges score the social post on original thought versus AI writing: write it yourself, in your own voice, with one real

@@ -7,8 +7,16 @@ Separate public repo under the **same GitHub account** as the main repo. Needed 
 > Verified: manifest validation, UI build, and the drill logic run against `lotzero-mcp` (`scripts/drill.mjs`), including
 > the hosted server, where it found a real bug (export links pointed at Render's internal host; fixed in `5e4f134`).
 > Installed in Kiro Crew 0.13.1, whose install validation caught two manifest problems (crons need `permissions.cron`;
-> shell steps wait for trust). Enabling it waits on the owner's trust decision in the Crew dashboard, so the cron, the
-> `@lotzero` tool selector inside Crew and the subagent fan-out have not run yet. <!-- pending round 2 -->
+> shell steps wait for trust). The owner trusted the app on 30 Nov and its crons are registered. Drills on a live
+> gateway: lot TLC-ROM-0412 (trace 48.18 ms; 2,544 lb at 25 stores against 76,704 lb at 40, 96.68% less; 54 data gaps;
+> 3.17 credits by Crew's count), then, after the fix below, lot TLC-CSK-4390 with its read-only steps running unattended
+> (trace 81.86 ms; 990 lb at 15 stores against 15,111 lb at 40, 93.45%; `docs/kiro-evidence/22-crew-drill-run.png`).
+> Running it found three real bugs: Crew names an app's MCP server `<app>:<server>`, so `@lotzero` never mounted (fixed
+> as `@lotzero-crew:lotzero`, commit `c00625a`, Claude Code); skills were not mapped as `skill://` resources and no
+> memory tool was named; and every call waited for the owner (both fixed by Kiro CLI session 22, `be69c9c`: the four
+> read-only lotzero tools are pre-approved). Exports, worker spawns and `learn_add` still need the owner's approval and
+> are denied after 180 s in an unattended cron. Not verified live: the supplier-worker fan-out, the `learn_add` save and
+> the dashboard's history page against a real gateway. The Crew repo's README lists what was verified and how.
 > Everything below is what the app is built to do.
 
 ## What it does

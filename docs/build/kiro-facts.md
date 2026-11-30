@@ -153,7 +153,8 @@ Observed while building LOT ZERO, not taken from the docs:
   `task_status` / `pbt_status` updates).
 - Workspace hooks fire inside headless v3 sessions and are reported in the transcript as `hook_update` events
   (`PreToolUse`/`write`, `PostFileSave`, `PreTaskExec`, `PostTaskExec`, `UserPromptSubmit`). `spec-drift-check`
-  blocked tasks whose titles cited no requirement ID until Kiro added the IDs.
+  refused one task (task 1 in session 02b) whose title cited no requirement ID; Kiro then added the IDs to every task
+  title.
 - `PostTaskExec` command hooks receive **no task on stdin**; `scripts/hooks/append-ledger.mjs` therefore reads newly
   checked tasks from the Kiro-run spec's `tasks.md` (Kiro marks them `[x]`).
 - `--output-format stream-json` transcripts carry every tool call (`@lotzero/trace_lot` for MCP tools) and hook fire;
@@ -162,3 +163,30 @@ Observed while building LOT ZERO, not taken from the docs:
   `permissions.cron: true`; any third-party app needs a per-app trust decision in the dashboard before `enable`
   (manifest shell steps are blocked until then); `mcpServers.<name>.url` works for a Streamable HTTP server.
 - Usage: the dashboard at app.kiro.dev → Settings → Account & plan lists the `kiroween26` bonus credits as used / 4000.
+
+## Verified in use (round 2: Kiro CLI 3.7.1, Kiro Web, Kiro Crew 0.13.1 — 2026-11-30)
+
+Observed in sessions 13–22 (`docs/kiro-evidence/13-…` to `20-…`, `22-crew-drill-run.png`, and
+`docs/kiro-evidence/01-crew-runtime.md` in `vj-io/lotzero-crew`), not taken from the docs:
+
+- **Hooks and the shell.** A `PreToolUse` hook with matcher `write` never sees a file written through the shell tool.
+  A second entry with matcher `shell` receives `{"command", "cwd", …}`; a blocked call fails with "Tool "execute_bash" was
+  intercepted by PreToolUse hooks before execution" (the write tool's: "Tool "fs_write" was intercepted …"). When Kiro
+  wrote through shell heredocs and Python and ticked `tasks.md` itself (sessions 16 and 18), no write-tool or task hook
+  fired.
+- **Agent permission rules.** A `permissions.rules` refusal reads "Blocked by a permission rule (deny fs_write matching
+  "**") … Source: agent-profile" (or `deny shell`); commands on the agent's shell allow-list still run (probe 14b).
+- **Kiro Web.** Cloud sessions start from the CLI with `kiro-cli chat --cloud --repo <owner>/<repo>` and appear in
+  app.kiro.dev; their transcripts report an `active` sandbox (local runs report it `disabled`). The sandbox's default
+  network ("Repository access only") blocks `registry.npmjs.org` (proxy 403) until the account owner widens it. The repo's
+  `.kiro/agents` are not callable as sub-agents (`Agent 'fda-auditor' not found in registry`). `next build` needs
+  `fonts.googleapis.com` for `next/font/google`. The default pnpm store path is not writable (use `--store-dir
+  /tmp/pnpm-store`). Background servers do not survive between tool calls. No workspace hook fired in the four cloud
+  sessions. Each session can push a branch and open a pull request; three ran in parallel.
+- **Kiro Crew runtime.** An app's MCP server is registered as `<app>:<server>`, so agents must name it
+  `@lotzero-crew:lotzero` (a plain `@lotzero` is logged as a dangling ref and never mounts). An agent sees only the
+  skills its `resources` map as `skill://` URIs on the namespaced path. The only memory-write tool is `learn_add`. Cron
+  sessions run in Normal approval mode: an app's own `autoApprove` does not survive, a packaged `allowedTools` list does,
+  host-managed tools are never pre-approved, and an unanswered approval in an unattended cron is denied after 180 s.
+- **Usage.** Kiro Crew shows credits per agent turn in its own UI; those turns leave no Kiro CLI transcript, so the
+  account dashboard (1,365.5 / 4,000 on 30 Nov) is above the transcripts' metered sum.

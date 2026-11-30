@@ -19,9 +19,10 @@ power and a Kiro Crew app, so a QA team can trace a lot from chat.
 - **Kiro Crew app:** [github.com/vj-io/lotzero-crew](https://github.com/vj-io/lotzero-crew)
 - **Use it from Kiro:** [lot-zero.onrender.com/kiro](https://lot-zero.onrender.com/kiro) — the LOT ZERO power and the hosted MCP server
 - **How Kiro was used:** [`docs/KIRO_WRITEUP.md`](docs/KIRO_WRITEUP.md) · evidence in [`docs/kiro-evidence/`](docs/kiro-evidence/).
-  The first build was made with Claude Code; Kiro then audited, extended and hardened it in 12 Kiro CLI sessions
-  <!-- from SUMMARY.md -->, and its commits added 38% of the code lines <!-- from SUMMARY.md --> (counted from git in
-  [`SUMMARY.md`](docs/kiro-evidence/SUMMARY.md); disclosure in [`docs/PRIOR_WORK_DISCLOSURE.md`](docs/PRIOR_WORK_DISCLOSURE.md)).
+  The first build was made with Claude Code; Kiro then audited, extended and hardened it in 25 sessions
+  <!-- from SUMMARY.md --> on the Kiro CLI, Kiro Web and Kiro Crew, and its commits added 46% of the code lines and 102 of
+  the 118 property tests <!-- from SUMMARY.md --> (counted from git in [`SUMMARY.md`](docs/kiro-evidence/SUMMARY.md);
+  disclosure in [`docs/PRIOR_WORK_DISCLOSURE.md`](docs/PRIOR_WORK_DISCLOSURE.md)).
 
 > Demonstration software with synthetic data. Not legal or regulatory advice.
 
@@ -135,7 +136,9 @@ Install and a real trace are recorded in [`docs/kiro-evidence/05-power-verificat
 ```
 
 **Kiro Crew — Recall Warden** ([github.com/vj-io/lotzero-crew](https://github.com/vj-io/lotzero-crew)). Kiro Crew
-disables third-party apps until you trust them in the Crew dashboard; enable it after that:
+disables third-party apps until you trust them in the Crew dashboard; enable it after that. Its read-only trace tools
+run unattended; exports, worker spawns and memory saves wait for your approval (the Crew repo's README says what was
+verified on a live gateway):
 
 ```bash
 kirocrew app install https://github.com/vj-io/lotzero-crew

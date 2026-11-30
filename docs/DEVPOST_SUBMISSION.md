@@ -59,9 +59,10 @@ spreadsheets and chat photos. LOT ZERO starts from what actually arrives and kee
   notice is a draft, never sent.
 - **Use it from Kiro (LOT ZERO power + hosted MCP server).** A Kiro Power and a hosted MCP server (8 tools) let a QA team
   trace a lot, draft the FDA sheet and get hold lists from Kiro chat with nothing to install — see `/kiro`.
-- **Rehearse the recall every week (Recall Warden, a Kiro Crew app).** Built to run a weekly mock-recall drill and one
-  worker per supplier for data gaps. Its drill has run from Node against the hosted MCP server; in Kiro Crew it is
-  installed and waits for the owner's trust decision before it can be enabled. <!-- pending round 2 -->
+- **Rehearse the recall every week (Recall Warden, a Kiro Crew app).** A weekly mock-recall drill, one worker per
+  supplier for data gaps and a daily openFDA watch, all on the hosted MCP server. It runs on a live Kiro Crew gateway:
+  its drill traced a lot in 81.86 ms and reported 990 lb at 15 stores against 15,111 lb at 40 for a SKU-level recall.
+  The read-only steps run unattended; exports, worker spawns and memory saves wait for a person's approval.
 - **Turn the costume off (Lights On).** Removes every spooky element; WCAG AA in both themes.
 
 **Try it:** https://lot-zero.onrender.com → *Start the Séance*. No login. Sample files and a simulated chat message are one click away in Intake.
@@ -74,14 +75,17 @@ spreadsheets and chat photos. LOT ZERO starts from what actually arrives and kee
 - One MCP server, `lotzero-mcp` (8 tools), used by Kiro during development, by the app's Ghost Crew and by the Kiro
   Crew app's drill.
 - The first implementation was built with Claude Code from the `.kiro/` specs and steering; then Kiro, on the hackathon
-  credits, ran 12 headless Kiro CLI sessions in 13 runs <!-- from SUMMARY.md -->: a read-only auditor agent that found a
-  real FSMA gap through our own MCP server, five specs run through Kiro's spec workflow (190 spec tasks
-  <!-- from SUMMARY.md -->), an EDI agent and a design agent each confined to their part of the repo, a Kiro Power we
-  built and installed, and 386 hook fires <!-- from SUMMARY.md --> that re-ran property tests on save, enforced
-  requirement IDs and guarded the golden files. Kiro's commits added 38% of the code lines and 52 of the 68 property
-  tests <!-- from SUMMARY.md -->. Details: `docs/KIRO_WRITEUP.md`.
-- 13 specs (421 SHALL requirement lines <!-- from SUMMARY.md -->), 68 property-based tests <!-- from SUMMARY.md -->,
-  787 Vitest tests in all (unit, route and property) <!-- from pnpm test, 30 Nov -->, 45 Playwright tests.
+  credits, ran 25 sessions in 34 runs <!-- from SUMMARY.md --> on three surfaces. The Kiro CLI: a read-only auditor agent
+  that found real FSMA gaps through our own MCP server in three audits, seven specs run through Kiro's spec workflow
+  (229 spec tasks <!-- from SUMMARY.md -->), an EDI agent and a design agent each confined to their part of the repo, a
+  mutation sweep that added 37 property tests, a Kiro Power we built and installed, and 435 hook fires
+  <!-- from SUMMARY.md --> that re-ran property tests on save, enforced requirement IDs and guarded the golden files
+  (an adversarial probe proved the guard blocks both a write and a shell command). Kiro Web: four cloud sessions that
+  ended in merged pull requests, including a live check of the deployed app in a headless browser. Kiro Crew: the
+  Recall Warden, run on a live gateway, where running it exposed three real bugs that we fixed. Kiro's commits added
+  46% of the code lines and 102 of the 118 property tests <!-- from SUMMARY.md -->. Details: `docs/KIRO_WRITEUP.md`.
+- 15 specs (498 SHALL requirement lines <!-- from SUMMARY.md -->), 118 property-based tests <!-- from SUMMARY.md -->,
+  1,016 Vitest tests in all (unit, route and property) <!-- from pnpm test, 30 Nov -->, 96 Playwright tests.
 
 ## How Kiro was used
 
@@ -102,13 +106,14 @@ spreadsheets and chat photos. LOT ZERO starts from what actually arrives and kee
   FDA sheet has 82 rows (every transformation input included) and the EPCIS file round-trips losslessly.
 - Lot-level recall: 2,544 lb at 25 stores instead of 76,704 lb at 40 stores for a SKU + date-range recall — 96.7% less
   food recalled.
-- 68 property-based tests <!-- from SUMMARY.md -->; a real counterexample found and fixed in the first build (an unpaired
-  Unicode surrogate in a lot code broke the EPCIS round trip); Kiro's auditor agent found 9 correctness issues across
-  two audits, fixed through two Kiro bugfix specs.
+- 118 property-based tests <!-- from SUMMARY.md -->; a real counterexample found and fixed in the first build (an
+  unpaired Unicode surrogate in a lot code broke the EPCIS round trip). Kiro's read-only auditor agent ran three audits
+  through our own MCP server (6, 3 and 21 findings); Kiro bugfix specs fixed the first nine and 12 of the 21, and the
+  other 9 are recorded as known limitations with reasons.
 - The live demo is checked against the golden files every 6 hours (8/8 checks passing) and the properties run 2,000
   times nightly.
-- Playwright end-to-end tests for the judge path, intake and radar, keyboard-only, reduced motion, phone width and
-  axe accessibility scans in both themes.
+- 96 Playwright end-to-end tests for the judge path, intake and radar, keyboard-only, reduced motion, phone width and
+  axe accessibility scans in both themes; a Kiro design review took small touch targets from 112 to 0.
 
 ## What we learned
 
@@ -122,7 +127,7 @@ receiving records, X12 810 invoices, and a timed mock-recall pilot with one smal
 
 ## Built with
 
-kiro · kiro-cli · kiro-crew · kiro-powers · typescript · next.js · react · tailwindcss · xyflow · zod · fast-check · vitest ·
+kiro · kiro-cli · kiro-web · kiro-crew · kiro-powers · typescript · next.js · react · tailwindcss · xyflow · zod · fast-check · vitest ·
 playwright · exceljs · model-context-protocol · gs1-epcis · x12-edi · openfda · postgresql (pglite) · render
 
 ---
@@ -135,7 +140,7 @@ playwright · exceljs · model-context-protocol · gs1-epcis · x12-edi · openf
 | App URL | https://lot-zero.onrender.com |
 | Testing instructions (private) | "No login. Click *Start the Séance*: the contaminated lot is preselected and the map traces it. Click *Exorcise · Generate FDA export* for the CSV/XLSX, FDA-template, EPCIS and hold-list files. In *Upload records*, use the sample buttons (X12 — then download the draft 997; fax — retype the flagged BOL number, a letter O where a zero belongs, and confirm; CSV) and send the simulated Spirit Line chat message. *Recall Radar* shows live openFDA data and a labelled sample match. *Use with Kiro* shows how to call LOT ZERO from Kiro." |
 | Video | ⟨public YouTube URL, under 3:00⟩ |
-| Crew app repo | https://github.com/vj-io/lotzero-crew — Recall Warden, built to run a weekly mock-recall drill (cron), one worker per supplier for data gaps (parallel subagents), a daily openFDA radar watch and a dashboard; all actions are drafts. Its drill has run from Node against the hosted MCP server; in Kiro Crew it is installed and waits for the owner's trust decision. <!-- pending round 2 --> |
+| Crew app repo | https://github.com/vj-io/lotzero-crew — Recall Warden: a weekly mock-recall drill (cron), one worker per supplier for data gaps (parallel subagents), a daily openFDA radar watch and a dashboard; all actions are drafts. Run on a live Kiro Crew 0.13.1 gateway on 30 Nov: the read-only trace steps run unattended, while exports, worker spawns and memory saves wait for the owner's approval. |
 | Social post URL | ⟨post that starts with `#KiroweenHackathon26`⟩ |
 | Blog post URL | ⟨third-party blog, says it was written as part of the Kiroween 2026 hackathon⟩ |
 | Disclaimer | Demonstration software with synthetic data; not legal or regulatory advice. Recall Radar data provided by the U.S. Food and Drug Administration (https://open.fda.gov), used under the openFDA terms (https://open.fda.gov/terms/); LOT ZERO is not affiliated with or endorsed by FDA. |
