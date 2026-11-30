@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { SAMPLE_BATCH_CARD, parseBatchCard } from '@lotzero/ingest';
 import { testDataset } from '../../../../../../packages/ingest/src/testing/dataset';
 
 vi.mock('@/lib/server/dataset', () => ({ loadDataset: () => ({ ds: testDataset() }) }));
@@ -45,5 +46,44 @@ describe('POST /api/ingest/confirm', () => {
     const res = await req();
     expect(res.status).toBe(429);
     expect((await res.json()).error.code).toBe('RATE_LIMITED');
+  });
+});
+
+describe('POST /api/ingest/confirm kind: chat (CHAT-R9)', () => {
+  const card = () => {
+    const x = parseBatchCard(SAMPLE_BATCH_CARD);
+    if (!x.ok) throw new Error('sample card must parse');
+    const lot = (role: 'input' | 'output', l: NonNullable<typeof x.value.inputLots>[number]) => ({ role, tlc: { ...l.tlc, edited: false }, ...(l.productName ? { productName: { ...l.productName, edited: false } } : {}), quantity: { ...l.quantity, edited: false }, uom: { ...l.uom, edited: false } });
+    const fields = Object.fromEntries(Object.entries(x.value).filter(([k]) => ['eventDate', 'atLocation', 'refDocNumber'].includes(k)).map(([k, v]) => [k, { ...(v as { value: string; confidence: number }), edited: false }]));
+    return { fields, lots: [...(x.value.inputLots ?? []).map((l) => lot('input', l)), ...(x.value.outputLots ?? []).map((l) => lot('output', l))] };
+  };
+  const chat = (over: Record<string, unknown> = {}) => call({ jobId: 'job_c', kind: 'chat', documentType: 'batch_card', cteChoice: 'transform', ...card(), ...over });
+
+  it('CHAT-R9.1, R9.4: the sample card gives one Transformation and the new output lots', async () => {
+    const res = await chat();
+    const j = await res.json();
+    expect(res.status).toBe(200);
+    expect(j.events).toHaveLength(1);
+    expect(j.events[0]).toMatchObject({ cteType: 'transform', epcisType: 'TransformationEvent', sourceFormat: 'whatsapp', rawRef: 'chat:job_c' });
+    expect(j.events[0].lots.map((l: { tlc: string; role: string }) => `${l.role}:${l.tlc}`)).toEqual(['input:TLC-ROM-8031', 'output:TLC-CSK-1129', 'output:TLC-SRM-1129']);
+    expect(j.lots.filter((l: { isOrphan: boolean }) => !l.isOrphan).map((l: { tlc: string }) => l.tlc).sort()).toEqual(['TLC-CSK-1129', 'TLC-SRM-1129']);
+    expect(j.warnings.join(' ')).toContain('TLC-ROM-8031'); // not in the test dataset: an orphan input
+    expect(Object.keys(j).sort()).toEqual(['events', 'jobId', 'locations', 'lots', 'warnings']);
+  });
+  it('CHAT-R9.2: a document type other than batch_card is 400 MISSING_FIELD', async () => {
+    const res = await chat({ documentType: 'coa' });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatchObject({ code: 'MISSING_FIELD', details: { field: 'documentType' } });
+  });
+  it('CHAT-R9.2: a missing cteChoice is 400 MISSING_FIELD', async () => {
+    const res = await chat({ cteChoice: undefined });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatchObject({ code: 'MISSING_FIELD', details: { field: 'cteChoice' } });
+  });
+  it('CHAT-R9.3: 41 lots is 400 VALIDATION_FAILED', async () => {
+    const one = card().lots[1];
+    const res = await chat({ lots: Array.from({ length: 41 }, () => one) });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe('VALIDATION_FAILED');
   });
 });

@@ -1,0 +1,10 @@
+{
+  "update_id": 900000001,
+  "message": {
+    "message_id": 41,
+    "from": { "id": 100000002, "is_bot": false, "first_name": "Sample", "language_code": "en" },
+    "chat": { "id": 100000002, "first_name": "Sample", "type": "private" },
+    "date": 1795939200,
+    "text": "BATCH Line 1 · 29 Nov 2026\nAT Hollow Creek Plant 1\nIN TLC-ROM-8031 romaine 1800 lb\nOUT TLC-CSK-1129 Caesar Kit 120 CA\nOUT TLC-SRM-1129 Shredded Romaine 40 CA"
+  }
+}

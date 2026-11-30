@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { CANONICAL_FIELDS, FAX_FIELD_KEYS, LOW_CONFIDENCE, REQUIRED_FIELDS } from '@lotzero/ingest';
+import { CANONICAL_FIELDS, FAX_FIELD_KEYS, LOW_CONFIDENCE, REQUIRED_FIELDS, SAMPLE_BATCH_CARD } from '@lotzero/ingest';
 import { Intake } from '@/components/intake/Intake';
 
 export const metadata: Metadata = { title: 'Upload records' };
@@ -13,6 +13,7 @@ export default function IntakePage() {
       requiredFields={{ receive: [...REQUIRED_FIELDS.receive], ship: [...REQUIRED_FIELDS.ship] }}
       faxFields={[...FAX_FIELD_KEYS]}
       lowConfidence={LOW_CONFIDENCE}
+      sampleBatchCard={SAMPLE_BATCH_CARD}
     />
   );
 }

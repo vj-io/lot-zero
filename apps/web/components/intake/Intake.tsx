@@ -8,6 +8,9 @@ import { formatDay, formatInt, plural } from '@/lib/ui/format';
 import { useApi } from '@/lib/ui/hooks';
 import { appendDelta, ensureSession, hasRows, useSession } from '@/lib/ui/session';
 import { Plate, SourceTag, Term, UncertainMark } from '../Marks';
+import { ChatIntake } from './ChatIntake';
+import { ReviewField } from './ReviewField';
+import { Added, ErrorBox } from './shared';
 
 // Séance Intake (F1–F3, FAX-4, FAX-8): one drop zone and three samples; each file becomes a review
 // card. Nothing joins the browser session until the user confirms it.
@@ -69,38 +72,6 @@ const DOC_LABEL: Record<string, string> = { coa: 'Certificate of analysis', cool
 
 function eventSummary(e: CanonicalEvent): string {
   return `${e.cteType.replace('_', ' ')} · ${formatDay(e.eventTime)}`;
-}
-
-function Added({ added, warnings = [] }: { added: { locations: number; lots: number; events: number }; warnings?: string[] }) {
-  return (
-    <div role="status" className="mt-3 rounded-md border border-hairline bg-surface-2 p-3 text-sm">
-      <p className="font-semibold">
-        Added to this browser&apos;s session: {plural(added.events, 'event')}, {plural(added.lots, 'new lot')}, {plural(added.locations, 'new location')}.
-      </p>
-      {added.events === 0 && <p className="text-muted">Everything in this file was already in the session.</p>}
-      {warnings.length > 0 && (
-        <ul className="mt-1 list-disc pl-5 text-muted">
-          {warnings.map((w) => (
-            <li key={w}>{w}</li>
-          ))}
-        </ul>
-      )}
-      <Link href="/seance" className="btn btn-primary mt-3">
-        See it on the map
-      </Link>
-    </div>
-  );
-}
-
-function ErrorBox({ message, onDiscard }: { message: string; onDiscard: () => void }) {
-  return (
-    <div role="alert" className="mt-3 rounded-md border border-danger p-3 text-sm">
-      <p>{message}</p>
-      <button type="button" className="btn btn-secondary mt-2" onClick={onDiscard}>
-        Remove this file
-      </button>
-    </div>
-  );
 }
 
 function CardShell({ job, title, children, onDiscard }: { job: Job; title: string; children: ReactNode; onDiscard: () => void }) {
@@ -365,36 +336,18 @@ function FaxCard({ job, order, low, onDiscard }: { job: Job; order: string[]; lo
               {keys.map((k) => {
                 const f = data.fields[k];
                 if (!f) return null;
-                const value = edits[k] ?? f.value;
-                const edited = k in edits;
-                const check = !edited && f.confidence < low;
-                const id = `${job.id}-${k}`;
                 return (
-                  <div key={k}>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <label htmlFor={id} className="text-sm font-medium">
-                        {FAX_LABEL[k] ?? k}
-                      </label>
-                      <span className="flex items-center gap-2">
-                        {check && <span className="mark-affected text-xs">Check this field</span>}
-                        {edited ? <span className="tag tag-new">edited · 1.00</span> : <SourceTag text={f.confidence.toFixed(2)} uncertain={f.confidence < low} />}
-                      </span>
-                    </div>
-                    <input
-                      id={id}
-                      className={`field mono mt-1 ${check ? 'field-check' : ''}`}
-                      value={value}
-                      onChange={(e) => setEdits((s) => ({ ...s, [k]: e.target.value }))}
-                      disabled={!!result}
-                      aria-describedby={check ? `${id}-hint` : undefined}
-                      spellCheck={false}
-                    />
-                    {check && (
-                      <span id={`${id}-hint`} className="sr-only">
-                        Low confidence {f.confidence.toFixed(2)}. Check this field.
-                      </span>
-                    )}
-                  </div>
+                  <ReviewField
+                    key={k}
+                    id={`${job.id}-${k}`}
+                    label={FAX_LABEL[k] ?? k}
+                    value={edits[k] ?? f.value}
+                    confidence={f.confidence}
+                    edited={k in edits}
+                    low={low}
+                    disabled={!!result}
+                    onChange={(v) => setEdits((e) => ({ ...e, [k]: v }))}
+                  />
                 );
               })}
             </div>
@@ -426,7 +379,19 @@ function FaxCard({ job, order, low, onDiscard }: { job: Job; order: string[]; lo
 
 // ---------- page ----------
 
-export function Intake({ csvFields, requiredFields, faxFields, lowConfidence }: { csvFields: string[]; requiredFields: Record<'receive' | 'ship', string[]>; faxFields: string[]; lowConfidence: number }) {
+export function Intake({
+  csvFields,
+  requiredFields,
+  faxFields,
+  lowConfidence,
+  sampleBatchCard,
+}: {
+  csvFields: string[];
+  requiredFields: Record<'receive' | 'ship', string[]>;
+  faxFields: string[];
+  lowConfidence: number;
+  sampleBatchCard: string;
+}) {
   const session = useSession();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [over, setOver] = useState(false);
@@ -543,6 +508,8 @@ export function Intake({ csvFields, requiredFields, faxFields, lowConfidence }: 
           )}
         </aside>
       </div>
+
+      <ChatIntake sampleBatchCard={sampleBatchCard} lowConfidence={lowConfidence} />
 
       <div className="mt-6 flex flex-col gap-6">
         {jobs.map((j) =>

@@ -1,0 +1,14 @@
+{
+  "update_id": 900000002,
+  "message": {
+    "message_id": 42,
+    "chat": { "id": 100000003, "type": "private" },
+    "date": 1795939260,
+    "photo": [
+      { "file_id": "AgACAgQAAxkBAAFIXAMPLEsmall", "file_unique_id": "AQADsmall", "file_size": 1200, "width": 90, "height": 51 },
+      { "file_id": "AgACAgQAAxkBAAFIXAMPLElarge", "file_unique_id": "AQADlarge", "file_size": 98000, "width": 1280, "height": 720 },
+      { "file_id": "AgACAgQAAxkBAAFIXAMPLEmedium", "file_unique_id": "AQADmedium", "file_size": 21000, "width": 320, "height": 180 }
+    ],
+    "caption": "Batch card from line 2"
+  }
+}

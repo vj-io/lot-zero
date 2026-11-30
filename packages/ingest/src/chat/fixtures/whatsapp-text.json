@@ -1,0 +1,27 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "100000000000001",
+      "changes": [
+        {
+          "field": "messages",
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": { "display_phone_number": "15550100000", "phone_number_id": "100000000000002" },
+            "contacts": [{ "profile": { "name": "Sample Sender" }, "wa_id": "15550100001" }],
+            "messages": [
+              {
+                "from": "15550100001",
+                "id": "wamid.SAMPLE0001",
+                "timestamp": "1795939200",
+                "type": "text",
+                "text": { "body": "BATCH Line 1 · 29 Nov 2026\nAT Hollow Creek Plant 1\nIN TLC-ROM-8031 romaine 1800 lb\nOUT TLC-CSK-1129 Caesar Kit 120 CA" }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

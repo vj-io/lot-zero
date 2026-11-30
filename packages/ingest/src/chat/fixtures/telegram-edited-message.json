@@ -1,0 +1,11 @@
+{
+  "update_id": 900000003,
+  "edited_message": {
+    "message_id": 41,
+    "from": { "id": 100000002, "is_bot": false, "first_name": "Sample" },
+    "chat": { "id": 100000002, "first_name": "Sample", "type": "private" },
+    "date": 1795939200,
+    "edit_date": 1795939300,
+    "text": "BATCH Line 1 · 29 Nov 2026"
+  }
+}

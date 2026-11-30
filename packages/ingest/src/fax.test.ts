@@ -11,7 +11,7 @@ async function sampleFields(): Promise<ConfirmedFields> {
   const r = await new SampleProvider().extract({ bytes: png, mediaType: 'image/png' });
   if (!r.ok) throw new Error(r.error.message);
   const out: ConfirmedFields = {};
-  for (const [k, v] of Object.entries(r.value)) if (typeof v === 'object') out[k as keyof ConfirmedFields] = { ...v, edited: false };
+  for (const [k, v] of Object.entries(r.value)) if (typeof v === 'object' && !Array.isArray(v)) out[k as keyof ConfirmedFields] = { ...v, edited: false };
   return out;
 }
 const ctx = { documentType: 'cooling_record' as const, dataset: ds, tenantId: 'sess_x', jobId: 'job_1' };

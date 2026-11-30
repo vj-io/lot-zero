@@ -1,0 +1,9 @@
+{
+  "update_id": "not-a-number",
+  "message": {
+    "message_id": "41",
+    "chat": { "id": "100000002" },
+    "date": "yesterday",
+    "text": 12345
+  }
+}

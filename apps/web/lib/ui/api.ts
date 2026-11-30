@@ -236,6 +236,50 @@ export function confirmFax(body: FaxConfirmRequest) {
   return json('/api/ingest/confirm', FaxConfirmResponse, postJson({ kind: 'fax', ...body }));
 }
 
+// ---- chat intake (Spirit Line) ----
+
+const ChatLotField = z.object({ value: z.string(), confidence: z.number().min(0).max(1) });
+const ChatLotExtraction = z.object({ tlc: ChatLotField, productName: ChatLotField.optional(), quantity: ChatLotField.optional(), uom: ChatLotField.optional() });
+export const ChatDemoResponse = z.object({
+  jobId: z.string(),
+  status: z.literal('needs_confirmation'),
+  provider: z.string(),
+  providerLabel: z.string().optional(),
+  documentType: z.literal('batch_card'),
+  fields: z.record(z.string(), ChatLotField),
+  lineName: ChatLotField.optional(),
+  inputLots: z.array(ChatLotExtraction),
+  outputLots: z.array(ChatLotExtraction),
+  lowConfidence: z.array(z.string()),
+  notes: z.string().nullable(),
+  channel: z.string(),
+  simulated: z.literal(true),
+  label: z.string(),
+});
+export type ChatDemoResponse = z.infer<typeof ChatDemoResponse>;
+
+/** Send one simulated chat message; nothing is stored server-side. */
+export function sendChatDemo(text: string) {
+  return json('/api/ingest/chat/demo', ChatDemoResponse, postJson({ text }));
+}
+
+interface ChatConfirmedValue {
+  value: string;
+  confidence: number;
+  edited: boolean;
+}
+export interface ChatConfirmRequest {
+  jobId: string;
+  documentType: 'batch_card';
+  cteChoice: 'transform' | 'initial_pack';
+  fields: Record<string, ChatConfirmedValue>;
+  lots: { role: 'input' | 'output'; tlc: ChatConfirmedValue; productName?: ChatConfirmedValue; quantity: ChatConfirmedValue; uom: ChatConfirmedValue }[];
+  session: SessionData;
+}
+export function confirmChat(body: ChatConfirmRequest) {
+  return json('/api/ingest/confirm', FaxConfirmResponse, postJson({ kind: 'chat', ...body }));
+}
+
 // ---- demo ----
 
 export async function resetDemo(): Promise<ApiResult<null>> {

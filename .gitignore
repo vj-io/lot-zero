@@ -12,3 +12,4 @@ playwright-report/
 .vercel
 apps/web/next-env.d.ts
 apps/web/AGENTS.md
+.vitest/

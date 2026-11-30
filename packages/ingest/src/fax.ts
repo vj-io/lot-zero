@@ -19,6 +19,10 @@ import { findProduct, parseQty, resolveLocation, sha256Hex, toIso } from './comm
 // ---- schema -------------------------------------------------------------------------------------
 
 const Field = z.object({ value: z.string().max(300), confidence: z.number().min(0).max(1) });
+/** One lot line of a multi-lot document (chat batch card); the single-lot fields stay as they are. */
+export const LotLineExtraction = z.object({ tlc: Field, productName: Field.optional(), quantity: Field.optional(), uom: Field.optional() });
+export type LotLineExtraction = z.infer<typeof LotLineExtraction>;
+
 /**
  * fax-ingest design schema, plus three optional additive fields (`coolingDate`, `shipDate`,
  * `fieldName`): a cooling record prints a cooling date AND a ship date, which one `eventDate`
@@ -40,6 +44,10 @@ export const FaxExtraction = z.object({
   atLocation: Field.optional(),
   refDocType: Field.optional(),
   refDocNumber: Field.optional(),
+  /** Additive (chat-intake A3): a batch card lists several input and output lots. Not in FAX_FIELD_KEYS. */
+  inputLots: z.array(LotLineExtraction).max(20).optional(),
+  outputLots: z.array(LotLineExtraction).max(20).optional(),
+  lineName: Field.optional(),
   notes: z.string().max(500).optional(),
 });
 export type FaxExtraction = z.infer<typeof FaxExtraction>;
