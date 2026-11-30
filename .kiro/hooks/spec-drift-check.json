@@ -3,7 +3,7 @@
   "hooks": [
     {
       "name": "spec-drift-check",
-      "description": "Before a spec task runs, verify the task text cites a requirement ID (TE-, EDI-, FAX-, FX-, UI-, RR-, GC-). Exit code 2 blocks the task.",
+      "description": "Before a spec task runs, verify the task text cites a requirement ID with one of the specs' prefixes (TE-, EDI-, FAX-, FXT-, FX-, UI-, RR-, GC-, SCAF-, SEED-, CHAT-, RA-, ACK-, BFA-, BFR-, BFD-, BFC-; the list is in scripts/hooks/check-task-cites-requirement.mjs). Exit code 2 blocks the task.",
       "trigger": "PreTaskExec",
       "action": {
         "type": "command",

@@ -23,6 +23,7 @@ export const BLOCK_TRIGGERS = ['PreToolUse', 'PreTaskExec'];
 const PERMISSION = /Blocked by a permission rule \(deny (\w+)/;
 
 export const SURFACES = ['Kiro CLI (local)', 'Kiro Web (cloud)'];
+const SPEC_REQUIREMENTS = /\.kiro\/specs\/([^/]+)\/requirements\.md$/;
 /** Local CLI transcripts report the sandbox as `disabled`; Kiro Web cloud sessions report an `active` sandbox. */
 export const surfaceOf = (sandboxActive) => SURFACES[sandboxActive ? 1 : 0];
 
@@ -39,6 +40,7 @@ export function summariseSession(text) {
     sessionId: '',
     runs: 0,
     sandboxActive: false,
+    specsWrittenBySubagent: new Set(),
     permissionBlocks: new Map(),
     credits: 0,
     tools: new Map(),
@@ -79,6 +81,10 @@ export function summariseSession(text) {
       seenHookOps.add(hook.operationId);
       inc(s.hooks, hook.name);
     }
+    // A spec written by Kiro's spec workflow: its requirements.md is created by a sub-agent (spec-writing sub-agents run
+    // as subtasks; Kiro's main agent or a shell heredoc writing the file does not count).
+    const specFile = u.sessionUpdate === 'tool_call' && u._meta?.kiro?.agentSubtaskId && u.title === 'Write File' && SPEC_REQUIREMENTS.exec(u.rawInput?.path ?? '');
+    if (specFile) s.specsWrittenBySubagent.add(specFile[1]);
     if ((u.sessionUpdate === 'tool_call' || u.sessionUpdate === 'tool_call_update') && u.toolCallId) {
       const c = calls.get(u.toolCallId) ?? {};
       if (typeof u.title === 'string') c.title = u.title;
@@ -223,6 +229,7 @@ function main() {
     '',
   ];
   const totals = {
+    specsWrittenBySubagent: new Set(),
     hooks: new Map(),
     blocks: new Map(BLOCK_TRIGGERS.map((t) => [t, 0])),
     permissionBlocks: new Map(),
@@ -260,6 +267,7 @@ function main() {
     for (const [k, v] of s.mcp) inc(totals.mcp, k, v);
     for (const [k, v] of s.mcpErrors) inc(totals.mcpErrors, k, v);
     for (const [k, v] of s.subagents) inc(totals.subagents, k, v);
+    for (const spec of s.specsWrittenBySubagent) totals.specsWrittenBySubagent.add(spec);
     out.push(
       `| ${f.replace(/\.jsonl(\.gz)?$/, '')} | ${s.surface} | \`${s.sessionId.replace(/^sess_/, '').slice(0, 8)}\` | ${s.runs} | ${s.engine} | ${s.finished} | ${s.credits.toFixed(2)} | ${table(s.mcp)} | ${table(s.hooks)} | ${table(s.blocks)} | ${table(s.permissionBlocks)} | ${table(s.subagents)} | ${s.taskStatus} / ${s.pbtStatus} |`,
     );
@@ -297,10 +305,10 @@ function main() {
   out.push(
     '## Specs',
     '',
-    'A spec run by Kiro\'s spec workflow carries a `.config.kiro` file. The seven original specs were drafted before the Kiro sessions and first implemented with Claude Code (see docs/PRIOR_WORK_DISCLOSURE.md).',
+    '"Written by Kiro\'s spec-workflow sub-agents" means a transcript shows a sub-agent creating the spec\'s `requirements.md`. Spec mode also leaves a `.config.kiro` marker, but a marker written through the shell (session 18) proves nothing on its own. The seven original specs were drafted before the Kiro sessions and first implemented with Claude Code (see docs/PRIOR_WORK_DISCLOSURE.md).',
     '',
-    '| Spec | Tasks done | Run by Kiro\'s spec workflow | Created in a Kiro commit | SHALL lines |',
-    '|---|---|---|---|---:|',
+    '| Spec | Tasks done | Written by Kiro\'s spec-workflow sub-agents | Spec-mode marker (`.config.kiro`) | Created in a Kiro commit | SHALL lines |',
+    '|---|---|---|---|---|---:|',
   );
   const shall = { kiro: 0, all: 0, kiroSpecs: 0 };
   for (const d of readdirSync(SPECS, { withFileTypes: true }).filter((x) => x.isDirectory()).map((x) => x.name).sort()) {
@@ -315,7 +323,9 @@ function main() {
       shall.kiro += n;
       shall.kiroSpecs++;
     }
-    out.push(`| ${d} | ${p ? `${p.done} / ${p.total}` : '(no tasks.md)'} | ${byWorkflow ? 'yes' : 'no'} | ${byCommit ? 'yes' : 'no'} | ${n} |`);
+    const bySubagent = totals.specsWrittenBySubagent.has(d);
+    const yn = (b) => (b ? 'yes' : 'no');
+    out.push(`| ${d} | ${p ? `${p.done} / ${p.total}` : '(no tasks.md)'} | ${yn(bySubagent)} | ${yn(byWorkflow)} | ${yn(byCommit)} | ${n} |`);
   }
 
   const kinds = ledgerKinds(existsSync(LEDGER) ? readFileSync(LEDGER, 'utf8') : '');
@@ -335,7 +345,7 @@ function main() {
     `| Commits | ${num(share.commits.kiro)} | ${num(share.commits.all)} | ${pct(share.commits.kiro, share.commits.all)} |`,
     `| Code lines added (\`.ts .tsx .mjs .js .cjs .css\`) | ${num(share.code.kiro)} | ${num(share.code.all)} | ${pct(share.code.kiro, share.code.all)} |`,
     `| Property tests added (\`fc.assert(\` calls in \`*.test.ts\` files) | ${num(share.props.kiro)} | ${num(share.props.all)} | ${pct(share.props.kiro, share.props.all)} |`,
-    `| SHALL lines in requirements.md (Kiro: the ${shall.kiroSpecs} specs run by Kiro's spec workflow or created in a Kiro commit) | ${num(shall.kiro)} | ${num(shall.all)} | ${pct(shall.kiro, shall.all)} |`,
+    `| SHALL lines in requirements.md (Kiro: the ${shall.kiroSpecs} specs with a spec-mode marker or created in a Kiro commit) | ${num(shall.kiro)} | ${num(shall.all)} | ${pct(shall.kiro, shall.all)} |`,
   );
   writeFileSync(path.join(ROOT, 'docs/kiro-evidence/SUMMARY.md'), out.join('\n') + '\n');
   process.stdout.write(out.join('\n') + '\n');

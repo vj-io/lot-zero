@@ -53,6 +53,10 @@ const TRANSCRIPT = [
   }),
   ev({ sessionUpdate: 'tool_call_update', toolCallId: 't3', status: 'failed', title: 'Probe', rawOutput: { message: 'Blocked by a permission rule (deny shell matching "*"); the user did not reject it.' } }),
   ev({ sessionUpdate: 'tool_call', toolCallId: 's5', title: 'Sub-agent: fda-auditor', rawInput: { name: 'fda-auditor' } }),
+  // a spec-writing sub-agent creates one spec's requirements; the main agent writes another's, a sub-agent only edits a third
+  ev({ sessionUpdate: 'tool_call', toolCallId: 'w1', title: 'Write File', kind: 'edit', rawInput: { path: '/r/.kiro/specs/alpha/requirements.md' }, _meta: { kiro: { agentSubtaskId: 'x1' } } }),
+  ev({ sessionUpdate: 'tool_call', toolCallId: 'w2', title: 'Write File', kind: 'edit', rawInput: { path: '/r/.kiro/specs/beta/requirements.md' } }),
+  ev({ sessionUpdate: 'tool_call', toolCallId: 'w3', title: 'Replace in File', kind: 'edit', rawInput: { path: '/r/.kiro/specs/gamma/requirements.md' }, _meta: { kiro: { agentSubtaskId: 'x2' } } }),
   ev({ sessionUpdate: 'tool_call_update', toolCallId: 's5', status: 'failed', rawOutput: "Agent 'fda-auditor' not found in registry" }),
   JSON.stringify({ type: 'runFinished', data: { status: 'success' } }),
 ].join('\n');
@@ -81,6 +85,9 @@ describe('summariseSession', () => {
     expect(Object.fromEntries(s.blocks)).toEqual({ PreTaskExec: 1, PreToolUse: 1 });
     expect(Object.fromEntries(s.permissionBlocks)).toEqual({ shell: 1 });
   });
+  it('credits a spec to the spec workflow only when a sub-agent created its requirements.md', () => {
+    expect([...s.specsWrittenBySubagent]).toEqual(['alpha']);
+  });
   it('marks a transcript with an active sandbox as Kiro Web', () => {
     const web = summariseSession(JSON.stringify({ type: 'sandboxStatus', data: { sessionId: 'abc', status: 'active', backend: 'bubblewrap', networkMode: 'default_allowed' } }));
     expect(web.surface).toBe('Kiro Web (cloud)');
@@ -102,6 +109,9 @@ describe('summariseSession', () => {
     const scope = read('14b-costume-designer-scope-probe.jsonl.gz');
     expect(Object.fromEntries(scope.permissionBlocks)).toEqual({ fs_write: 1, shell: 1 });
     expect(scope.runs).toBe(2);
+    // session 02 wrote its bugfix spec through a sub-agent; session 18 wrote its spec (and .config.kiro) through the shell
+    expect([...read('02-bugfix-auditor-spec.jsonl.gz').specsWrittenBySubagent]).toEqual(['bugfix-auditor-2026-11-30']);
+    expect([...read('18-bugfix-design-review.jsonl.gz').specsWrittenBySubagent]).toEqual([]);
     const web = read('19a-web-network-probe.jsonl.gz');
     expect(web.surface).toBe('Kiro Web (cloud)');
     expect(web.sessionId).toBe('a4f408d3-2c11-473b-b11b-351bbb8521d6');

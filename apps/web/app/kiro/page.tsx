@@ -92,6 +92,8 @@ function Section({ id, n, themed, plain, children }: { id: string; n: string; th
 
 export default function KiroPage() {
   const ev = loadKiroEvidence();
+  // Sub-agent kinds that end in "failed" are calls that never ran (the spec-task runner's "child is not ready", an agent not found).
+  const subagentFailures = ev.ok ? total(ev.value.subagentKinds.filter((k) => / failed$/.test(k.name))) : 0;
   return (
     <main id="main" className="mx-auto max-w-[880px] px-4 pb-20 pt-10 md:px-6 md:pt-14">
       <Plate>Plate VI · The Bindings</Plate>
@@ -205,6 +207,9 @@ export default function KiroPage() {
                 <dd className="mono mt-1 text-3xl" data-testid="kiro-subagents">
                   {fmt(ev.value.specSubagents)}
                 </dd>
+                <dd className="mt-1 text-sm text-muted" data-testid="kiro-subagent-outcomes">
+                  {fmt(ev.value.specSubagents - subagentFailures)} ran · {fmt(subagentFailures)} failed to start or run
+                </dd>
                 <dd>
                   <Breakdown items={ev.value.subagentKinds} testId="kiro-subagent-kinds" />
                 </dd>
@@ -229,6 +234,9 @@ export default function KiroPage() {
                 <dd className="mono mt-1 text-3xl" data-testid="kiro-mcp-total">
                   {fmt(total(ev.value.mcpCalls))}
                 </dd>
+                <dd className="mt-1 text-sm text-muted" data-testid="kiro-mcp-outcomes">
+                  {fmt(total(ev.value.mcpCalls) - total(ev.value.mcpErrors))} answered · {fmt(total(ev.value.mcpErrors))} returned an error
+                </dd>
                 <dd>
                   <Breakdown items={ev.value.mcpCalls} testId="kiro-mcp" />
                 </dd>
@@ -239,7 +247,7 @@ export default function KiroPage() {
                 )}
               </div>
               <div className="panel p-4">
-                <dt className="text-sm text-muted">Specs run by Kiro’s spec workflow</dt>
+                <dt className="text-sm text-muted">Specs written by Kiro’s spec-workflow sub-agents</dt>
                 <dd className="mono mt-1 text-3xl" data-testid="kiro-specs-count">
                   {fmt(ev.value.kiroSpecs.length)}
                 </dd>
