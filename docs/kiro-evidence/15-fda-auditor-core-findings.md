@@ -315,3 +315,23 @@ F12 store lb one delivery / two deliveries: [54,54,"receive lines lb",[54]]
 3. **Effect of an id collision (finding 3).** The report could not see the client. `apps/web/lib/ui/session.ts:83` (`appendDelta`) de-duplicates by event id, and `packages/core/src/session.ts:46` drops session events whose id matches a seed event. A colliding id therefore drops the second shipment silently, so finding 3 is a real loss of a shipment, not only an equal string.
 4. **Finding 4 is narrower than reported.** The agent did not read `apps/web`. The upload route `apps/web/app/api/ingest/x12/route.ts:72-87` already creates an orphan lot for every new TLC with `productName: product?.name ?? item.description` and the matched GTIN, so the PID description reaches the record on the real ingest path. What remains is that the MCP `ingest_edi` preview returns no `lots`, and an unmatched ASN GTIN is not kept.
 5. **No golden impact expected from ids.** `fixtures/golden/` holds no `x12:`, `evt-fax-` or `evt-csv-` ids (`grep -rl`), and no test hard-codes an `x12:` id.
+
+## Disposition (after session 16)
+
+The orchestrator sorted the 21 findings for the session 16 bugfix spec (`.kiro/specs/bugfix-core-audit-2026-11-30`, evidence `16-bugfix-core-audit.md`):
+
+| Finding | Status | Where |
+|---|---|---|
+| 1 TLC Source from ship-from | fixed | BFC-R1 |
+| 3 id collisions (X12 sender, fax destination) | fixed | BFC-R2 |
+| 6 pack-loop lot lost, extra REF*LT | fixed | BFC-R3 |
+| 8 N103 ignored, DUNS+4 read as GLN | fixed (also AK5 R for an unmappable set, NO_GLN and BAD_DATE) | BFC-R4 |
+| 9 CSV `tlc_source` | fixed | BFC-R5 |
+| 10 fax cool `harvest_location` | fixed | BFC-R6 |
+| 11 unknown partner reads as "no gaps" | fixed for the MCP tool and `/api/gaps`; `dataGaps()` itself still returns `[]` (known limitation) | BFC-R7 |
+| 12 location pounds take the max of one event | fixed in TypeScript; the SQL in `supabase/migrations` keeps the old rule (known limitation) | BFC-R8 |
+| 13 zero quantity | fixed | BFC-R9 |
+| 14 CSV time silently 00:00 | fixed (X12 part: known limitation) | BFC-R10 |
+| 15 CSV mapping ignores CTE, duplicate headers | fixed | BFC-R11 |
+| 17 transform without inputs flagged as a gain | fixed | BFC-R12 |
+| 2, 4 (narrowed, see above), 5, 7, 16, 18, 19, 20, 21 | known limitations, no code change | spec "Known limitations" |
