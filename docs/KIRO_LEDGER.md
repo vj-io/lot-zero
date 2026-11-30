@@ -1,8 +1,14 @@
 # Kiro ledger
 
-Appended by the `writeup-ledger` hook after each Kiro spec task (`scripts/hooks/append-ledger.mjs`). Do not edit rows by hand.
+One row per task Kiro ticked in a spec run by Kiro's spec workflow, written by `scripts/hooks/append-ledger.mjs` (the
+`writeup-ledger` hook). Kiro CLI 3.7.1's `PostTaskExec` hook passes no task on stdin, so the script reads newly ticked
+tasks from the spec's `tasks.md`. In sessions 01–12 the hook fired only in 02b (18 times, never with a task) and not in
+the other spec sessions, so their rows were rebuilt from `tasks.md` after the sessions; the Notes column says how each row was
+made ("backfilled", "recorded … after the session", or "PostTaskExec" for a row the hook wrote during a session; the
+fda-template-export rows' note wrongly says the hook fired). Counts per kind: `docs/kiro-evidence/SUMMARY.md`. The
+Tests added column is not measured (always 0). Do not edit rows by hand.
 
-| Date | Spec | Task | Requirement IDs | Tests added | Notes |
+| Date | Spec | Task | Requirement IDs | Tests added (not measured) | Notes |
 |---|---|---|---|---|---|
 | 2026-11-30T02:16:47.014Z | bugfix-auditor-2026-11-30 | 1. Write bug condition exploration tests (BEFORE the fix) (BFA-R1..R6 · FX-R1.1, TE-R3.1) | BFA-R1, FX-R1.1, TE-R3.1 | 0 | backfilled from tasks.md: the hook fired but Kiro passed no task on stdin |
 | 2026-11-30T02:16:47.016Z | bugfix-auditor-2026-11-30 | 2. Write preservation property tests (BEFORE the fix) (BFA-R1..R7 · FX-R1.1, TE-R2) | BFA-R1, FX-R1.1, TE-R2 | 0 | backfilled from tasks.md: the hook fired but Kiro passed no task on stdin |

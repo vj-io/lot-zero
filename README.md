@@ -1,6 +1,6 @@
 # LOT ZERO
 
-> **Find Patient Zero. Exorcise the recall.**
+> **Find Patient Zero: trace one bad lot of food from the farm to every store, and hand the FDA its 24-hour spreadsheet in seconds.**
 > Kiroween 2026 · Category: **Frankenstein** · MIT licence · synthetic data only
 
 **The FDA just called. You have 24 hours** to name every store that received one lot of lettuce. Under the US Food
@@ -18,7 +18,10 @@ power and a Kiro Crew app, so a QA team can trace a lot from chat.
 - **Video (under 3 min):** ⟨YouTube URL⟩
 - **Kiro Crew app:** [github.com/vj-io/lotzero-crew](https://github.com/vj-io/lotzero-crew)
 - **Use it from Kiro:** [lot-zero.onrender.com/kiro](https://lot-zero.onrender.com/kiro) — the LOT ZERO power and the hosted MCP server
-- **How Kiro was used:** [`docs/KIRO_WRITEUP.md`](docs/KIRO_WRITEUP.md) · evidence in [`docs/kiro-evidence/`](docs/kiro-evidence/)
+- **How Kiro was used:** [`docs/KIRO_WRITEUP.md`](docs/KIRO_WRITEUP.md) · evidence in [`docs/kiro-evidence/`](docs/kiro-evidence/).
+  The first build was made with Claude Code; Kiro then audited, extended and hardened it in 12 Kiro CLI sessions
+  <!-- from SUMMARY.md -->, and its commits added 38% of the code lines <!-- from SUMMARY.md --> (counted from git in
+  [`SUMMARY.md`](docs/kiro-evidence/SUMMARY.md); disclosure in [`docs/PRIOR_WORK_DISCLOSURE.md`](docs/PRIOR_WORK_DISCLOSURE.md)).
 
 > Demonstration software with synthetic data. Not legal or regulatory advice.
 
@@ -99,8 +102,11 @@ Optional environment variables (none are needed for the demo):
 Use the MCP server from Kiro (already configured in `.kiro/settings/mcp.json`):
 
 ```bash
-pnpm --filter @lotzero/mcp-server build && pnpm mcp
+pnpm --filter @lotzero/mcp-server build && node packages/mcp-server/dist/index.js
 ```
+
+(`pnpm --silent mcp` works too; plain `pnpm mcp` prints pnpm's banner on stdout, which breaks the MCP client's JSON-RPC
+stream.)
 
 ## Use LOT ZERO from Kiro
 
@@ -128,7 +134,8 @@ Install and a real trace are recorded in [`docs/kiro-evidence/05-power-verificat
 { "mcpServers": { "lotzero": { "url": "https://lot-zero.onrender.com/api/mcp" } } }
 ```
 
-**Kiro Crew — Recall Warden** ([github.com/vj-io/lotzero-crew](https://github.com/vj-io/lotzero-crew)):
+**Kiro Crew — Recall Warden** ([github.com/vj-io/lotzero-crew](https://github.com/vj-io/lotzero-crew)). Kiro Crew
+disables third-party apps until you trust them in the Crew dashboard; enable it after that:
 
 ```bash
 kirocrew app install https://github.com/vj-io/lotzero-crew
@@ -177,9 +184,13 @@ deterministic engine, and the Auditor's independent trace is compared with the T
 
 ## Standards and sources
 
-- FSMA 204 — FDA, *Requirements for Additional Traceability Records for Certain Foods*; compliance date moved to 20 Jul 2028.
+- FSMA 204 — FDA, *Requirements for Additional Traceability Records for Certain Foods*. FDA will not enforce it before
+  20 July 2028: FDA proposed that compliance date (90 FR 38084, 7 Aug 2025) and Congress then directed FDA not to
+  enforce the rule before it (Pub. L. 119-37), as FDA's notice of 9 Oct 2026 (Federal Register 2026-20720) records.
 - FDA's illustrative electronic sortable spreadsheet template (reconciled in [`docs/FDA_EXPORT_COLUMNS.md`](docs/FDA_EXPORT_COLUMNS.md)).
-- GS1 EPCIS 2.0 JSON-LD context. openFDA food enforcement API (public FDA data).
+- GS1 EPCIS 2.0 JSON-LD context. openFDA food enforcement API: data provided by the U.S. Food and Drug Administration
+  (https://open.fda.gov), used under the [openFDA terms](https://open.fda.gov/terms/). LOT ZERO is not affiliated with or
+  endorsed by FDA.
 - CDC 2011 estimates: 48 million illnesses, 128,000 hospitalisations, 3,000 deaths a year from foodborne illness in the US.
 - FMI/GMA/GS1 US 2010 study: average direct recall cost about $10 million (dated).
 
