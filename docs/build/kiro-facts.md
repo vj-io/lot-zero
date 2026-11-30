@@ -139,3 +139,26 @@ Open-source personal agent runtime on your own machine (desktop app, web dashboa
 - A POWER.md front-matter schema; a way for a repo to auto-declare powers (no `.kiro/powers` convention documented).
 - Crew: a manifest field for bots, workers or webhooks; a Crew-app manifest `agents` field format beyond JSON files; whether `@lotzero` selectors work for manifest `mcpServers` in agent `tools` (only `@kirocrew-core` is shown).
 - Crew bot creation by file (UI/card flow only).
+
+## Verified in use (kiro-cli 3.7.1, Kiro Crew 0.13.1 — 2026-11-30)
+
+Observed while building LOT ZERO, not taken from the docs:
+
+- `kiro-cli login --social google` completes through the default browser; `--use-device-flow` goes to AWS Builder ID
+  instead (a different identity), so it is not the way to sign in a Google-social account.
+- `kiro-cli chat --no-interactive` without `--trust-all-tools` picks the v2 engine, which fails with
+  `Mode '<agent>' not found` for workspace custom agents; `--v3` loads them (and their `permissions.rules`).
+- `--mode spec` writes requirements, then pauses for approval even in `--no-interactive`; resume the same session with
+  `--resume-id <sess_…>` and an approval message to get design → tasks → implementation (spec-task sub-agents,
+  `task_status` / `pbt_status` updates).
+- Workspace hooks fire inside headless v3 sessions and are reported in the transcript as `hook_update` events
+  (`PreToolUse`/`write`, `PostFileSave`, `PreTaskExec`, `PostTaskExec`, `UserPromptSubmit`). `spec-drift-check`
+  blocked tasks whose titles cited no requirement ID until Kiro added the IDs.
+- `PostTaskExec` command hooks receive **no task on stdin**; `scripts/hooks/append-ledger.mjs` therefore reads newly
+  checked tasks from the Kiro-run spec's `tasks.md` (Kiro marks them `[x]`).
+- `--output-format stream-json` transcripts carry every tool call (`@lotzero/trace_lot` for MCP tools) and hook fire;
+  `scripts/kiro-evidence.mjs` counts them into `docs/kiro-evidence/SUMMARY.md`.
+- Kiro Crew 0.13.1 (`kiro-cli crew --yes doctor` installs it): an app that declares `crons` must set
+  `permissions.cron: true`; any third-party app needs a per-app trust decision in the dashboard before `enable`
+  (manifest shell steps are blocked until then); `mcpServers.<name>.url` works for a Streamable HTTP server.
+- Usage: the dashboard at app.kiro.dev → Settings → Account & plan lists the `kiroween26` bonus credits as used / 4000.
