@@ -112,7 +112,7 @@ export default function KiroPage() {
 
       <Section id="crew" n="III" themed="Post the Warden" plain="Run the Recall Warden in Kiro Crew">
         <p className="mt-4 max-w-[66ch] text-muted">
-          The Recall Warden is a Kiro Crew app: a weekly mock-recall drill, one worker per supplier for data gaps, and a daily openFDA watch. Every outward action is a draft for a person. Source and setup notes:{' '}
+          The Recall Warden is a Kiro Crew app built to run a weekly mock-recall drill, one worker per supplier for data gaps, and a daily openFDA watch. Every outward action is a draft for a person. Its drill has run from Node against the hosted MCP server; in Kiro Crew it is installed, and it runs once you trust and enable it. Source and setup notes:{' '}
           <a className="link break-all" href={CREW_REPO}>
             github.com/vj-io/lotzero-crew
           </a>
@@ -126,19 +126,32 @@ export default function KiroPage() {
         {ev.ok ? (
           <>
             <p className="mt-4 max-w-[66ch] text-muted">
-              Counted from the raw Kiro CLI transcripts and the build ledger when this page was built. Source files: <code className="text-text">docs/kiro-evidence/SUMMARY.md</code> and <code className="text-text">docs/KIRO_LEDGER.md</code>.
+              Counted from the raw Kiro CLI transcripts, the spec folders, the build ledger and the git history when this page was built. Source files: <code className="text-text">docs/kiro-evidence/SUMMARY.md</code> (written by <code className="text-text">scripts/kiro-evidence.mjs</code>) and <code className="text-text">docs/KIRO_LEDGER.md</code>. The first implementation was written with Claude Code; Kiro’s part is counted below.
             </p>
             <dl className="mt-6 grid gap-6 sm:grid-cols-2">
               <div className="panel p-4">
-                <dt className="text-sm text-muted">Recorded Kiro sessions</dt>
+                <dt className="text-sm text-muted">Kiro CLI sessions</dt>
                 <dd className="mono mt-1 text-3xl" data-testid="kiro-sessions">
                   {fmt(ev.value.sessions)}
                 </dd>
+                <dd className="mt-1 text-sm text-muted" data-testid="kiro-runs">
+                  {fmt(ev.value.runs)} recorded runs (a resumed session is one session, two runs)
+                </dd>
               </div>
               <div className="panel p-4">
-                <dt className="text-sm text-muted">Spec-task sub-agents</dt>
+                <dt className="text-sm text-muted">Credits used in those runs</dt>
+                <dd className="mono mt-1 text-3xl" data-testid="kiro-credits">
+                  {ev.value.credits.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </dd>
+                <dd className="mt-1 text-sm text-muted">summed from each transcript’s metering</dd>
+              </div>
+              <div className="panel p-4">
+                <dt className="text-sm text-muted">Sub-agent calls, by kind</dt>
                 <dd className="mono mt-1 text-3xl" data-testid="kiro-subagents">
                   {fmt(ev.value.specSubagents)}
+                </dd>
+                <dd>
+                  <Breakdown items={ev.value.subagentKinds} testId="kiro-subagent-kinds" />
                 </dd>
               </div>
               <div className="panel p-4">
@@ -149,6 +162,9 @@ export default function KiroPage() {
                 <dd>
                   <Breakdown items={ev.value.hookFires} testId="kiro-hooks" />
                 </dd>
+                <dd className="mt-2 text-sm text-muted" data-testid="kiro-hook-blocks">
+                  Calls a hook refused: {ev.value.hookBlocks.map((c) => `${c.name} ${fmt(c.count)}`).join(' · ') || 'none'}
+                </dd>
               </div>
               <div className="panel p-4">
                 <dt className="text-sm text-muted">MCP tool calls</dt>
@@ -158,6 +174,11 @@ export default function KiroPage() {
                 <dd>
                   <Breakdown items={ev.value.mcpCalls} testId="kiro-mcp" />
                 </dd>
+                {ev.value.mcpErrors.length > 0 && (
+                  <dd className="mt-2 text-sm text-muted" data-testid="kiro-mcp-errors">
+                    Answered with an error: {ev.value.mcpErrors.map((c) => `${c.name} ${fmt(c.count)}`).join(' · ')}
+                  </dd>
+                )}
               </div>
               <div className="panel p-4">
                 <dt className="text-sm text-muted">Specs run by Kiro’s spec workflow</dt>
@@ -178,12 +199,45 @@ export default function KiroPage() {
                 </dd>
               </div>
               <div className="panel p-4">
-                <dt className="text-sm text-muted">Build ledger rows (one per Kiro spec task)</dt>
+                <dt className="text-sm text-muted">Build ledger rows (one per spec task Kiro ticked)</dt>
                 <dd className="mono mt-1 text-3xl" data-testid="kiro-ledger-rows">
                   {fmt(ev.value.ledgerRows)}
                 </dd>
+                <dd className="mt-1 text-sm text-muted">Rebuilt from the specs’ task lists: Kiro CLI’s after-task hook passes no task, so the ledger says how each row was made.</dd>
               </div>
             </dl>
+            <h3 className="mt-8 font-semibold">Kiro’s share of the repository</h3>
+            <p className="mt-1 max-w-[66ch] text-sm text-muted">Commits whose message carries a <code className="text-text">Built-with: Kiro CLI</code> trailer, against the whole git history.</p>
+            <table className="mt-3 w-full text-sm" data-testid="kiro-share">
+              <thead>
+                <tr className="text-left text-muted">
+                  <th scope="col" className="py-1 pr-3 font-normal">
+                    What
+                  </th>
+                  <th scope="col" className="py-1 pr-3 text-right font-normal">
+                    Kiro
+                  </th>
+                  <th scope="col" className="py-1 pr-3 text-right font-normal">
+                    All
+                  </th>
+                  <th scope="col" className="py-1 text-right font-normal">
+                    Share
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {ev.value.share.map((r) => (
+                  <tr key={r.what} className="border-t border-hairline">
+                    <th scope="row" className="break-words py-1 pr-3 text-left font-normal">
+                      {r.what}
+                    </th>
+                    <td className="mono py-1 pr-3 text-right">{fmt(r.kiro)}</td>
+                    <td className="mono py-1 pr-3 text-right">{fmt(r.all)}</td>
+                    <td className="mono py-1 text-right">{r.all ? `${Math.round((r.kiro / r.all) * 100)}%` : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </>
         ) : (
           <p className="mt-4 max-w-[66ch]" role="alert">

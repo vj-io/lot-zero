@@ -1,6 +1,15 @@
 # One-shot build prompt
 
-Open the repo in **Kiro** (so the specs, hooks, steering and agents are exercised and logged), then paste the block below. Run the specs in the order given; each spec's `tasks.md` is the unit of work.
+**Planned vs what happened.** This prompt was written with the planning pack (24 Nov 2026) for a one-shot build, and
+the plan was to run it in **Kiro** so the specs, hooks, steering and agents would be exercised and logged. What happened:
+the first build was run with **Claude Code** from this prompt and the same `.kiro/` specs and steering (parallel
+subagents; briefs in `docs/build/`), disclosed in `docs/PRIOR_WORK_DISCLOSURE.md`. Kiro came in after that, in headless
+Kiro CLI sessions: two audits by the `fda-auditor` agent, five specs run through Kiro's spec workflow, the 997
+acknowledgement, the LOT ZERO power, a design review and production hardening — `docs/KIRO_WRITEUP.md`, with the
+counts in `docs/kiro-evidence/SUMMARY.md`. One rule below did not hold as written: the ledger is not appended "after each
+task" by the agent; it is rebuilt from the specs' `tasks.md` (see `docs/KIRO_LEDGER.md`).
+
+The prompt is kept as it was used:
 
 ---
 
@@ -51,8 +60,9 @@ anything not met and why.
 
 ---
 
-## After the one-shot
+## After the one-shot (planned)
 
 1. Human review of the Haunted Map on a laptop and a phone. Design and Presentation are 40% of the score.
 2. Build `lotzero-crew` in its own repo (`docs/CREW_APP.md`).
-3. Record real numbers for the video and write-up from `docs/KIRO_LEDGER.md` and `docs/PBT_FINDINGS.md`.
+3. Record real numbers for the video and write-up from `docs/KIRO_LEDGER.md` and `docs/PBT_FINDINGS.md` — done instead
+   from the Kiro transcripts, the specs and git, by `node scripts/kiro-evidence.mjs`.

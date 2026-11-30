@@ -2,10 +2,14 @@
 
 Separate public repo under the **same GitHub account** as the main repo. Needed for the Best Kiro Crew App bonus, which is chosen only among the top 50 submissions — so it is an amplifier, not the main bet.
 
-> **Status (30 Nov 2026):** built at `../lotzero-crew` (separate git repo, not yet pushed). Manifest, agent, skill and UI
-> formats were checked against the kiro.dev Crew docs — see `docs/build/kiro-facts.md` ("Crew"). Verified here: manifest
-> validation, UI build, and the drill logic run against the real `lotzero-mcp` (`scripts/drill.mjs`). Not yet verified:
-> a live Kiro Crew install (the `@lotzero` tool selector, cron firing, subagent fan-out) — do that in Kiro Crew and record it.
+> **Status (30 Nov 2026):** public at [github.com/vj-io/lotzero-crew](https://github.com/vj-io/lotzero-crew). Manifest,
+> agent, skill and UI formats were checked against the kiro.dev Crew docs — see `docs/build/kiro-facts.md` ("Crew").
+> Verified: manifest validation, UI build, and the drill logic run against `lotzero-mcp` (`scripts/drill.mjs`), including
+> the hosted server, where it found a real bug (export links pointed at Render's internal host; fixed in `5e4f134`).
+> Installed in Kiro Crew 0.13.1, whose install validation caught two manifest problems (crons need `permissions.cron`;
+> shell steps wait for trust). Enabling it waits on the owner's trust decision in the Crew dashboard, so the cron, the
+> `@lotzero` tool selector inside Crew and the subagent fan-out have not run yet. <!-- pending round 2 -->
+> Everything below is what the app is built to do.
 
 ## What it does
 
