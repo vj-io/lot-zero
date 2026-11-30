@@ -40,6 +40,17 @@ describe('GET /api/trace/[tlc] (TE-9)', () => {
     expect(body.nodes).toHaveLength(47);
   });
 
+  it('BFA-R5 / TE-R2.2: Hollow Creek Plant 1 reports traced input and output pounds on its location and map node', async () => {
+    const body = TraceResult.parse(await (await get(ROOT)).json());
+    const plant = 'loc-hollow-creek-plant-1';
+    expect(body.locations.find((l) => l.locationId === plant)).toMatchObject({ quantityLb: 9024, inputLb: 4200, outputLb: 4824 });
+    expect(body.nodes.find((n) => n.id === plant)).toMatchObject({ inputLb: 4200, outputLb: 4824 });
+    // non-transform locations carry no split figures
+    const cooler = body.nodes.find((n) => n.id === 'loc-coldharbour-cooling');
+    expect(cooler).toBeDefined();
+    expect(cooler && 'inputLb' in cooler).toBe(false);
+  });
+
   it('honours direction=back', async () => {
     const body = TraceResult.parse(await (await get('TLC-GDK-0644', '?direction=back')).json());
     expect(body.lots.every((l) => l.side !== 'forward')).toBe(true);

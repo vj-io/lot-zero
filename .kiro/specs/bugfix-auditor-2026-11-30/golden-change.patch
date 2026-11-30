@@ -1,0 +1,22 @@
+--- a/fixtures/golden/scenario-0412.csv
++++ b/fixtures/golden/scenario-0412.csv
+@@ -6,7 +6,9 @@
+ transform,TLC-CSK-4390,output,Caesar Kit 12 oz,110,CA,2026-11-24T10:20:00-08:00,Hollow Creek Plant 1 (GLN 0999900000017),,,Hollow Creek Plant 1 (GLN 0999900000017),Batch Record,BR-HC-20261124-01,,,csv,1
+ transform,TLC-ROM-0412,input,"Romaine, whole head",1640,LB,2026-11-24T10:20:00-08:00,Hollow Creek Plant 1 (GLN 0999900000017),,,,Batch Record,BR-HC-20261124-01,,,csv,1
+ transform,TLC-SRM-5268,output,Shredded Romaine 2 lb,62,CA,2026-11-24T10:20:00-08:00,Hollow Creek Plant 1 (GLN 0999900000017),,,Hollow Creek Plant 1 (GLN 0999900000017),Batch Record,BR-HC-20261124-01,,,csv,1
++transform,TLC-CAR-2506,input,Shredded carrot,160,LB,2026-11-24T11:40:00-08:00,Hollow Creek Plant 1 (GLN 0999900000017),,,,Batch Record,BR-HC-20261124-02,,,whatsapp,0.93
+ transform,TLC-GDK-3089,output,Garden Kit 10 oz,108,CA,2026-11-24T11:40:00-08:00,Hollow Creek Plant 1 (GLN 0999900000017),,,Hollow Creek Plant 1 (GLN 0999900000017),Batch Record,BR-HC-20261124-02,,,whatsapp,0.93
++transform,TLC-GRL-8268,input,Green leaf lettuce,380,LB,2026-11-24T11:40:00-08:00,Hollow Creek Plant 1 (GLN 0999900000017),,,,Batch Record,BR-HC-20261124-02,,,whatsapp,0.93
+ transform,TLC-ROM-0412,input,"Romaine, whole head",405,LB,2026-11-24T11:40:00-08:00,Hollow Creek Plant 1 (GLN 0999900000017),,,,Batch Record,BR-HC-20261124-02,,,whatsapp,0.93
+ ship,TLC-SRM-5268,subject,Shredded Romaine 2 lb,62,CA,2026-11-25T05:20:00-08:00,Hollow Creek Plant 1 (GLN 0999900000017),Hollow Creek Plant 1 (GLN 0999900000017),Northgate DC (GLN 0999900000031),Hollow Creek Plant 1 (GLN 0999900000017),ASN,ASN-HC-20261125-03,,,x12,1
+ ship,TLC-CSK-4390,subject,Caesar Kit 12 oz,45,CA,2026-11-25T05:37:00-08:00,Hollow Creek Plant 1 (GLN 0999900000017),Hollow Creek Plant 1 (GLN 0999900000017),Northgate DC (GLN 0999900000031),Hollow Creek Plant 1 (GLN 0999900000017),ASN,ASN-HC-20261125-01,,,x12,1
+@@ -19,7 +21,9 @@
+ transform,TLC-CSK-0931,output,Caesar Kit 12 oz,120,CA,2026-11-25T10:05:00-08:00,Hollow Creek Plant 1 (GLN 0999900000017),,,Hollow Creek Plant 1 (GLN 0999900000017),Batch Record,BR-HC-20261125-01,,,csv,1
+ transform,TLC-ROM-0412,input,"Romaine, whole head",1955,LB,2026-11-25T10:05:00-08:00,Hollow Creek Plant 1 (GLN 0999900000017),,,,Batch Record,BR-HC-20261125-01,,,csv,1
+ transform,TLC-SRM-0277,output,Shredded Romaine 2 lb,50,CA,2026-11-25T10:05:00-08:00,Hollow Creek Plant 1 (GLN 0999900000017),,,Hollow Creek Plant 1 (GLN 0999900000017),Batch Record,BR-HC-20261125-01,,,csv,1
++transform,TLC-CAR-7073,input,Shredded carrot,160,LB,2026-11-25T11:30:00-08:00,Hollow Creek Plant 1 (GLN 0999900000017),,,,Batch Record,BR-HC-20261125-02,,,whatsapp,0.85
+ transform,TLC-GDK-0644,output,Garden Kit 10 oz,80,CA,2026-11-25T11:30:00-08:00,Hollow Creek Plant 1 (GLN 0999900000017),,,Hollow Creek Plant 1 (GLN 0999900000017),Batch Record,BR-HC-20261125-02,,,whatsapp,0.85
++transform,TLC-GRL-0990,input,Green leaf lettuce,340,LB,2026-11-25T11:30:00-08:00,Hollow Creek Plant 1 (GLN 0999900000017),,,,Batch Record,BR-HC-20261125-02,,,whatsapp,0.85
+ transform,TLC-ROM-0412,input,"Romaine, whole head",200,LB,2026-11-25T11:30:00-08:00,Hollow Creek Plant 1 (GLN 0999900000017),,,,Batch Record,BR-HC-20261125-02,,,whatsapp,0.85
+ ship,TLC-SRM-5268,subject,Shredded Romaine 2 lb,5,CA,2026-11-25T11:32:00-08:00,Northgate DC (GLN 0999900000031),Northgate DC (GLN 0999900000031),Lantern Market #13 (GLN 0999900001135),Hollow Creek Plant 1 (GLN 0999900000017),BOL,BOL-NG-200530,,,csv,1
+ ship,TLC-SRM-5268,subject,Shredded Romaine 2 lb,10,CA,2026-11-25T11:34:00-08:00,Northgate DC (GLN 0999900000031),Northgate DC (GLN 0999900000031),Lantern Market #12 (GLN 0999900001128),Hollow Creek Plant 1 (GLN 0999900000017),BOL,BOL-NG-200520,,,x12,1

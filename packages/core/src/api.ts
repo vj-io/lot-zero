@@ -31,8 +31,15 @@ export const TraceLocation = z.object({
   locationId: z.string(),
   name: z.string(),
   type: LocationType,
-  /** pounds of traced lots that passed through (harvested, cooled, packed, shipped, received or transformed) */
+  /**
+   * pounds of traced lots that passed through (harvested, cooled, packed, shipped, received or transformed).
+   * Each traced lot is counted once, so at a transform location this is traced inputs plus traced outputs.
+   */
   quantityLb: z.number().nonnegative(),
+  /** transform locations only: pounds of traced lots that went into transformations here (TE-R2.2) */
+  inputLb: z.number().nonnegative().optional(),
+  /** transform locations only: pounds of traced lots that came out of transformations here (TE-R2.2) */
+  outputLb: z.number().nonnegative().optional(),
   tlcs: z.array(z.string()),
   /** forward-side locations are affected; back-side ones are source candidates */
   side: TraceSide,
@@ -46,6 +53,10 @@ export const MassBalanceRow = z.object({
   inputLb: z.number(),
   outputLb: z.number(),
   flagged: z.boolean(),
+  /** present only when the balance could not be computed (a line lacks pounds); absent = computed (TE-R3.1) */
+  status: z.literal('unknown').optional(),
+  /** present only with `status: 'unknown'`: TLCs of the lines without pounds, sorted */
+  unknownLbTlcs: z.array(z.string()).optional(),
 });
 export type MassBalanceRow = z.infer<typeof MassBalanceRow>;
 
@@ -59,7 +70,12 @@ export const MapNode = z.object({
   city: z.string().optional(),
   affected: z.boolean(),
   side: TraceSide.optional(),
+  /** same meaning as `TraceLocation.quantityLb`: at a transform location, traced inputs plus traced outputs */
   quantityLb: z.number().nonnegative(),
+  /** transform locations only: copied from `TraceLocation.inputLb` */
+  inputLb: z.number().nonnegative().optional(),
+  /** transform locations only: copied from `TraceLocation.outputLb` */
+  outputLb: z.number().nonnegative().optional(),
   /** lots traced through this location */
   tlcs: z.array(z.string()),
 });
@@ -154,7 +170,15 @@ export const ScopeResult = z.object({
 export type ScopeResult = z.infer<typeof ScopeResult>;
 
 export const DataGap = z.object({
-  kind: z.enum(['orphan_lot', 'missing_kde', 'no_upstream_events', 'missing_ship', 'mass_balance']),
+  kind: z.enum([
+    'orphan_lot',
+    'missing_kde',
+    'no_upstream_events',
+    'missing_ship',
+    'mass_balance',
+    'missing_cte',
+    'mass_balance_unknown',
+  ]),
   tlc: z.string().optional(),
   eventId: z.string().optional(),
   partnerId: z.string().optional(),

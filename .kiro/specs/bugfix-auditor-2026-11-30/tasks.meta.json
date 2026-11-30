@@ -1,0 +1,372 @@
+{
+  "pbtResults": {
+    "1. Write bug condition exploration tests (BEFORE the fix) (BFA-R1..R6 · FX-R1.1, TE-R3.1)": {
+      "status": "passed",
+      "failingExample": "All 7 exploration tests fail on the unfixed code, as expected. R1: seed 412 export has 78 rows and no row for TLC-GRL-8268 on BR-HC-20261124-02. R2: one row 'RAW-1 input/output 10 LB', and the 4 CA output is dropped. R3: massBalanceRow returns {inputLb:100, outputLb:0, flagged:false} with no status and no gap. R4: 0 missing_cte gaps for TLC-ROM-0412 / ev-04243. R5: Hollow Creek Plant 1 has quantityLb 9024 and no inputLb/outputLb. R5 UI: locationPounds is missing. R6: the initial_pack column 11 is '' (expected 'Gorse Packers (GLN 0999900000444)').",
+      "lastRunTimestamp": 1796000014545
+    },
+    "2. Write preservation property tests (BEFORE the fix) (BFA-R1..R7 · FX-R1.1, TE-R2)": {
+      "status": "passed",
+      "lastRunTimestamp": 1796000794477
+    },
+    "3.13 Verify the bug condition exploration tests now pass (BFA-R1..R6 · FX-R1.1, TE-R3.1)": {
+      "status": "passed",
+      "lastRunTimestamp": 1796002642038
+    },
+    "3.14 Verify the preservation tests still pass (BFA-R1..R7 · FX-R1.1, TE-R2)": {
+      "status": "passed",
+      "lastRunTimestamp": 1796002708156
+    }
+  },
+  "executionHistory": {
+    "1. Write bug condition exploration tests (BEFORE the fix)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1795999709989
+      }
+    ],
+    "2. Write preservation property tests (BEFORE the fix)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1795999710006
+      }
+    ],
+    "3.1 Extend the core schemas in `packages/core/src/api.ts`": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1795999710018
+      }
+    ],
+    "3.2 Report an unknown mass balance in `massBalanceRow` (`packages/trace/src/index.ts:203`)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1795999710022
+      }
+    ],
+    "3.3 Add `missing_cte` and `mass_balance_unknown` gaps in `dataGaps` (`packages/trace/src/gaps.ts:25`)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1795999710025
+      }
+    ],
+    "3.4 Report traced input and output pounds at transform locations (`packages/trace/src/index.ts:178`, `toMapGraph`)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1795999710027
+      }
+    ],
+    "3.5 Fix FDA rows in `buildRows` (`packages/export/src/rows.ts:62`)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1795999710030
+      }
+    ],
+    "3.6 Make the PBT 6 oracle a strict superset and add the new properties": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1795999710040
+      }
+    ],
+    "3.7 Update `docs/FDA_EXPORT_COLUMNS.md`": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1795999710044
+      }
+    ],
+    "3.8 Label and order the new gap kinds in `apps/web/components/seance/Panels.tsx`": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1795999710046
+      }
+    ],
+    "3.9 Add the `locationPounds()` helper in `apps/web/lib/ui/format.ts`": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1795999710050
+      }
+    ],
+    "3.10 Show input and output pounds at transform locations in the UI": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1795999710053
+      }
+    ],
+    "3.11 Update the crew briefing sentence in `apps/web/lib/crew/agents.ts:125-127`": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1795999710056
+      }
+    ],
+    "3.12 Add the integration tests": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1795999710059
+      }
+    ],
+    "3.13 Verify the bug condition exploration tests now pass": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1795999710062
+      }
+    ],
+    "3.14 Verify the preservation tests still pass": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1795999710065
+      }
+    ],
+    "4. Write the golden CSV hand-off note `.kiro/specs/bugfix-auditor-2026-11-30/golden-change.md`": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1795999710073
+      }
+    ],
+    "5. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1795999710077
+      }
+    ],
+    "1. Write bug condition exploration tests (BEFORE the fix) (BFA-R1..R6 · FX-R1.1, TE-R3.1)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1795999821399
+      },
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796000035801
+      }
+    ],
+    "2. Write preservation property tests (BEFORE the fix) (BFA-R1..R7 · FX-R1.1, TE-R2)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796000035982
+      },
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796000818619
+      }
+    ],
+    "3.1 Extend the core schemas in `packages/core/src/api.ts` (BFA-R3, R4, R5 · TE-R3.1, TE-R4, TE-R2.2)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796000819883
+      },
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796000946298
+      }
+    ],
+    "3.2 Report an unknown mass balance in `massBalanceRow` (`packages/trace/src/index.ts:203`) (BFA-R3 · TE-R3.1, TE-R7)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796000946845
+      },
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796001026048
+      }
+    ],
+    "3.3 Add `missing_cte` and `mass_balance_unknown` gaps in `dataGaps` (`packages/trace/src/gaps.ts:25`) (BFA-R3, R4 · TE-R4, GC-8)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796001026586
+      },
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796001165994
+      }
+    ],
+    "3.4 Report traced input and output pounds at transform locations (`packages/trace/src/index.ts:178`, `toMapGraph`) (BFA-R5 · TE-R2.2)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796001167012
+      },
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796001325801
+      }
+    ],
+    "3.5 Fix FDA rows in `buildRows` (`packages/export/src/rows.ts:62`) (BFA-R1, R2, R6, R7 · FX-R1.1, FX-R2.2, FX-R3.2)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796001326618
+      },
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796001631205
+      }
+    ],
+    "3.6 Make the PBT 6 oracle a strict superset and add the new properties (BFA-R7, R2, R3, R5 · FX-R2.2, TE-R3.1, TE-R2.2)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796001632221
+      },
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796001853859
+      }
+    ],
+    "3.7 Update `docs/FDA_EXPORT_COLUMNS.md` (BFA-R1, R2, R6 · FX-R1.1, FX-R2.1, FX-R1.2)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796001859897
+      },
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796001905873
+      }
+    ],
+    "3.8 Label and order the new gap kinds in `apps/web/components/seance/Panels.tsx` (BFA-R3, R4 · GC-8)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796001906517
+      },
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796002011831
+      }
+    ],
+    "3.9 Add the `locationPounds()` helper in `apps/web/lib/ui/format.ts` (BFA-R5 · TE-R2.2)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796002012696
+      },
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796002073576
+      }
+    ],
+    "3.10 Show input and output pounds at transform locations in the UI (BFA-R5 · TE-R2.2)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796002074410
+      },
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796002212962
+      }
+    ],
+    "3.11 Update the crew briefing sentence in `apps/web/lib/crew/agents.ts:125-127` (BFA-R3 · TE-R3.1, GC-8)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796002213955
+      },
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796002374986
+      }
+    ],
+    "3.12 Add the integration tests (BFA-R1, R4, R5, R7 · FX-R1.1, GC-8, TE-R2.2)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796002376172
+      },
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796002615284
+      }
+    ],
+    "3.13 Verify the bug condition exploration tests now pass (BFA-R1..R6 · FX-R1.1, TE-R3.1)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796002616182
+      },
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796002655629
+      }
+    ],
+    "3.14 Verify the preservation tests still pass (BFA-R1..R7 · FX-R1.1, TE-R2)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796002656523
+      },
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796002729576
+      }
+    ],
+    "3. Fix the six auditor findings (BFA-R1..R7 · FX-R1.1, TE-R2)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796002729580
+      }
+    ],
+    "4. Write the golden CSV hand-off note `.kiro/specs/bugfix-auditor-2026-11-30/golden-change.md` (BFA-R7, R1 · FX-9, FX-R1.1)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796002730759
+      },
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796002875210
+      }
+    ],
+    "5. Checkpoint - Ensure all tests pass (BFA-R7 · FX-9, TE-R7)": [
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796002876056
+      },
+      {
+        "executionId": "879987ef-9f16-4e33-aea4-d16b2674bb2d",
+        "chatSessionId": "sess_7d7ba281-df2f-4d51-8fd0-ee3bfb7b094f",
+        "timestamp": 1796002952279
+      }
+    ]
+  }
+}

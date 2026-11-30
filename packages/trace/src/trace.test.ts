@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { MapGraph, TraceResult } from '@lotzero/core';
 import type { CanonicalEvent, Dataset, EventLot, Location, LocationType, Lot, SourceFormat, TradingPartner } from '@lotzero/core';
 import { back, buildGraph, dataGaps, forward, listLots, locationsFor, massBalance, ORPHAN_PRODUCT_NAME, toMapGraph, trace } from './index';
+// relative import: @lotzero/seed depends on @lotzero/trace (same as sql-parity.test.ts)
+import { generateSeed, LOC, SCENARIO_TLC } from '../../seed/src/index';
 
 // Small hand-built graphs (design.md "Testing"): linear, fan-in, fan-out, diamond, cycle, orphan.
 
@@ -146,6 +148,13 @@ describe('trace, locationsFor, massBalance (TE-4, TE-5)', () => {
     expect(byId.D).toMatchObject({ side: 'forward', quantityLb: 120, tlcs: ['k'] }); // max(receive 120, ship to S1 40)
     expect(byId.S1).toMatchObject({ side: 'forward', quantityLb: 40 });
     expect(byId.S2).toMatchObject({ side: 'forward', quantityLb: 30 });
+    // BFA-R5: only the transform location carries split pounds (a's 75 lb in, k's 120 lb out)
+    expect(byId.P).toMatchObject({ inputLb: 75, outputLb: 120, quantityLb: 220 });
+    expect(r.value.nodes.find((n) => n.id === 'P')).toMatchObject({ inputLb: 75, outputLb: 120, quantityLb: 220 });
+    for (const id of ['D', 'F', 'S1', 'S2']) {
+      const l = byId[id];
+      expect(l && ('inputLb' in l || 'outputLb' in l)).toBe(false);
+    }
     // tracing k backwards: a and g are ancestors, F only touched by back lots
     const b = trace(g, 'k', 'back');
     expect(b.ok && b.value.locations.find((l) => l.locationId === 'F')?.side).toBe('back');
@@ -287,5 +296,111 @@ describe('dataGaps (GC-8)', () => {
     const { fromLocationId: _drop, ...noFrom } = mv('ship', 'a', 'F', 'P', 1);
     const gaps = dataGaps(ds([noFrom], [lot('a')], [loc('F', 'farm'), loc('P')]));
     expect(gaps.map((x) => [x.kind, x.message])).toEqual([['missing_kde', expect.stringContaining('ship_from')]]);
+  });
+
+  // Preservation (.kiro/specs/bugfix-auditor-2026-11-30, task 2): today's full gap lists, observed on the
+  // unfixed code. gapsDs has no cooler and no transform line without pounds, so it is outside
+  // isBugCondition_R3 and isBugCondition_R4 and its lists must stay the same after the fix. Event ids come
+  // from a module counter, so they are compared as their index in the dataset.
+  it('BFA-R3, BFA-R4 / GC-8: existing gap kinds and the partner filter give today\'s lists (3.5)', () => {
+    const d = gapsDs();
+    const idx = (id: string | undefined) => (id === undefined ? undefined : `#${d.events.findIndex((e) => e.id === id)}`);
+    const norm = (gs: ReturnType<typeof dataGaps>) =>
+      gs.map((x) => {
+        const i = idx(x.eventId);
+        return { ...x, ...(i ? { eventId: i } : {}), message: x.eventId && i ? x.message.replaceAll(x.eventId, i) : x.message };
+      });
+    const shipKde = { kind: 'missing_kde', eventId: '#12', locationId: 'F', tlc: 'a', partnerId: 'tp-f', message: 'ship event #12 at Name F is missing ref_doc_type, ref_doc_number' };
+    const noUpstream = { kind: 'no_upstream_events', tlc: 'car', partnerId: 'tp-root', message: 'car (Product car) has no harvest, cooling, packing, shipping or receiving records from supplier Root Supplier' };
+    expect(norm(dataGaps(d))).toEqual([
+      { kind: 'orphan_lot', tlc: 'k2', eventId: '#9', locationId: 'P', message: 'k2 is an orphan lot: referenced by 1 event(s) (first at Name P) with no known origin' },
+      { kind: 'orphan_lot', tlc: 'ghost', eventId: '#10', locationId: 'S1', message: 'ghost is an orphan lot: referenced by 1 event(s) (first at Name S1) with no known origin' },
+      { kind: 'orphan_lot', tlc: 'k3', eventId: '#11', locationId: 'P', message: 'k3 is an orphan lot: referenced by 1 event(s) (first at Name P) with no known origin' },
+      shipKde,
+      { kind: 'missing_ship', tlc: 'k', eventId: '#8', locationId: 'D', message: 'Name S2 received k from Name D, but no ship record from Name D exists' },
+      { kind: 'missing_ship', tlc: 'ghost', eventId: '#10', locationId: 'D', message: 'Name S1 received ghost from Name D, but no ship record from Name D exists' },
+      noUpstream,
+      { kind: 'mass_balance', eventId: '#11', locationId: 'P', message: 'Transformation #11 at Name P produced 20 lb from 10 lb of inputs (over the 2% tolerance)' },
+    ]);
+    expect(norm(dataGaps(d, 'tp-f'))).toEqual([shipKde]);
+    expect(norm(dataGaps(d, 'tp-root'))).toEqual([noUpstream]);
+  });
+
+  // Observed on the unfixed code: a cooler receive followed by a cool record there, and a receive at a DC,
+  // are outside isBugCondition_R4, so no missing_cte gap may appear for them before or after the fix.
+  it('BFA-R4 / TE-R4, GC-8: a cooler receive with a cool record, and a receive at a DC, give today\'s gaps only (3.5)', () => {
+    const at = (cte: CanonicalEvent['cteType'], tlc: string, where: string, kdes: Record<string, string>, from?: string, to?: string): CanonicalEvent => ({
+      id: `g${++seq}`,
+      tenantId: 'demo',
+      cteType: cte,
+      epcisType: 'ObjectEvent',
+      eventTime: T,
+      locationId: where,
+      ...(from ? { fromLocationId: from } : {}),
+      ...(to ? { toLocationId: to } : {}),
+      lots: [el(tlc, 'subject', 100)],
+      kdes,
+      sourceFormat: 'csv',
+      confidence: 1,
+    });
+    const bol = (n: string) => ({ tlc_source: 'F', ref_doc_type: 'BOL', ref_doc_number: n });
+    const events = [
+      at('harvest', 'a', 'F', { harvest_date: '2026-11-01', field_name: 'Block 1' }),
+      at('ship', 'a', 'F', bol('B1'), 'F', 'C'),
+      at('receive', 'a', 'C', bol('B1'), 'F', 'C'),
+      at('cool', 'a', 'C', { cooling_date: '2026-11-01', harvest_location: 'F' }),
+      at('ship', 'a', 'C', bol('B2'), 'C', 'D'),
+      at('receive', 'a', 'D', bol('B2'), 'C', 'D'),
+      at('receive', 'q', 'D', bol('B3'), 'C', 'D'),
+    ];
+    const d = ds(events, [lot('a', { sourceLocationId: 'F' })], [loc('F', 'farm'), loc('C', 'cooler'), loc('D', 'dc')], [{ id: 'tp-c', tenantId: 'demo', name: 'Cooler C', locationId: 'C' }]);
+    const q = events[6]?.id ?? '';
+    const missingShip = { kind: 'missing_ship', tlc: 'q', eventId: q, locationId: 'C', partnerId: 'tp-c', message: 'Name D received q from Name C, but no ship record from Name C exists' };
+    expect(dataGaps(d)).toEqual([{ kind: 'orphan_lot', tlc: 'q', eventId: q, locationId: 'D', message: 'q is an orphan lot: referenced by 1 event(s) (first at Name D) with no known origin' }, missingShip]);
+    expect(dataGaps(d, 'tp-c')).toEqual([missingShip]);
+  });
+});
+
+describe('BFA preservation: seed 412 mass balance (TE-R3.2)', () => {
+  it('BFA-R3 / TE-R3.2, TE-R7: seed 412 flags only ev-04266 (1,640 → 1,734 lb), every row with today\'s keys (3.4)', () => {
+    const g = buildGraph(generateSeed(412));
+    const rows = massBalance(g, [...g.lots.keys()]);
+    expect(rows.filter((r) => r.flagged)).toEqual([{ eventId: 'ev-04266', eventTime: '2026-11-24T10:20:00-08:00', locationId: LOC.plant, inputLb: 1640, outputLb: 1734, flagged: true }]);
+    for (const r of rows) expect(Object.keys(r).sort()).toEqual(['eventId', 'eventTime', 'flagged', 'inputLb', 'locationId', 'outputLb']);
+    const t = trace(g, SCENARIO_TLC, 'both');
+    expect(t.ok && t.value.massBalance.filter((r) => r.flagged).map((r) => r.eventId)).toEqual(['ev-04266']);
+  });
+});
+
+// Bug condition exploration tests (.kiro/specs/bugfix-auditor-2026-11-30, task 1). Written BEFORE the fix:
+// each one encodes the expected behavior and fails on the unfixed engine. Observed failures are recorded
+// in .kiro/specs/bugfix-auditor-2026-11-30/exploration-results.md. Kinds and fields not yet in the core
+// schema are compared through String(...) and toMatchObject so the file type-checks before and after the fix.
+describe('BFA exploration: trace and gap bug conditions', () => {
+  it('BFA-R3 / TE-R3.1, TE-R3.2, GC-8: a transform line without pounds gives an unknown mass balance and one gap', () => {
+    const e: CanonicalEvent = { ...tf(['a'], ['b']), lots: [el('a', 'input', 100), { tlc: 'b', role: 'output', quantity: 5, uom: 'CA' }] };
+    const d = ds([e], lotsOf(['a', 'b']));
+    expect(massBalance(buildGraph(d), ['a'])[0]).toMatchObject({ eventId: e.id, flagged: false, status: 'unknown', unknownLbTlcs: ['b'] });
+    const unknown = dataGaps(d).filter((x) => String(x.kind) === 'mass_balance_unknown');
+    expect(unknown).toHaveLength(1);
+    expect(unknown[0]).toMatchObject({ eventId: e.id, locationId: 'P', tlc: 'b' });
+    expect(unknown[0]?.message).toContain(e.id);
+    expect(unknown[0]?.message).toContain('Name P');
+    expect(unknown[0]?.message).toContain('b');
+  });
+
+  it('BFA-R4 / TE-R4, GC-8: seed 412 reports the missing cool record of TLC-ROM-0412 at Coldharbour Cooling', () => {
+    const missing = dataGaps(generateSeed(412)).filter((x) => String(x.kind) === 'missing_cte');
+    expect(missing).toHaveLength(1);
+    expect(missing[0]).toMatchObject({ tlc: SCENARIO_TLC, eventId: 'ev-04243', locationId: LOC.coldharbour, partnerId: 'tp-coldharbour-cooling' });
+    expect(missing[0]?.message).toContain('cool');
+    expect(missing[0]?.message).toContain('Coldharbour Cooling');
+  });
+
+  it('BFA-R5 / TE-R2.2: Hollow Creek Plant 1 reports 4,200 lb traced in and 4,824 lb out beside quantityLb 9,024', () => {
+    const r = trace(buildGraph(generateSeed(412)), SCENARIO_TLC, 'both');
+    if (!r.ok) throw new Error('trace failed');
+    expect(r.value.locations.find((l) => l.locationId === LOC.plant)).toMatchObject({ quantityLb: 9024, inputLb: 4200, outputLb: 4824 });
+    expect(r.value.nodes.find((n) => n.id === LOC.plant)).toMatchObject({ quantityLb: 9024, inputLb: 4200, outputLb: 4824 });
   });
 });

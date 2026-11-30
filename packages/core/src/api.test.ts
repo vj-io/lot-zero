@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { DataGap, MapNode, MassBalanceRow, TraceLocation } from './api';
+
+const location = {
+  locationId: 'loc-p',
+  name: 'Plant',
+  type: 'processor',
+  quantityLb: 9024,
+  tlcs: ['a', 'b'],
+  side: 'forward',
+} as const;
+
+const node = {
+  id: 'loc-p',
+  name: 'Plant',
+  type: 'processor',
+  tier: 2,
+  affected: true,
+  quantityLb: 9024,
+  tlcs: ['a', 'b'],
+} as const;
+
+const balance = {
+  eventId: 'e',
+  eventTime: '2026-11-24T08:00:00-08:00',
+  locationId: 'loc-p',
+  inputLb: 100,
+  outputLb: 0,
+  flagged: false,
+};
+
+describe('BFA-R5 / TE-R2.2: TraceLocation and MapNode split pounds', () => {
+  it('parses without inputLb/outputLb and adds no keys', () => {
+    expect(TraceLocation.parse(location)).toEqual(location);
+    expect(MapNode.parse(node)).toEqual(node);
+  });
+  it('parses with inputLb/outputLb', () => {
+    const split = { inputLb: 4200, outputLb: 4824 };
+    expect(TraceLocation.parse({ ...location, ...split })).toEqual({ ...location, ...split });
+    expect(MapNode.parse({ ...node, ...split })).toEqual({ ...node, ...split });
+  });
+  it('rejects negative split pounds', () => {
+    expect(TraceLocation.safeParse({ ...location, inputLb: -1 }).success).toBe(false);
+    expect(MapNode.safeParse({ ...node, outputLb: -1 }).success).toBe(false);
+  });
+});
+
+describe('BFA-R3 / TE-R3.1: MassBalanceRow unknown state', () => {
+  it('parses a computed row without status and adds no keys', () => {
+    expect(MassBalanceRow.parse(balance)).toEqual(balance);
+  });
+  it('parses an unknown row', () => {
+    const unknown = { ...balance, status: 'unknown', unknownLbTlcs: ['b'] };
+    expect(MassBalanceRow.parse(unknown)).toEqual(unknown);
+  });
+  it('rejects any other status', () => {
+    expect(MassBalanceRow.safeParse({ ...balance, status: 'computed' }).success).toBe(false);
+  });
+});
+
+describe('BFA-R3, BFA-R4 / TE-R4, GC-8: DataGap kinds', () => {
+  it.each(['orphan_lot', 'missing_kde', 'no_upstream_events', 'missing_ship', 'mass_balance', 'missing_cte', 'mass_balance_unknown'])(
+    'accepts %s',
+    (kind) => {
+      expect(DataGap.safeParse({ kind, message: 'm' }).success).toBe(true);
+    },
+  );
+  it('rejects an unknown kind', () => {
+    expect(DataGap.safeParse({ kind: 'other', message: 'm' }).success).toBe(false);
+  });
+});

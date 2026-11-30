@@ -41,6 +41,24 @@ describe('GET /api/export/fda (FX-8)', () => {
     expect(res.headers.get('Cache-Control')).toBe('no-store');
   });
 
+  it('BFA-R1 / FX-R1.1: seed 412 CSV has 82 data rows including the four out-of-trace transform inputs; XLSX has the same count', async () => {
+    const res = await get(`tlc=${ROOT}&format=csv`);
+    const rows = parseCsv(await res.text()).slice(1);
+    expect(rows).toHaveLength(82);
+    expect(rowCount(res)).toBe(82);
+    const inputs = rows.filter((r) => r[2] === 'input' && ['TLC-GRL-8268', 'TLC-CAR-2506', 'TLC-GRL-0990', 'TLC-CAR-7073'].includes(r[1] ?? ''));
+    expect(inputs.map((r) => [r[0], r[1], r[3], r[4], r[5], r[10]])).toEqual(
+      expect.arrayContaining([
+        ['transform', 'TLC-GRL-8268', 'Green leaf lettuce', '380', 'LB', ''],
+        ['transform', 'TLC-CAR-2506', 'Shredded carrot', '160', 'LB', ''],
+        ['transform', 'TLC-GRL-0990', 'Green leaf lettuce', '340', 'LB', ''],
+        ['transform', 'TLC-CAR-7073', 'Shredded carrot', '160', 'LB', ''],
+      ]),
+    );
+    expect(inputs).toHaveLength(4);
+    expect(rowCount(await get(`tlc=${ROOT}&format=xlsx`))).toBe(82);
+  });
+
   it('format defaults to csv', async () => {
     expect((await get(`tlc=${ROOT}`)).headers.get('Content-Type')).toBe('text/csv; charset=utf-8');
   });

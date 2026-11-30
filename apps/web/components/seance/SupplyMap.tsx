@@ -18,7 +18,7 @@ import {
 import '@xyflow/react/dist/base.css';
 import type { DisplayEdge, DisplayGraph, DisplayNode } from '@/lib/ui/graph';
 import { TIER_MS } from '@/lib/ui/hooks';
-import { formatLb } from '@/lib/ui/format';
+import { locationPounds } from '@/lib/ui/format';
 import { edgeChips, FORMAT_LABEL, type EdgeTag } from '../Marks';
 
 // The Haunted Map (UI-R2): @xyflow/react with a fixed tiered layout. Nodes are buttons (one tab stop
@@ -122,7 +122,7 @@ function LocationNode({ data }: NodeProps<LocationNodeT>) {
           <StatusLine d={d} />
           {d.state !== 'neutral' && !isStore && n.quantityLb > 0 && (
             <span className={`mono text-[14px] text-muted ${spreadClass(ctx, d.rank, 'spread-cut')}`} style={NODE_DELAY}>
-              {formatLb(n.quantityLb)}
+              {locationPounds(n)}
             </span>
           )}
         </span>

@@ -174,19 +174,31 @@ const lbOf = (e: CanonicalEvent, tlc: string) => e.lots.reduce((s, l) => (l.tlc 
  * lot's events whose locationId is the location (harvest 4,200 + ship 4,200 at a farm → 4,200) — summed over lots.
  * `sides` gives each lot's trace side; a location takes the strongest side of the lots touching it
  * (root > forward > back). Lots missing from `sides` count as forward.
+ * At a transform location quantityLb therefore adds traced inputs and traced outputs; such a location also
+ * carries inputLb / outputLb: the pounds of traced lots' input and output lines of the transform events there,
+ * each (lot, event) once (BFA-R5, TE-R2.2). Other locations have neither key.
  */
 export function locationsFor(g: LotGraph, tlcs: Iterable<string>, sides?: ReadonlyMap<string, TraceSide>): TraceLocation[] {
-  const acc = new Map<string, { lbByLot: Map<string, number>; tlcs: Set<string>; side: TraceSide }>();
+  const acc = new Map<string, { lbByLot: Map<string, number>; tlcs: Set<string>; side: TraceSide; inLb: number; outLb: number; hasTransform: boolean }>();
   for (const t of new Set(tlcs)) {
     const lotSide = sides?.get(t) ?? 'forward';
+    // eventsByTlc lists each event once per TLC, and the location set visits each location once per event
     for (const e of g.eventsByTlc.get(t) ?? []) {
       for (const loc of new Set([e.locationId, e.fromLocationId, e.toLocationId])) {
         if (!loc) continue;
         let a = acc.get(loc);
-        if (!a) acc.set(loc, (a = { lbByLot: new Map(), tlcs: new Set(), side: lotSide }));
+        if (!a) acc.set(loc, (a = { lbByLot: new Map(), tlcs: new Set(), side: lotSide, inLb: 0, outLb: 0, hasTransform: false }));
         a.tlcs.add(t);
         if (SIDE_RANK[lotSide] > SIDE_RANK[a.side]) a.side = lotSide;
-        if (loc === e.locationId) a.lbByLot.set(t, Math.max(a.lbByLot.get(t) ?? 0, lbOf(e, t)));
+        if (loc !== e.locationId) continue;
+        a.lbByLot.set(t, Math.max(a.lbByLot.get(t) ?? 0, lbOf(e, t)));
+        if (e.cteType !== 'transform') continue;
+        a.hasTransform = true;
+        for (const l of e.lots) {
+          if (l.tlc !== t) continue;
+          if (l.role === 'input') a.inLb += l.quantityLb ?? 0;
+          else if (l.role === 'output') a.outLb += l.quantityLb ?? 0;
+        }
       }
     }
   }
@@ -195,29 +207,43 @@ export function locationsFor(g: LotGraph, tlcs: Iterable<string>, sides?: Readon
   for (const [id, a] of acc) {
     const l = byId.get(id);
     if (!l) continue; // an event points at a location the dataset does not have; nothing to draw
-    out.push({ locationId: id, name: l.name, type: l.type, quantityLb: roundLb([...a.lbByLot.values()].reduce((s, lb) => s + lb, 0)), tlcs: [...a.tlcs].sort(), side: a.side });
+    out.push({
+      locationId: id,
+      name: l.name,
+      type: l.type,
+      quantityLb: roundLb([...a.lbByLot.values()].reduce((s, lb) => s + lb, 0)),
+      ...(a.hasTransform ? { inputLb: roundLb(a.inLb), outputLb: roundLb(a.outLb) } : {}),
+      tlcs: [...a.tlcs].sort(),
+      side: a.side,
+    });
   }
   return out.sort((a, b) => TIER[a.type] - TIER[b.type] || a.locationId.localeCompare(b.locationId));
 }
 
-/** Input vs output pounds of one transform event (TE-R3). Not flagged when any quantity has no pounds. */
+/**
+ * Input vs output pounds of one transform event (TE-R3). When any line has no pounds the
+ * check cannot be run: the row is not flagged and carries `status: 'unknown'` with the
+ * TLCs that lack pounds (BFA-R3). Otherwise the row has exactly the computed fields.
+ */
 export function massBalanceRow(e: CanonicalEvent, tolerance = DEFAULT_TOLERANCE): MassBalanceRow {
   let inputLb = 0;
   let outputLb = 0;
-  let known = true;
+  const unknown = new Set<string>();
   for (const l of e.lots) {
-    if (l.quantityLb === undefined) known = false;
+    if (l.quantityLb === undefined) unknown.add(l.tlc);
     if (l.role === 'input') inputLb += l.quantityLb ?? 0;
     else if (l.role === 'output') outputLb += l.quantityLb ?? 0;
   }
-  return {
+  const row = {
     eventId: e.id,
     eventTime: e.eventTime,
     locationId: e.locationId,
     inputLb: roundLb(inputLb),
     outputLb: roundLb(outputLb),
-    flagged: known && outputLb > inputLb * (1 + tolerance),
   };
+  if (unknown.size === 0) return { ...row, flagged: outputLb > inputLb * (1 + tolerance) };
+  const unknownLbTlcs = [...unknown].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return { ...row, flagged: false, status: 'unknown', unknownLbTlcs };
 }
 
 /** One row per transform event that involves any of the given lots, in event-time order. */
@@ -247,6 +273,8 @@ export function toMapGraph(g: LotGraph, t?: TraceCore): MapGraph {
       affected: tl !== undefined && tl.side !== 'back',
       ...(tl ? { side: tl.side } : {}),
       quantityLb: tl?.quantityLb ?? 0,
+      ...(tl?.inputLb === undefined ? {} : { inputLb: tl.inputLb }),
+      ...(tl?.outputLb === undefined ? {} : { outputLb: tl.outputLb }),
       tlcs: tl?.tlcs ?? [],
     };
   });

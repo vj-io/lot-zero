@@ -13,7 +13,7 @@ Differences from FDA's template (gaps in our data model are marked ✗):
 
 A per-CTE multi-tab export matching FDA's layout is the upgrade path; the XLSX README sheet states this.
 
-One row per (event, TLC). Sorted by `Event Date/Time`, then `CTE`, then `Traceability Lot Code`.
+Each event in scope gives one row per (event, TLC, Lot Role, Unit of Measure) for the lots in the trace. Lines that share all four are merged into one row, with their quantities added. A transformation in scope also lists its input lots that are outside the trace, as rows with Lot Role = input; their Product Description comes from the dataset's lot record and is empty when there is none. Out-of-trace output lots are not listed. Sorted by `Event Date/Time`, then `CTE`, then `Traceability Lot Code`, then event id, then `Lot Role`, then `Unit of Measure`.
 
 | # | Column | Source | Applies to |
 |---|--------|--------|-----------|
@@ -27,11 +27,11 @@ One row per (event, TLC). Sorted by `Event Date/Time`, then `CTE`, then `Traceab
 | 8 | Event Location Description | location name, address, GLN | all |
 | 9 | Ship-From Location Description | `from_location` | ship, receive |
 | 10 | Ship-To Location Description | `to_location` | ship, receive |
-| 11 | TLC Source Location Description / Reference | `kdes.tlc_source` | ship, receive, transform |
+| 11 | TLC Source Location Description / Reference | `kdes.tlc_source` | ship, receive, transform (output rows), initial_pack |
 | 12 | Reference Document Type | `kdes.ref_doc_type` (ASN, BOL, PO, COA…) | all |
 | 13 | Reference Document Number | `kdes.ref_doc_number` | all |
 | 14 | Harvest / Cooling / Packing Date | `kdes.*_date` | harvest, cool, initial_pack |
-| 15 | Farm / Field Name | `kdes.field_name` | harvest |
+| 15 | Farm / Field Name | `kdes.field_name` (harvest); `kdes.harvest_location` (cool), as "name (GLN …)" when it matches a known location, otherwise as given | harvest, cool |
 | 16 | Record Source Format | `events.source_format` | all (extension) |
 | 17 | Extraction Confidence | `events.confidence` | all (extension) |
 

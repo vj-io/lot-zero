@@ -1,5 +1,6 @@
 // Data gaps the Tracer agent names (GC-8 list_data_gaps): orphan lots, missing KDEs, receives with no
-// matching ship, lots with no upstream events, mass-balance flags.
+// matching ship, receives at a cooler with no cool record (missing_cte), lots with no upstream events,
+// mass-balance flags, and transforms whose mass balance could not be checked (mass_balance_unknown).
 import type { CanonicalEvent, CteType, DataGap, Dataset, Lot, TradingPartner } from '@lotzero/core';
 import { buildGraph, DEFAULT_TOLERANCE, massBalanceRow } from './index';
 
@@ -89,6 +90,25 @@ export function dataGaps(ds: Dataset, partnerId?: string): DataGap[] {
     }
   }
 
+  // a lot received at a cooler with no cool record for it there (BFA-R4, TE-R4)
+  const cooled = new Set<string>();
+  for (const e of ds.events) if (e.cteType === 'cool') for (const l of e.lots) cooled.add(`${l.tlc}\u0000${e.locationId}`);
+  const typeOf = new Map(g.dataset.locations.map((l) => [l.id, l.type]));
+  for (const e of ds.events) {
+    if (e.cteType !== 'receive' || typeOf.get(e.locationId) !== 'cooler') continue;
+    for (const tlc of new Set(e.lots.map((l) => l.tlc))) {
+      if (cooled.has(`${tlc}\u0000${e.locationId}`)) continue;
+      gaps.push({
+        kind: 'missing_cte',
+        tlc,
+        eventId: e.id,
+        locationId: e.locationId,
+        ...pid(partnerAt.get(e.locationId)),
+        message: `${where(e.locationId)} received ${tlc} (${e.id}), but no cool record for it at ${where(e.locationId)} exists`,
+      });
+    }
+  }
+
   // lots only ever seen as a transform input: nothing records where they came from
   for (const lot of g.lots.values()) {
     if (lot.isOrphan) continue;
@@ -107,6 +127,18 @@ export function dataGaps(ds: Dataset, partnerId?: string): DataGap[] {
   for (const e of ds.events) {
     if (e.cteType !== 'transform') continue;
     const row = massBalanceRow(e, DEFAULT_TOLERANCE);
+    if (row.status === 'unknown') {
+      const tlcs = row.unknownLbTlcs ?? [];
+      gaps.push({
+        kind: 'mass_balance_unknown',
+        eventId: e.id,
+        locationId: e.locationId,
+        ...(tlcs[0] !== undefined ? { tlc: tlcs[0] } : {}),
+        ...pid(partnerAt.get(e.locationId)),
+        message: `Mass balance of transformation ${e.id} at ${where(e.locationId)} could not be checked: no pounds for ${tlcs.join(', ')}`,
+      });
+      continue;
+    }
     if (!row.flagged) continue;
     gaps.push({
       kind: 'mass_balance',

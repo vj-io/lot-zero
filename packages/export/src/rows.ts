@@ -53,12 +53,19 @@ export function scopeEvents(trace: Pick<TraceResult, 'lots'>, ds: Dataset, range
 const describe = (l: Location): string => (l.gln ? `${l.name} (GLN ${l.gln})` : l.name);
 
 /**
- * Exactly one row per (event, TLC) pair where the TLC is in the trace's lots (FX-R1.1), sorted by event
- * time, then CTE, then TLC (FX-R2.1). When an event lists one TLC on several lines, the row shows every
- * role and sums the quantity of the lines that share the first line's role and unit.
+ * Rows for the events `scopeEvents` selects from the trace (scope comes only from the engine). Each event
+ * gives exactly one row per distinct (TLC, Lot Role, Unit of Measure) of its lines (FX-R1.1, FX-R2.2,
+ * BFA-R2), with Quantity summed over the lines sharing that key. A line is listed when its TLC is in the
+ * trace's lots, or when it is an `input` line of a `transform` (BFA-R1): the out-of-trace ingredients of
+ * an in-scope transformation, with Product Description from `ds.lots` (empty when no lot record exists).
+ * Sorted by event time, CTE, TLC, event id, Lot Role, Unit of Measure (FX-R2.1), code-unit comparison.
  */
 export function buildRows(trace: Pick<TraceResult, 'lots'>, ds: Dataset, range?: DateRange): FdaRow[] {
-  const product = new Map(trace.lots.map((l) => [l.tlc, l.productName]));
+  const inTrace = new Map(trace.lots.map((l) => [l.tlc, l.productName]));
+  // first record per TLC, as buildGraph does
+  const lotProduct = new Map<string, string>();
+  for (const l of ds.lots) if (!lotProduct.has(l.tlc)) lotProduct.set(l.tlc, l.productName);
+  const product = (tlc: string): string => inTrace.get(tlc) ?? lotProduct.get(tlc) ?? '';
   const byId = new Map(ds.locations.map((l) => [l.id, l]));
   const byGln = new Map(ds.locations.flatMap((l) => (l.gln ? [[l.gln, l] as const] : [])));
   const loc = (id: string | undefined): string => {
@@ -75,29 +82,31 @@ export function buildRows(trace: Pick<TraceResult, 'lots'>, ds: Dataset, range?:
 
   const out: { at: number; id: string; row: FdaRow }[] = [];
   for (const e of scopeEvents(trace, ds, range)) {
-    const lines = new Map<string, { roles: string[]; role: string; uom: string; quantity: number }>();
+    const lines = new Map<string, { tlc: string; role: string; uom: string; quantity: number }>();
     for (const l of e.lots) {
-      if (!product.has(l.tlc)) continue;
-      const cur = lines.get(l.tlc);
-      if (!cur) lines.set(l.tlc, { roles: [l.role], role: l.role, uom: l.uom, quantity: l.quantity });
-      else {
-        if (!cur.roles.includes(l.role)) cur.roles.push(l.role);
-        if (l.role === cur.role && l.uom === cur.uom) cur.quantity += l.quantity;
-      }
+      if (!inTrace.has(l.tlc) && !(e.cteType === 'transform' && l.role === 'input')) continue;
+      const key = `${l.tlc}\u0000${l.role}\u0000${l.uom}`;
+      const cur = lines.get(key);
+      if (cur) cur.quantity += l.quantity;
+      else lines.set(key, { tlc: l.tlc, role: l.role, uom: l.uom, quantity: l.quantity });
     }
     const moves = e.cteType === 'ship' || e.cteType === 'receive';
     const dateKde = DATE_KDE[e.cteType];
-    for (const [tlc, line] of lines) {
-      // the transform's TLC Source is where the new TLC was assigned; it says nothing about an input lot
-      const hasSource = moves || (e.cteType === 'transform' && line.role !== 'input');
+    // column 15: field name at harvest; the harvest location (GLN or location id) at cool (BFA-R6)
+    const field = e.cteType === 'harvest' ? (e.kdes.field_name ?? '') : e.cteType === 'cool' ? source(e.kdes.harvest_location) : '';
+    for (const line of lines.values()) {
+      const tlc = line.tlc;
+      // the transform's TLC Source is where the new TLC was assigned; it says nothing about an input lot.
+      // initial_pack assigns the TLC at the pack location, so every row of it carries the source (BFA-R6).
+      const hasSource = moves || e.cteType === 'initial_pack' || (e.cteType === 'transform' && line.role !== 'input');
       out.push({
         at: Date.parse(e.eventTime),
         id: e.id,
         row: {
           CTE: e.cteType,
           'Traceability Lot Code': tlc,
-          'Lot Role': line.roles.join('/'),
-          'Product Description': product.get(tlc) ?? '',
+          'Lot Role': line.role,
+          'Product Description': product(tlc),
           Quantity: String(line.quantity),
           'Unit of Measure': line.uom,
           'Event Date/Time': e.eventTime,
@@ -108,7 +117,7 @@ export function buildRows(trace: Pick<TraceResult, 'lots'>, ds: Dataset, range?:
           'Reference Document Type': e.kdes.ref_doc_type ?? '',
           'Reference Document Number': e.kdes.ref_doc_number ?? '',
           'Harvest / Cooling / Packing Date': dateKde ? (e.kdes[dateKde] ?? '') : '',
-          'Farm / Field Name': e.cteType === 'harvest' ? (e.kdes.field_name ?? '') : '',
+          'Farm / Field Name': field,
           'Record Source Format': e.sourceFormat,
           'Extraction Confidence': String(e.confidence),
         },
@@ -116,6 +125,6 @@ export function buildRows(trace: Pick<TraceResult, 'lots'>, ds: Dataset, range?:
     }
   }
   return out
-    .sort((a, b) => a.at - b.at || cmp(a.row.CTE, b.row.CTE) || cmp(a.row['Traceability Lot Code'], b.row['Traceability Lot Code']) || cmp(a.id, b.id))
+    .sort((a, b) => a.at - b.at || cmp(a.row.CTE, b.row.CTE) || cmp(a.row['Traceability Lot Code'], b.row['Traceability Lot Code']) || cmp(a.id, b.id) || cmp(a.row['Lot Role'], b.row['Lot Role']) || cmp(a.row['Unit of Measure'], b.row['Unit of Measure']))
     .map((r) => r.row);
 }

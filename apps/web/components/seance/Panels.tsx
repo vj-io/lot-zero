@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { CanonicalEvent, DataGap, GapsResponse, MapEdge, MapNode, ScopeResult, TraceLocation, TraceResult } from '@lotzero/core';
 import type { Load } from '@/lib/ui/hooks';
-import { formatDay, formatInt, formatLb, plural } from '@/lib/ui/format';
+import { formatDay, formatInt, formatLb, locationPounds, plural } from '@/lib/ui/format';
 import { AffectedMark, FORMAT_LABEL, LOW_CONFIDENCE, provenanceText, SourceMark, SourceTag, tagText, Term, UncertainMark } from '../Marks';
 
 // Workspace panels: counts strip, scope meter, table twin, detail panel, affected list + data
@@ -203,7 +203,7 @@ export function AffectedTable({
                   ))}
                 </span>
               </td>
-              <td className="mono whitespace-nowrap px-3 py-2 text-right">{formatLb(l.quantityLb)}</td>
+              <td className="mono whitespace-nowrap px-3 py-2 text-right">{locationPounds(l)}</td>
               <td className="hidden px-3 py-2 lg:table-cell">
                 <span className="flex gap-1">
                   {[...(formatsInto.get(l.locationId) ?? [])].map((f) => (
@@ -328,6 +328,8 @@ export function NodeDetail({ selectedId, nodes, edges, trace, sessionEvents, onS
   const outbound = edges.filter((e) => e.from === selectedId);
   const here = sessionEvents.filter((e) => e.locationId === selectedId && !edgeIdOfEvent(e));
   const tlcs = loc?.tlcs ?? node.tlcs;
+  const pounds = loc ?? node;
+  const split = pounds.inputLb !== undefined && pounds.outputLb !== undefined ? { inputLb: pounds.inputLb, outputLb: pounds.outputLb } : null;
   const sortEdges = (list: MapEdge[]) => [...list].sort((a, b) => Number(b.affected) - Number(a.affected) || b.eventCount - a.eventCount);
   return (
     <section aria-labelledby="detail-title" className="panel p-4 md:p-5">
@@ -341,11 +343,17 @@ export function NodeDetail({ selectedId, nodes, edges, trace, sessionEvents, onS
       <p className="mt-2 text-sm">
         <Status side={node.affected ? node.side : undefined} />
       </p>
-      {(loc || node.quantityLb > 0) && (
-        <p className="mt-2 text-sm">
-          <span className="mono">{formatLb(loc?.quantityLb ?? node.quantityLb)}</span> of traced lots passed through here
-        </p>
-      )}
+      {(loc || node.quantityLb > 0) &&
+        (split ? (
+          // BFA-R5 / TE-R2.2: at a transformation, quantityLb is inputs plus outputs, so show the split instead.
+          <p className="mt-2 text-sm">
+            <span className="mono">{formatLb(split.inputLb)}</span> of traced lots went into transformations here and <span className="mono">{formatLb(split.outputLb)}</span> came out
+          </p>
+        ) : (
+          <p className="mt-2 text-sm">
+            <span className="mono">{formatLb(loc?.quantityLb ?? node.quantityLb)}</span> of traced lots passed through here
+          </p>
+        ))}
       {tlcs.length > 0 && (
         <>
           <h3 className="mt-4 text-sm font-semibold">Traced lots here</h3>
@@ -450,9 +458,11 @@ const GAP_LABEL: Record<GapKind, string> = {
   orphan_lot: 'Orphan lot',
   missing_kde: 'Missing key data element',
   mass_balance: 'Mass balance outside tolerance',
+  missing_cte: 'Missing critical tracking event',
+  mass_balance_unknown: 'Mass balance could not be checked',
   low_confidence: 'Low-confidence record you added',
 };
-const GAP_ORDER: GapKind[] = ['missing_ship', 'orphan_lot', 'mass_balance', 'missing_kde', 'low_confidence', 'no_upstream_events'];
+const GAP_ORDER: GapKind[] = ['missing_ship', 'missing_cte', 'orphan_lot', 'mass_balance', 'mass_balance_unknown', 'missing_kde', 'low_confidence', 'no_upstream_events'];
 interface GapItem {
   key: string;
   kind: GapKind;

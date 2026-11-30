@@ -91,6 +91,8 @@ export function tracerFacts(t: TraceSummary, lists: Omit<TracerOutput, 'narrativ
     affectedLots: lists.affectedLots.map((x) => ({ tlc: x, product: lot.get(x)?.productName ?? '' })),
     affectedLocationsByType: Object.fromEntries(byType),
     massBalanceFlags: t.massBalance.filter((m) => m.flagged).map((m) => ({ eventId: m.eventId, location: loc.get(m.locationId)?.name ?? m.locationId, inputLb: m.inputLb, outputLb: m.outputLb })),
+    // BFA-R3 / TE-R3.1: transformations whose balance could not be computed because a line has no pounds
+    massBalanceUnknown: t.massBalance.filter((m) => m.status === 'unknown').length,
     dataGaps: lists.dataGaps.map((g) => g.message),
   };
 }
@@ -124,7 +126,9 @@ export function tracerTemplate(f: TracerFacts): string {
     `Spread: ${plural(f.affectedLots.length, 'affected lot')}${downstream > 0 ? ` (${downstream} made from it downstream)` : ''} at ${counts.length ? list(counts) : 'no recorded locations'}.`,
     f.massBalanceFlags.length
       ? `Mass balance: ${plural(f.massBalanceFlags.length, 'transformation')} over tolerance (${f.massBalanceFlags.map((m) => `${m.eventId} at ${m.location}, ${m.outputLb} lb out of ${m.inputLb} lb in`).join('; ')}).`
-      : 'Mass balance: every transformation on this path is within tolerance.',
+      : f.massBalanceUnknown > 0
+        ? `Mass balance: no transformation over tolerance; ${f.massBalanceUnknown} could not be checked (missing pounds).`
+        : 'Mass balance: every transformation on this path is within tolerance.',
     f.dataGaps.length ? `Data gaps on this path (${f.dataGaps.length}): ${f.dataGaps.map((m) => m.replace(/\.$/, '')).join('; ')}.` : 'No data gaps on this path.',
   ];
   if (f.truncated) parts.push('The trace hit the depth limit, so the spread may be larger.');

@@ -21,7 +21,7 @@ Library: **fast-check** with Vitest. Properties run against pure functions in `p
 | 3 | Trace duality | `a ∈ back(b)` ⇔ `b ∈ forward(a)` | TE-R1, TE-R2 |
 | 4 | Closure and idempotence | every lot in `back(x)` for `x ∈ back(t)` is in `back(t)`; tracing twice gives the same set | TE-R1 |
 | 5 | Mass balance | on `arbSupplyDag`, no transform is flagged; after inflating one output beyond tolerance, exactly that transform is flagged | TE-R3 |
-| 6 | Export completeness | FDA sheet row count equals the number of distinct (event, TLC) pairs in scope; no duplicates; sorted by event time | FX-R1, FX-R2 |
+| 6 | Export completeness | FDA sheet rows equal, by (event, TLC, role, unit), the in-scope lines of traced lots plus the input lines of in-scope transforms; every (event, traced TLC) pair is covered; no duplicates; sorted by event time, CTE, TLC, event id, role, unit | FX-R1, FX-R2 |
 | 7 | EPCIS round-trip | `fromEpcis(toEpcis(e))` deep-equals `e` | FX-R4 |
 | 8 | Scope monotonicity | lot-level affected locations ⊆ SKU-level affected locations | FX-R6 |
 | 9 | Cycle safety | on `arbSupplyGraphWithRework`, trace terminates and visits each lot at most once | TE-R5 |
