@@ -9,7 +9,6 @@ import { plural } from '@/lib/ui/format';
 import { orderCandidates } from '@/lib/ui/links';
 import { useApi } from '@/lib/ui/hooks';
 import { getSession } from '@/lib/ui/session';
-import { Plate } from '../Marks';
 
 // Recall Radar (RR-R1 … RR-R4, RR-6, RR-7): public openFDA food enforcement reports, possible
 // matches first, other reports collapsed, the bundled sample in its own labelled section.
@@ -61,7 +60,7 @@ function ReportFacts({ r }: { r: RadarReport }) {
 function MatchCard({ m, patientZero }: { m: RadarMatch; patientZero: string }) {
   const field = m.matchedField === 'recallingFirm' ? 'recalling firm' : 'product description';
   return (
-    <li className="panel p-4 md:p-5">
+    <li className="panel">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-semibold">
           Possible match: {m.matchedName}
@@ -99,7 +98,7 @@ const CATEGORY_LEAD_LABEL = 'Category lead — not a supplier match';
 /** BFS-R9: a report about a food you carry, from none of your partners. No trace link: there is no supplier to follow. */
 function LeadCard({ l }: { l: CategoryLead }) {
   return (
-    <li className="panel border-dashed p-4 md:p-5">
+    <li className="panel border-dashed">
       <h3 className="font-semibold">
         {CATEGORY_LEAD_LABEL}: {l.commodity}
       </h3>
@@ -118,14 +117,13 @@ export function Radar({ patientZero }: { patientZero: string }) {
   const products = useMemo(() => (lots.status === 'ok' ? [...new Set(lots.data.lots.filter((l) => !l.isOrphan).map((l) => l.productName))].map((name) => ({ name })) : null), [lots]);
   const leads = useMemo(() => (radar.status === 'ok' && products ? categoryLeads(radar.data.others, products) : null), [radar, products]);
   return (
-    <main id="main" className="mx-auto max-w-[1100px] px-4 pb-16 pt-6 md:px-6">
-      <Plate>Plate V · The Radar</Plate>
-      <h1 className="display mt-1 text-3xl font-semibold md:text-4xl">Recall Radar</h1>
+    <main id="main" className="mx-auto max-w-[1100px] px-4 pb-16 pt-5 md:px-8">
+      <h1 className="text-[30px] font-extrabold leading-[1.1]">Recall Radar</h1>
       <p className="mt-2 max-w-[66ch] text-muted">Recent FDA food enforcement reports, checked against your trading partners and products. A match here is a lead to check, never a confirmed link.</p>
 
       {radar.status === 'loading' && <p className="mt-6 text-muted">Fetching enforcement reports from openFDA…</p>}
       {radar.status === 'error' && (
-        <div role="alert" className="panel mt-6 p-4 md:p-5">
+        <div role="alert" className="panel mt-6">
           <p className="font-semibold">Enforcement reports are unavailable.</p>
           <p className="mt-1 text-sm">{radar.error.message}</p>
           <button type="button" className="btn btn-secondary mt-3" onClick={radar.retry}>
@@ -136,7 +134,7 @@ export function Radar({ patientZero }: { patientZero: string }) {
       {radar.status === 'ok' && (
         <>
           <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm" data-testid="radar-source">
-            <span className={`rounded-md border-2 px-2 py-0.5 font-semibold ${SOURCE[radar.data.source].cls}`}>{SOURCE[radar.data.source].label}</span>
+            <span className={`tag px-2 py-0.5 font-bold ${SOURCE[radar.data.source].cls}`}>{SOURCE[radar.data.source].label}</span>
             <span>
               openFDA · public FDA data ·{' '}
               <a className="link inline-flex min-h-11 items-center" href="https://open.fda.gov/terms/" target="_blank" rel="noopener noreferrer">

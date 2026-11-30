@@ -1,11 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Suture } from './Suture';
+import { TagToe } from './TagToe';
+import { ROOT_TLC } from './root-tlc';
 
-// Landing figure (brief grammar 3, "Sources meet"): three plain evidence cards drawn with CSS/SVG
-// from the real sample files, whose red sync lines converge on one lot code. Server-only: the
-// samples are read at build time and the page ships as static HTML.
+// Landing figure (VR-R9): three plain evidence cards drawn with CSS/SVG from the real sample files; three sutures run
+// from their lot codes into one toe-tag. Server-only: the samples are read at build time and the page ships as static
+// HTML. The board is a 660 x 580 box that scales as one piece from 768 px; below that the cards stack.
 
-const ROOT_TLC = 'TLC-ROM-0412';
+const SUTURES = [
+  { d: 'M300 147 C420 150 400 300 474 311', delay: 0 },
+  { d: 'M330 244 C400 250 410 305 474 311', delay: 150 },
+  { d: 'M190 505 C380 505 410 330 474 311', delay: 300 },
+] as const;
 
 function sample(name: string): string {
   return readFileSync(join(process.cwd(), 'public', 'samples', name), 'utf8');
@@ -26,6 +33,9 @@ function Hit({ text, needle }: { text: string; needle: string }) {
   );
 }
 
+const KIND = 'mb-1.5 flex items-center gap-2 font-sans text-[13px] font-bold md:mb-[0.9cqw] md:text-[2cqw]';
+const KIND_CHIP = 'whitespace-nowrap rounded-[3px] border-[1.5px] border-current px-1.5 font-mono font-normal md:px-[0.8cqw]';
+
 export function EvidenceHero() {
   const edi = sample('asn_856_synthetic.edi').replace(/\s+$/g, '');
   const asn = /BSN\*00\*([^*]+)\*/.exec(edi)?.[1] ?? '';
@@ -40,25 +50,25 @@ export function EvidenceHero() {
   return (
     <figure className="@container relative m-0" aria-labelledby="hero-caption">
       {/* under 768 px the cards stack and one red rail runs from each down to the lot */}
-      <div className="relative flex flex-col gap-4 border-l-2 border-danger pl-4 md:block md:aspect-[10/8] md:border-0 md:pl-0">
+      <div className="relative flex flex-col gap-4 border-l-2 border-danger pl-4 md:block md:aspect-[660/580] md:border-0 md:pl-0">
         {/* X12 856: a wall of segments */}
-        <div className="evidence relative overflow-hidden p-3 md:absolute md:left-0 md:top-0 md:h-[36%] md:w-[60%] md:p-[2cqw]">
-          <p className="mb-2 flex items-center gap-2 font-sans text-xs font-semibold md:mb-[1cqw] md:text-[1.7cqw]">
-            <span className="whitespace-nowrap rounded-sm border border-current px-1">X12 856</span>
+        <div className="evidence relative overflow-hidden p-3 md:absolute md:left-0 md:top-0 md:h-[29%] md:w-[57.6%] md:p-[1.9cqw]">
+          <p className={KIND}>
+            <span className={KIND_CHIP}>X12 856</span>
             <span>Advance ship notice {asn}</span>
           </p>
-          <p className="max-h-[7.5em] overflow-hidden break-all text-[11px] leading-[1.45] [mask-image:linear-gradient(to_bottom,black_70%,transparent)] md:max-h-[calc(100%-2.5em)] md:text-[1.5cqw]">
+          <p className="max-h-[7.5em] overflow-hidden break-all text-[11px] leading-[1.45] text-ink [mask-image:linear-gradient(to_bottom,black_70%,transparent)] md:max-h-[calc(100%-2.5em)] md:text-[1.9cqw]">
             <Hit text={edi.replace(/\n/g, '')} needle={`REF*LT*${ediLot}~`} />
           </p>
         </div>
 
-        {/* Fax: a skewed certificate */}
-        <div className="evidence evidence-fax relative overflow-hidden p-3 md:absolute md:left-[4%] md:top-[38%] md:h-[36%] md:w-[56%] md:-rotate-2 md:p-[2cqw]">
-          <p className="mb-2 flex items-center gap-2 font-sans text-xs font-semibold md:mb-[1cqw] md:text-[1.7cqw]">
-            <span className="whitespace-nowrap rounded-sm border border-current px-1">FAX</span>
+        {/* Fax: a certificate with its fields */}
+        <div className="evidence evidence-fax relative overflow-hidden p-3 md:absolute md:left-[3.6%] md:top-[33.8%] md:w-[56.4%] md:p-[1.9cqw]">
+          <p className={KIND}>
+            <span className={KIND_CHIP}>FAX</span>
             <span>{faxHead[0]?.replace(/\s+—\s+FAX TRANSMISSION/, '')}</span>
           </p>
-          <pre className="m-0 whitespace-pre-wrap font-mono text-[12px] leading-[1.45] md:text-[1.55cqw]">
+          <pre className="m-0 whitespace-pre-wrap font-mono text-[12px] leading-[1.45] md:text-[1.9cqw]">
             {faxBody.slice(0, 9).map((l) => (
               <span key={l} className="block">
                 <Hit text={l} needle={ROOT_TLC} />
@@ -68,44 +78,29 @@ export function EvidenceHero() {
         </div>
 
         {/* Chat: a batch card sent from the plant floor */}
-        <div className="relative md:absolute md:left-0 md:top-[79%] md:w-[58%]">
-          <div className="evidence max-w-[22rem] rounded-md p-3 md:max-w-none md:p-[1.8cqw]">
-            <p className="mb-2 flex items-center gap-2 font-sans text-xs font-semibold md:mb-[0.8cqw] md:text-[1.7cqw]">
-              <span className="whitespace-nowrap rounded-sm border border-current px-1">CHAT</span>
-              <span>Plant 1 line lead · batch card photo</span>
-            </p>
-            <p className="m-0 font-mono text-[12px] leading-[1.5] md:text-[1.6cqw]">
-              <span className="block">Line 2 · 25 Nov 2026</span>
-              <span className="block">
-                IN <mark className="evidence-hit bg-transparent">{ROOT_TLC}</mark> romaine
-              </span>
-              <span className="block">OUT TLC-CSK-0931 · TLC-GDK-0644 · TLC-SRM-0277</span>
-            </p>
-          </div>
+        <div className="evidence relative max-w-[22rem] p-3 md:absolute md:left-0 md:top-[77.9%] md:w-[57.6%] md:max-w-none md:p-[1.9cqw]">
+          <p className={KIND}>
+            <span className={KIND_CHIP}>CHAT</span>
+            <span>Plant 1 line lead · batch card photo</span>
+          </p>
+          <p className="m-0 font-mono text-[12px] leading-[1.5] md:text-[1.9cqw]">
+            <span className="block">Line 2 · 25 Nov 2026</span>
+            <span className="block">
+              IN <mark className="evidence-hit bg-transparent">{ROOT_TLC}</mark> romaine
+            </span>
+            <span className="block">OUT TLC-CSK-0931 · TLC-GDK-0644 · TLC-SRM-0277</span>
+          </p>
         </div>
 
-        {/* sync lines (desktop composition): viewBox matches the 10:8 box, so scaling is uniform */}
-        <svg className="pointer-events-none absolute inset-0 hidden h-full w-full md:block" viewBox="0 0 100 80" preserveAspectRatio="none" aria-hidden="true">
-          {[
-            { d: 'M60 14 C 66 14, 64 38.2, 70 38.2', delay: 0, x: 60, y: 14 },
-            { d: 'M59.6 45 C 64 45, 65 40.6, 70 40.6', delay: 150, x: 59.6, y: 45 },
-            { d: 'M58 70 C 65 70, 64 43, 70 43', delay: 300, x: 58, y: 70 },
-          ].map((l) => (
-            <g key={l.d}>
-              <path className="sync-line draw" pathLength={1} style={{ ['--sync-delay' as string]: `${l.delay}ms` }} d={l.d} />
-              <circle className="sync-dot" cx={l.x} cy={l.y} r={0.6} />
-            </g>
+        {/* three sutures (desktop composition): the viewBox matches the board, so scaling is uniform */}
+        <svg className="pointer-events-none absolute inset-0 hidden h-full w-full overflow-visible md:block" viewBox="0 0 660 580" aria-hidden="true" data-testid="sutures">
+          {SUTURES.map((s) => (
+            <Suture key={s.d} d={s.d} delayMs={s.delay} />
           ))}
         </svg>
 
         {/* the one lot they all name */}
-        <div className="converge draw relative self-start rounded-md p-3 md:absolute md:left-[70%] md:top-[42%] md:w-[30%] md:p-[1.6cqw]">
-          <p className="m-0 font-mono text-xl font-semibold tracking-tight md:text-[3.1cqw]">{ROOT_TLC}</p>
-          <p className="m-0 mt-1 text-sm text-muted md:text-[1.8cqw]">Romaine, whole head</p>
-          <p className="m-0 mt-1 text-sm md:text-[1.8cqw]">
-            <span className="mark-affected">Patient Zero</span>
-          </p>
-        </div>
+        <TagToe className="w-[212px] self-start p-[20px_18px_16px_52px] md:absolute md:left-[67.9%] md:top-[36.9%] md:aspect-[212/196] md:w-[32.1%] md:p-[3cqw_2.7cqw_2.4cqw_7.9cqw]" />
       </div>
       <figcaption id="hero-caption" className="mt-4 max-w-[60ch] text-sm text-muted md:mt-6">
         An advance ship notice, a faxed cooling record and a batch-card photo, each in its own format, all lead to one romaine lot. Synthetic sample records.

@@ -5,7 +5,8 @@ import { Fragment, useEffect, useMemo, useState, type FormEvent, type KeyboardEv
 import type { CanonicalEvent, DataGap, GapsResponse, MapEdge, MapNode, ScopeResult, TraceLocation, TraceResult } from '@lotzero/core';
 import type { Load } from '@/lib/ui/hooks';
 import { formatDay, formatInt, formatLb, formatShrinkPct, locationPounds, outExceedsIn, plural, scopeProductPhrase } from '@/lib/ui/format';
-import { Abbr, AffectedMark, FORMAT_LABEL, LOW_CONFIDENCE, provenanceText, SourceMark, SourceTag, tagText, Term, UncertainMark } from '../Marks';
+import { Abbr, AffectedMark, FORMAT_LABEL, LOW_CONFIDENCE, provenanceText, SourceMark, SourceTag, tagText, UncertainMark } from '../Marks';
+import { TwoLineButton } from '../TwoLineButton';
 
 // Workspace panels: counts strip, scope meter, table twin, detail panel, affected list + data
 // gaps, lot picker, reset. Every number is read from an API response; nothing is recomputed.
@@ -20,41 +21,11 @@ function Status({ side }: { side: string | undefined }) {
   return <span className="text-muted">Not reached</span>;
 }
 
-// ---------- counts ----------
-
-export function CountsStrip({ trace, scope }: { trace: Load<TraceResult>; scope: Load<ScopeResult> }) {
-  const t = trace.status === 'ok' ? trace.data : null;
-  const none = trace.status === 'error' ? '—' : '…';
-  const items: { label: string; value: string; testId: string }[] = [
-    { label: 'Affected lots', value: t ? formatInt(t.lots.filter((l) => isAffected(l.side)).length) : none, testId: 'count-lots' },
-    { label: 'Affected locations', value: t ? formatInt(t.locations.filter((l) => isAffected(l.side)).length) : none, testId: 'count-locations' },
-    { label: 'Stores', value: t ? formatInt(t.locations.filter((l) => isAffected(l.side) && l.type === 'store').length) : none, testId: 'count-stores' },
-    {
-      // scopeShrink counts the pounds at stores only; Who pulls what also lists DCs (BFS-R2)
-      label: 'Pounds at stores in lot-level scope',
-      value: scope.status === 'ok' ? formatLb(scope.data.lotLevel.lbs) : scope.status === 'error' ? 'unavailable' : none,
-      testId: 'count-pounds',
-    },
-  ];
-  return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-hairline bg-hairline sm:grid-cols-4">
-      {items.map((i) => (
-        <div key={i.label} className="bg-surface px-4 py-3">
-          <dt className="text-xs text-muted">{i.label}</dt>
-          <dd className={`mono mt-1 font-medium ${/^[\d,.…—]/.test(i.value) ? 'text-xl sm:text-2xl' : 'text-base'}`} data-testid={i.testId}>
-            {i.value}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 // ---------- scope shrink (UI-R5) ----------
 
 export function ScopeMeter({ scope, skuNames }: { scope: Load<ScopeResult> & { retry: () => void }; skuNames: ReadonlyMap<string, string> }) {
   return (
-    <section aria-labelledby="scope-title" className="panel p-4 md:p-5">
+    <section aria-labelledby="scope-title" className="panel">
       <h2 id="scope-title" className="panel-title">
         Scope shrink
       </h2>
@@ -76,18 +47,18 @@ function ScopeBars({ s, skuNames }: { s: ScopeResult; skuNames: ReadonlyMap<stri
   const lotPct = s.skuLevel.lbs > 0 ? Math.min(100, (s.lotLevel.lbs / s.skuLevel.lbs) * 100) : 0;
   return (
     <>
-      <p className="mt-1 text-sm text-muted">
+      <p className="mt-2 text-[13px] text-muted">
         Compared with recalling {scopeProductPhrase(s.skus, skuNames)} shipped in the same {s.windowDays} days, whichever lot it belongs to.
       </p>
-      <p className="mt-3">
-        <span className="mono text-3xl font-medium" data-testid="scope-pct">
+      <p className="mt-2">
+        <span className="mono text-[36px] font-semibold leading-[1.1]" data-testid="scope-pct">
           {formatShrinkPct(s.shrinkPct)}
         </span>{' '}
-        <span className="text-sm">less food recalled</span>
+        <span>less food recalled</span>
       </p>
       <div className="mt-3 space-y-3" aria-hidden="true">
         <div>
-          <p className="flex justify-between gap-2 text-xs">
+          <p className="flex justify-between gap-2 text-[13px]">
             <span>
               <Abbr term="SKU">SKU</Abbr> and date-range recall
             </span>
@@ -100,7 +71,7 @@ function ScopeBars({ s, skuNames }: { s: ScopeResult; skuNames: ReadonlyMap<stri
           </div>
         </div>
         <div>
-          <p className="flex justify-between gap-2 text-xs">
+          <p className="flex justify-between gap-2 text-[13px]">
             <span>Lot-level recall</span>
             <span className="mono">
               {formatLb(s.lotLevel.lbs)} · {plural(s.lotLevel.stores, 'store')}
@@ -169,14 +140,14 @@ export function AffectedTable({
   }, [trace.locations, sort]);
 
   const head = (key: SortKey, label: string, className = '') => (
-    <th scope="col" className={`bg-surface-2 px-3 py-1 text-left font-medium ${className}`} aria-sort={sort.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
+    <th scope="col" className={`h-11 bg-surface-2 px-3 text-left font-bold ${className}`} aria-sort={sort.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none'}>
       <button
         type="button"
         className="inline-flex min-h-11 min-w-11 items-center gap-1 underline-offset-4 hover:underline"
         onClick={() => setSort((s) => ({ key, dir: s.key === key ? (s.dir === 1 ? -1 : 1) : 1 }))}
       >
         {label}
-        <span aria-hidden="true" className="text-muted">
+        <span aria-hidden="true" className="font-normal text-muted">
           {sort.key === key ? (sort.dir === 1 ? '▲' : '▼') : '↕'}
         </span>
       </button>
@@ -185,9 +156,9 @@ export function AffectedTable({
 
   return (
     <div>
-    <div className="overflow-x-auto rounded-md border border-hairline" role="region" aria-labelledby="table-caption">
+    <div className="panel overflow-x-auto !p-0" role="region" aria-labelledby="table-caption">
       <table className="w-full border-collapse text-sm">
-        <caption id="table-caption" className="px-3 py-2 text-left text-sm text-muted">
+        <caption id="table-caption" className="px-5 py-2.5 text-left text-sm text-muted">
           Locations reached by <span className="mono text-text">{trace.rootTlc}</span>, the same data as the map. Sort by any column.
         </caption>
         <thead className="sticky top-0 z-10 bg-surface-2">
@@ -197,7 +168,7 @@ export function AffectedTable({
             {head('type', 'Type', 'hidden md:table-cell')}
             {head('lots', 'Lots', 'hidden md:table-cell')}
             {head('lb', 'Pounds received here', 'text-right')}
-            <th scope="col" className="hidden bg-surface-2 px-3 py-2 text-left font-medium lg:table-cell">
+            <th scope="col" className="hidden h-11 bg-surface-2 px-3 text-left font-bold lg:table-cell">
               Sources
             </th>
           </tr>
@@ -209,14 +180,14 @@ export function AffectedTable({
                 <Status side={l.side} />
               </td>
               <th scope="row" className="px-3 py-1 text-left font-normal">
-                <button type="button" className="min-h-11 text-left font-semibold md:whitespace-nowrap underline decoration-hairline underline-offset-4 hover:decoration-accent" aria-pressed={selectedId === l.locationId} onClick={() => onSelect(l.locationId)}>
+                <button type="button" className="min-h-11 text-left font-bold md:whitespace-nowrap underline decoration-hairline underline-offset-4 hover:decoration-accent" aria-pressed={selectedId === l.locationId} onClick={() => onSelect(l.locationId)}>
                   {l.name}
                 </button>
               </th>
               <td className="hidden px-3 py-2 text-muted md:table-cell">
                 <TypeName type={l.type} />
               </td>
-              <td className="mono hidden px-3 py-2 text-xs md:table-cell">
+              <td className="mono hidden px-3 py-2 text-[13px] md:table-cell">
                 <span className="flex flex-wrap gap-x-2">
                   {l.tlcs.map((t) => (
                     <span key={t} className="whitespace-nowrap">
@@ -318,7 +289,7 @@ export function edgeIdOfEvent(e: CanonicalEvent): string | null {
 export function NodeDetail({ selectedId, nodes, edges, trace, sessionEvents, onSelect }: DetailInput) {
   if (!selectedId) {
     return (
-      <section aria-labelledby="detail-title" className="panel p-4 md:p-5">
+      <section aria-labelledby="detail-title" className="panel">
         <h2 id="detail-title" className="panel-title scroll-mt-4">
           Location detail
         </h2>
@@ -332,7 +303,7 @@ export function NodeDetail({ selectedId, nodes, edges, trace, sessionEvents, onS
     const stores = nodes.filter((n) => n.type === 'store' && (n.parentId ?? 'unassigned') === dcId).sort((a, b) => Number(isAffected(b.side) && b.affected) - Number(isAffected(a.side) && a.affected) || a.name.localeCompare(b.name, 'en', { numeric: true }));
     const hit = stores.filter((s) => s.affected && isAffected(s.side));
     return (
-      <section aria-labelledby="detail-title" className="panel p-4 md:p-5">
+      <section aria-labelledby="detail-title" className="panel">
         <h2 id="detail-title" className="panel-title scroll-mt-4">
           Stores served by {names.get(dcId) ?? 'no distribution centre'}
         </h2>
@@ -364,7 +335,7 @@ export function NodeDetail({ selectedId, nodes, edges, trace, sessionEvents, onS
   const split = pounds.inputLb !== undefined && pounds.outputLb !== undefined ? { inputLb: pounds.inputLb, outputLb: pounds.outputLb } : null;
   const sortEdges = (list: MapEdge[]) => [...list].sort((a, b) => Number(b.affected) - Number(a.affected) || b.eventCount - a.eventCount);
   return (
-    <section aria-labelledby="detail-title" className="panel p-4 md:p-5">
+    <section aria-labelledby="detail-title" className="panel">
       <h2 id="detail-title" className="panel-title scroll-mt-4">
         {node.name}
       </h2>
@@ -453,7 +424,7 @@ export function AffectedLots({ trace }: { trace: TraceResult }) {
   const affected = trace.lots.filter((l) => isAffected(l.side) && !l.isOrphan);
   const sources = trace.lots.filter((l) => l.side === 'back' && !l.isOrphan);
   return (
-    <section aria-labelledby="known-title" className="panel p-4 md:p-5">
+    <section aria-labelledby="known-title" className="panel">
       <h2 id="known-title" className="panel-title">
         Affected lots
       </h2>
@@ -564,7 +535,7 @@ export function DataGaps({ trace, gaps, sessionEvents }: { trace: TraceResult; g
   const here = all.filter(touches);
   const elsewhere = all.filter((g) => !touches(g));
   return (
-    <section aria-labelledby="gaps-title" className="panel p-4 md:p-5">
+    <section aria-labelledby="gaps-title" className="panel">
       <h2 id="gaps-title" className="panel-title">
         Data gaps
       </h2>
@@ -676,8 +647,8 @@ function LotCombo({ tlc, options, onPick }: { tlc: string; options: LotOption[];
       <label htmlFor="lot-input" className="text-sm text-muted">
         Lot code (<Abbr term="TLC">TLC</Abbr>) or product
       </label>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <div className="relative sm:w-96">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <div className="relative sm:w-72">
           <input
             id="lot-input"
             name="tlc"
@@ -730,8 +701,8 @@ function LotCombo({ tlc, options, onPick }: { tlc: string; options: LotOption[];
             )}
           </div>
         </div>
-        <button type="submit" className="btn btn-secondary">
-          <Term themed="Possess" plain="Trace this lot" />
+        <button type="submit" className="btn btn-secondary two-line-btn">
+          <TwoLineButton plain="Trace this lot" themed="Possess" />
         </button>
       </div>
       <p id="lot-hint" className="text-xs text-muted">
@@ -780,7 +751,7 @@ export function ResetDemo({ onReset }: { onReset: () => Promise<string | null> }
   const [phase, setPhase] = useState<'idle' | 'confirm' | 'busy'>('idle');
   const [note, setNote] = useState<string | null>(null);
   return (
-    <section aria-labelledby="reset-title" className="panel p-4 text-sm md:p-5">
+    <section aria-labelledby="reset-title" className="panel text-sm">
       <h2 id="reset-title" className="font-semibold">
         Reset demo
       </h2>

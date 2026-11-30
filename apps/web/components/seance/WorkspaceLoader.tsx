@@ -7,7 +7,7 @@ import dynamic from 'next/dynamic';
 const Workspace = dynamic(() => import('./Workspace'), {
   ssr: false,
   loading: () => (
-    <main id="main" className="mx-auto max-w-[1440px] px-4 pt-10 md:px-6">
+    <main id="main" className="mx-auto max-w-[1440px] px-4 pt-10 md:px-8">
       <p className="text-muted">Opening the workspace…</p>
     </main>
   ),

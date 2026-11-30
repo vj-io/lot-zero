@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 /*
- * LOT ZERO tokens (docs/build/briefs/ui.md "Visual system"). Components use only these tokens;
+ * LOT ZERO tokens: "Stitched Lab" (.kiro/steering/haunted-ux.md, VR-R1). Components use only these tokens;
  * Tailwind's default colour, radius and shadow namespaces are reset so no ad-hoc palette can render.
- * Contrast measured with scratch tools/contrast.mjs (WCAG 2.x relative luminance); see the ui report.
+ * Contrast is checked in lib/ui/contrast.test.ts (WCAG 2.x relative luminance).
  */
 
 @theme inline {
@@ -26,59 +26,60 @@
   --color-uncertain: var(--uncertain);
   --color-paper: var(--paper);
   --color-ink: var(--ink);
+  --color-danger-paper: var(--danger-on-paper);
 
-  --radius-sm: 2px;
-  --radius-md: 4px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
 
-  --font-display: var(--font-bodoni), "Bodoni 72", "Didot", ui-serif, serif;
-  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  --font-display: var(--font-ahln), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-ahln), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-ahlm), ui-monospace, "SF Mono", Menlo, monospace;
 }
 
 :root,
 :root[data-theme="haunted"] {
   color-scheme: dark;
-  --bg: #0b0a10;
-  --surface: #15131c;
-  --surface-2: #1c1a24;
-  --hairline: #2e2c38;
-  /* input and control borders: 3:1 against bg and surfaces (WCAG 1.4.11) */
-  --control: #6e6a7c;
-  --text: #e8e2d0;
-  --text-muted: #a8a294; /* 7.76 on bg, 7.23 on surface, 6.76 on surface-2 */
-  --ok: #7cffb2; /* 15.8 on bg */
-  --danger: #ff3b3b; /* 5.58 on bg, 5.20 on surface, 4.86 on surface-2 */
-  --accent: #b08d57; /* 6.38 on bg, 5.56 on surface-2 */
-  --on-accent: #0b0a10; /* 6.38 on accent */
-  --uncertain: #8e8a9a; /* 5.87 on bg, 5.11 on surface-2 */
-  --paper: #e4e0d4;
-  --ink: #1d1d1b; /* 12.8 on paper */
-  --brass-dark: #9c7c4a; /* gradient end stops: 5.07 on bg */
-  --brass-light: #e6cc97; /* gradient mid stop: 12.6 on bg */
+  --bg: #0f1513;
+  --surface: #161e1b;
+  --surface-2: #1d2723;
+  --hairline: #2b3833;
+  /* control borders and "not reached" lines: 3:1 against bg and surfaces (WCAG 1.4.11) */
+  --control: #6f8279;
+  --text: #e8eee9;
+  --text-muted: #a3b3ab;
+  --uncertain: #93a39b;
+  --danger: #ff5a4f; /* affected only */
+  --ok: #7cffb2;
+  --accent: #c9bbff;
+  --on-accent: #17102e;
+  --paper: #ece9e0;
+  --ink: #1b1d1a;
+  /* the red that stays readable on --paper: 5.42:1 on the Haunted paper, 6.57:1 on white */
+  --danger-on-paper: #b42318;
 }
 
 :root[data-theme="lights"] {
   color-scheme: light;
-  --bg: #ffffff;
-  --surface: #f5f5f4;
-  --surface-2: #ecebe9;
-  --hairline: #d6d3d1;
-  --control: #8a847e;
-  --text: #1c1917;
-  --text-muted: #57534e; /* 7.63 on bg, 6.40 on surface-2 */
-  --ok: #047857; /* 5.48 on bg, 4.60 on surface-2 */
-  --danger: #b91c1c; /* 6.47 on bg, 5.43 on surface-2 */
-  --accent: #1d4ed8; /* 6.70 on bg, 5.63 on surface-2 */
-  --on-accent: #ffffff; /* 6.70 on accent */
-  --uncertain: #6b6661; /* 5.68 on bg, 4.77 on surface-2 */
-  --paper: #fafaf9;
-  --ink: #1c1917; /* 16.7 on paper */
-  --brass-dark: #1c1917;
-  --brass-light: #1c1917;
+  --bg: #f7f8f5;
+  --surface: #ffffff;
+  --surface-2: #eef1ec;
+  --hairline: #d5dbd5;
+  --control: #7b867f;
+  --text: #17201c;
+  --text-muted: #4c5953;
+  --uncertain: #5f6b65;
+  --danger: #b42318;
+  --ok: #0b7a4b;
+  --accent: #5a3fd6;
+  --on-accent: #ffffff;
+  --paper: #ffffff;
+  --ink: #17201c;
+  --danger-on-paper: #b42318;
 }
 
 @layer base {
-  /* the header is sticky from 1024 px (one row, 61 px); below that it wraps onto 2-3 rows and scrolls away.
+  /* the header is sticky from 1024 px (one row, 64 px); below that it wraps onto 2-3 rows and scrolls away.
      In-page targets keep clear of it (BFD-R8). */
   @media (min-width: 1024px) {
     html {
@@ -98,12 +99,6 @@
     font-size: 1rem;
     line-height: 1.5;
   }
-  :root:not([data-theme="lights"]) body {
-    /* the laboratory's lamp: one cold pool of light at the top of the page */
-    background:
-      radial-gradient(ellipse 90% 60% at 50% -10%, color-mix(in srgb, var(--surface-2) 85%, transparent), transparent 70%),
-      var(--bg);
-  }
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
@@ -121,12 +116,11 @@
 }
 
 @layer components {
-  /* ---- themed vs plain copy (UI-R6.3): Lights On shows plain terms only ---- */
+  /* ---- themed vs plain copy: Lights On shows plain terms only ---- */
   :root[data-theme="lights"] .themed-only {
     display: none !important;
   }
-  /* Lights On keeps the layout (UI-R6.1): the copperplate label and rule give up their ink, not their space, so the
-     content below does not move when the theme changes. Both are decorative and aria-hidden. */
+  /* Lights On keeps the layout: a decorative rule or label gives up its ink, not its space. Both are aria-hidden. */
   :root[data-theme="lights"] .themed-only.plate-label,
   :root[data-theme="lights"] .themed-only.double-rule {
     display: block !important;
@@ -135,44 +129,47 @@
   :root:not([data-theme="lights"]) .lights-only {
     display: none !important;
   }
-
-  /* the Lights On toggle's state word: generated content, so the button's text and its fixed name stay "Lights On" (BFD-R7) */
-  .lights-state::after {
-    content: ": " attr(data-state);
-    font-weight: 500;
-    /* the pseudo-element is a flex item, so .btn's gap would separate the colon from the label: cancel it */
-    margin-inline-start: -0.5rem;
+  /* the themed word after a plain heading: a quiet subtitle */
+  .themed-sub {
+    color: var(--text-muted);
+    font-weight: 400;
+    font-size: 0.8em;
   }
 
-  /* ---- copperplate accents (haunted only) ---- */
+  /* ---- retired decoration: the class names stay defined, the look is plain (VR-R5.2) ---- */
   .plate-label {
-    font-family: var(--font-display);
-    letter-spacing: 0.22em;
     color: var(--text-muted);
-    font-variant-caps: all-small-caps;
-    font-size: 0.9rem;
+    font-size: 0.8125rem;
   }
   .double-rule {
-    border-top: 3px double var(--hairline);
-  }
-  :root[data-theme="lights"] .double-rule {
     border-top: 1px solid var(--hairline);
   }
   .brass {
-    font-family: var(--font-display);
-    background: linear-gradient(180deg, var(--brass-dark) 8%, var(--brass-light) 48%, var(--brass-dark) 92%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  :root[data-theme="lights"] .brass {
-    background: none;
     color: var(--text);
+    font-weight: 800;
   }
   .display {
     font-family: var(--font-display);
-    font-weight: 500;
-    letter-spacing: 0.02em;
+  }
+
+  /* ---- the Lights On switch (VR-R8.4): track and knob; the name stays "Lights On", the state is aria-pressed ---- */
+  .lights-switch .lights-track {
+    fill: none;
+    stroke: var(--control);
+    stroke-width: 1.5;
+  }
+  .lights-switch .lights-knob {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+  }
+  .lights-switch[data-state="on"] .lights-track {
+    fill: var(--accent);
+    stroke: var(--accent);
+  }
+  .lights-switch[data-state="on"] .lights-knob {
+    fill: var(--on-accent);
+    stroke: var(--on-accent);
   }
 
   /* ---- controls ---- */
@@ -182,14 +179,22 @@
     justify-content: center;
     gap: 0.5rem;
     min-height: 44px;
-    padding: 0.5rem 1rem;
+    padding: 0.5rem 1.125rem;
     border-radius: var(--radius-md);
-    font-weight: 600;
+    font-weight: 700;
     line-height: 1.2;
     cursor: pointer;
     text-decoration: none;
   }
-  /* UI-R2.4: even the 100 ms enable/disable fade is motion; it runs only when the visitor allows motion. */
+  /* a button whose label has a themed second line keeps one height in both themes */
+  .two-line-btn {
+    min-height: 56px;
+  }
+  .two-line-btn small {
+    font-size: 13px;
+    font-weight: 400;
+  }
+  /* Reduced motion: even the 100 ms enable/disable fade only runs when the visitor allows motion. */
   @media (prefers-reduced-motion: no-preference) {
     .btn {
       transition: opacity 100ms linear;
@@ -219,11 +224,11 @@
   .btn-secondary:hover:not(:disabled) {
     background: var(--surface-2);
   }
-  /* selected view tab: a heavier frame and underline, so the page keeps one filled primary button */
+  /* selected view tab: a heavier bottom border (same total height), so the page keeps one filled primary button */
   .tab-on {
     background: var(--surface-2);
     border-color: var(--accent);
-    box-shadow: inset 0 -3px 0 var(--accent);
+    border-bottom-width: 3px;
   }
   .btn-quiet {
     background: transparent;
@@ -231,7 +236,7 @@
     border: 1px solid transparent;
     text-decoration: underline;
     text-underline-offset: 3px;
-    font-weight: 500;
+    font-weight: 400;
   }
   .field {
     min-height: 44px;
@@ -242,10 +247,11 @@
     border: 1px solid var(--control);
     border-radius: var(--radius-md);
   }
-  /* low confidence: dashed like the ≈ source tags; red stays reserved for affected (haunted-ux rule 1) */
+  /* low confidence: dashed uncertain; red stays reserved for affected */
   .field-check {
     border-style: dashed;
     border-color: var(--uncertain);
+    color: var(--uncertain);
   }
   .field[aria-invalid="true"] {
     border-width: 2px;
@@ -261,7 +267,7 @@
     color: var(--text);
     text-decoration: underline;
     text-decoration-color: var(--accent);
-    text-underline-offset: 3px;
+    text-underline-offset: 4px;
   }
   .link:hover {
     text-decoration-thickness: 2px;
@@ -271,24 +277,36 @@
   .panel {
     background: var(--surface);
     border: 1px solid var(--hairline);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
+    padding: 14px 20px;
   }
   .panel-title {
-    font-family: var(--font-display);
-    font-size: 1.125rem;
-    font-weight: 600;
-    letter-spacing: 0.01em;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.3;
   }
 
-  /* ---- source tags (UI-R2.5) ---- */
+  /* the one-sentence answer above the map (VR-R10) */
+  .answer-sentence {
+    font-size: 19px;
+    line-height: 1.4;
+  }
+  .answer-sentence b {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 21px;
+    font-weight: 600;
+  }
+
+  /* ---- source tags and chips ---- */
   .tag {
     display: inline-flex;
     align-items: center;
     gap: 0.35em;
-    padding: 0.05rem 0.4rem;
+    padding: 0 0.4rem;
     font-family: var(--font-mono);
     font-size: 0.75rem;
-    line-height: 1.4;
+    line-height: 1.5;
     color: var(--text);
     background: var(--surface-2);
     border: 1px solid var(--hairline);
@@ -298,19 +316,20 @@
   .tag-uncertain {
     border-style: dashed;
     border-color: var(--uncertain);
+    color: var(--uncertain);
   }
   .tag-new {
     border-color: var(--accent);
   }
 
-  /* ---- status marks: never colour alone (UI-R2.3) ---- */
+  /* ---- status marks: never colour alone ---- */
   .mark-affected {
     color: var(--danger);
-    font-weight: 600;
+    font-weight: 700;
   }
   .mark-source {
     color: var(--accent);
-    font-weight: 600;
+    font-weight: 700;
   }
   .mark-uncertain {
     color: var(--uncertain);
@@ -339,7 +358,7 @@
   }
   .evidence-hit {
     color: var(--ink);
-    box-shadow: inset 0 -0.12em 0 var(--danger);
+    box-shadow: inset 0 -0.12em 0 var(--danger-on-paper);
     font-weight: 600;
   }
   :root:not([data-theme="lights"]) .evidence-fax {
@@ -351,15 +370,47 @@
     );
   }
 
-  /* ---- map (React Flow overrides live unlayered at the end of this file) ---- */
-  .edge-flow {
-    stroke: color-mix(in srgb, var(--ok) 55%, transparent);
-    stroke-width: 1.25;
-    fill: none;
-  }
+  /* ---- sutures: a solid thread plus a dashed overlay on the same path (VR-R9.4, VR-R13.5). They carry meaning
+     (affected links), so Lights On keeps them. ---- */
+  .suture,
   .edge-affected {
     stroke: var(--danger);
-    stroke-width: 2.5;
+    stroke-width: 2;
+    fill: none;
+  }
+  .suture-stitch {
+    stroke: var(--danger);
+    stroke-width: 10;
+    stroke-dasharray: 2 11;
+    fill: none;
+    pointer-events: none;
+  }
+  .toe-tag {
+    --toe-edge: var(--paper);
+    position: relative;
+    background: var(--toe-edge);
+    color: var(--ink);
+    clip-path: polygon(24px 0, 100% 0, 100% 100%, 24px 100%, 0 calc(100% - 24px), 0 24px);
+  }
+  /* Lights On: a 1 px control-colour outline, drawn inside the box so nothing moves (VR-R4.6) */
+  :root[data-theme="lights"] .toe-tag {
+    --toe-edge: var(--control);
+  }
+  .toe-tag::before {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    background: var(--paper);
+    clip-path: polygon(23px 0, 100% 0, 100% 100%, 23px 100%, 0 calc(100% - 23px), 0 23px);
+  }
+  .toe-tag > * {
+    position: relative;
+  }
+
+  /* ---- map (React Flow overrides live unlayered at the end of this file) ---- */
+  .edge-flow {
+    stroke: var(--control);
+    stroke-width: 1.5;
     fill: none;
   }
   .edge-source {
@@ -372,13 +423,12 @@
     stroke-dasharray: 3 4;
   }
   .node-card {
-    background: var(--surface);
+    background: var(--surface-2);
     border: 1px solid var(--hairline);
     border-radius: var(--radius-md);
     color: var(--text);
   }
   .node-card[data-selected="true"] {
-    background: var(--surface-2);
     border-color: var(--accent);
   }
   .node-outline-source {
@@ -390,7 +440,10 @@
   .node-ring {
     fill: none;
     stroke: var(--danger);
-    stroke-width: 2;
+    stroke-width: 1.5;
+  }
+  .node-ring-zero {
+    stroke-width: 2.5;
   }
   .node-card button:focus-visible {
     outline-offset: 4px;
@@ -400,9 +453,11 @@
   .clock {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    font-weight: 500;
-    letter-spacing: 0.02em;
+    font-size: 50px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
     line-height: 1;
+    color: var(--text);
   }
   /* the deadline is not "affected": red stays reserved for what the lot reached */
   .clock[data-phase="idle"] {
@@ -414,35 +469,21 @@
     background: var(--surface-2);
     border: 1px solid var(--hairline);
     border-radius: var(--radius-sm);
-    height: 14px;
+    height: 12px;
+    overflow: hidden;
   }
   .meter-fill-sku {
-    background: var(--uncertain);
+    background: var(--control);
     height: 100%;
   }
   .meter-fill-lot {
     background: var(--danger);
     height: 100%;
   }
-
-  /* ---- landing sync lines ---- */
-  .sync-line {
-    fill: none;
-    stroke: var(--danger);
-    stroke-width: 0.22;
-  }
-  .sync-dot {
-    fill: var(--danger);
-  }
-  .converge {
-    border: 1.5px solid var(--danger);
-    background: var(--bg);
-    color: var(--text);
-  }
 }
 
 /*
- * Motion (brief grammar 6): resting CSS is the final state; every keyframe lives here.
+ * Motion: resting CSS is the final state; every keyframe lives here and runs only when the visitor allows motion.
  * Things cut in (opacity <= 100 ms); only drawn things progress.
  */
 @media (prefers-reduced-motion: no-preference) {
@@ -476,11 +517,15 @@
   .spread-cut {
     animation: lz-cut 100ms var(--spread-delay, 0ms) linear both;
   }
-  .sync-line.draw {
+  /* landing: three sutures draw in, their stitches cut in behind them, then the toe-tag */
+  .suture.draw {
     stroke-dasharray: 1;
     animation: lz-draw 700ms var(--sync-delay, 0ms) cubic-bezier(0.3, 0, 0.2, 1) both;
   }
-  .converge.draw {
+  .suture-stitch.draw {
+    animation: lz-cut 100ms calc(var(--sync-delay, 0ms) + 600ms) linear both;
+  }
+  .toe-tag.draw {
     animation: lz-cut 100ms 1100ms linear both;
   }
   .cut-in {

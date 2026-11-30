@@ -190,7 +190,7 @@ export function ChatIntake({ sampleBatchCard, lowConfidence }: { sampleBatchCard
   const headerKeys = pending ? [...HEADER_ORDER.filter((k) => pending.fields[k]), ...Object.keys(pending.fields).filter((k) => !HEADER_ORDER.includes(k))] : [];
 
   return (
-    <section aria-labelledby="chat-title" className="panel mt-6 p-4 md:p-5">
+    <section aria-labelledby="chat-title" className="panel mt-6">
       <h2 id="chat-title" className="panel-title">
         <Term themed="Spirit Line" plain="Chat intake" />
       </h2>
