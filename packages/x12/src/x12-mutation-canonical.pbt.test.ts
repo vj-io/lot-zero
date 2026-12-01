@@ -120,7 +120,8 @@ describe('EDI-R1.1: product lookup by LIN', () => {
         if (Object.keys(ids).length === 1 && ids.VN) seen.vnOnly++;
         if (want && code !== undefined && code.length < 14) seen.padded++;
       }),
-      { numRuns: 600 },
+      // The no-ids case is drawn about 4 times in 600 runs and missed in about 3% of seeds, so it is pinned for the nightly soak.
+      { numRuns: 600, examples: [[{}, [false, false, false]]] },
     );
     for (const [k, v] of Object.entries(seen)) expect(v, `branch ${k} never ran`).toBeGreaterThan(0);
   });

@@ -1,6 +1,6 @@
 # Property-based testing plan
 
-Library: **fast-check** with Vitest. Properties run against pure functions in `packages/*`. Default 200 runs locally, 2,000 in the nightly soak.
+Library: **fast-check** with Vitest. Properties run against pure functions in `packages/*`. Default 200 runs locally, 2,000 in the nightly soak. Ordinary runs (CI on every push, `pnpm test`) use one fixed seed, so a positive control such as "branch X never ran" cannot fail by chance; the nightly soak draws a fresh seed every night, and `FC_SEED=<n>` replays a reported seed (`vitest.setup.ts`).
 
 ## Generators
 
