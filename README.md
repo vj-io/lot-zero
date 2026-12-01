@@ -15,7 +15,7 @@ enforcement reports; per-store hold lists tell every DC and store what to pull; 
 power and a Kiro Crew app, so a QA team can trace a lot from chat.
 
 - **Try it:** [lot-zero.onrender.com](https://lot-zero.onrender.com) → *Start the demo*. No login.
-- **Video (under 3 min):** ⟨YOUTUBE_URL⟩
+- **Video (under 3 min):** https://youtu.be/yDU_7fRdNkM
 - **Kiro Crew app:** [github.com/vj-io/lotzero-crew](https://github.com/vj-io/lotzero-crew)
 - **Use it from Kiro:** [lot-zero.onrender.com/kiro](https://lot-zero.onrender.com/kiro) — the LOT ZERO power and the hosted MCP server
 - **How Kiro was used:** [`docs/KIRO_WRITEUP.md`](docs/KIRO_WRITEUP.md) · evidence in [`docs/kiro-evidence/`](docs/kiro-evidence/)
