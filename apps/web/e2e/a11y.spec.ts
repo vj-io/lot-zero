@@ -38,7 +38,9 @@ test('positive control: the scan reports an injected low-contrast line', async (
     const p = document.createElement('p');
     p.textContent = 'control text';
     p.style.cssText = 'color: rgb(120, 120, 120); background: rgb(130, 130, 130)';
-    document.querySelector('main')?.append(p);
+    // Into <body>, not <main>: a node added to <main> before React hydrates is dropped by the hydration re-render
+    // (CI lost it once on cef5b9f); React 19 skips extra children of <body>.
+    document.body.append(p);
   });
   expect((await scan(page)).some((v) => v.startsWith('color-contrast'))).toBe(true);
 });
