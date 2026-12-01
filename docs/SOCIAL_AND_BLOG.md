@@ -8,6 +8,11 @@ The finished texts live outside the repository, in `/Users/mac/Documents/Project
   as part of the Kiroween 2026 hackathon, and image slots. Publish it on dev.to, then put its URL in the Devpost form.
 - **Devpost fields:** `devpost-fields.md` — every form field, with the Kiro write-up embedded.
 
+Published on 1 Dec 2026:
+
+- X post: https://x.com/_Vaibhavj_/status/2127622356587999720
+- dev.to article: https://dev.to/vaibhav-jangid/the-fda-calls-you-have-24-hours-how-kiro-helped-us-trace-one-bad-lot-of-lettuce-2n8m
+
 ## Rules
 
 - **Social Blitz:** posted during the submission period · the post **begins** with `#KiroweenHackathon26` · shares your

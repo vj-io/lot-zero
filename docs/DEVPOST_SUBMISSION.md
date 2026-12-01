@@ -182,7 +182,7 @@ kiro, kiro-cli, kiro-web, kiro-crew, kiro-powers, typescript, next.js, react, ta
 | Video | https://youtu.be/yDU_7fRdNkM (public on YouTube, under 3:00) |
 | Image gallery | `docs/kiro-evidence/26-visual-redesign/after/home-haunted-1440.png`, `…/after/seance-haunted-1440.png`, `docs/kiro-evidence/22b-crew-full-drill.png`, `…/after/kiro-haunted-1440.png` (raw URLs under https://raw.githubusercontent.com/vj-io/lot-zero/main/ once pushed) |
 | Crew app repo | https://github.com/vj-io/lotzero-crew — Recall Warden, a Kiro Crew app for a food-safety QA manager: a weekly mock-recall drill (cron), one worker per supplier for data gaps (parallel sub-agents), a daily openFDA radar watch and a dashboard, all on LOT ZERO's hosted MCP server; every outward action is a draft. Run on a live Kiro Crew 0.13.1 gateway on 30 Nov 2026: the read-only trace steps run unattended, while exports, worker spawns and memory saves wait for the owner's approval; with those approved, the full drill ran end to end (a 47-row FDA sheet, 42 EPCIS events, two supplier workers in parallel, the summary saved, the dashboard reading the run). |
-| Blog post URL | ⟨DEVTO_URL⟩ (dev.to; the article is `submission/devto-post.md`) |
-| Social post URL | ⟨X_POST_URL⟩ (X; the post is `submission/x-post.md`, starting with `#KiroweenHackathon26`) |
-| Best Student details | ⟨STUDENT_DETAILS⟩ |
+| Blog post URL | https://dev.to/vaibhav-jangid/the-fda-calls-you-have-24-hours-how-kiro-helped-us-trace-one-bad-lot-of-lettuce-2n8m (dev.to, published 1 Dec 2026; the article is `submission/devto-post.md`) |
+| Social post URL | https://x.com/_Vaibhavj_/status/2127622356587999720 (X; the post is `submission/x-post.md`, starting with `#KiroweenHackathon26`) |
+| Best Student details | Entered in the Devpost form only (personal data, kept out of the repo) |
 | Disclaimer | Demonstration software with synthetic data; not legal or regulatory advice. Recall Radar data provided by the U.S. Food and Drug Administration (https://open.fda.gov), used under the openFDA terms (https://open.fda.gov/terms/); LOT ZERO is not affiliated with or endorsed by FDA. |
